@@ -353,7 +353,9 @@ form also works with JavaScript disabled.
 
 ## Deploying
 
-Any Node host works. On Vercel, set `ANTHROPIC_API_KEY` and `ENQUIRY_WEBHOOK_URL` (and optionally
+Production runs on a VPS as Docker containers: see `docs/deploy-bluehost.md`
+(Bluehost, with a one-click GitHub Actions deploy) and `docs/deploy-vps.md`
+(Hostinger). Any Node host works. On Vercel, set `ANTHROPIC_API_KEY` and `ENQUIRY_WEBHOOK_URL` (and optionally
 `ENQUIRY_WEBHOOK_TOKEN`) in project settings, and update `SITE_URL` in
 `src/lib/site.js` if the production domain ever differs from
 `https://www.yaadigo.com` — it seeds canonical URLs, the sitemap and all

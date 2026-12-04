@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# YaadiGo on the Hostinger VPS, as Docker containers behind the box's shared
-# nginx-proxy (jwilder/nginx-proxy + acme-companion, network "proxy"), the way
-# every other site there runs. See docs/deploy-vps.md for the full runbook.
+# YaadiGo on a Linux VPS, as Docker containers behind a shared nginx-proxy
+# (jwilder/nginx-proxy + acme-companion, network "proxy"). On the Hostinger box
+# that proxy already exists; on a fresh server (the Bluehost VPS) `bootstrap`
+# installs Docker and starts one. Runbooks: docs/deploy-vps.md (Hostinger) and
+# docs/deploy-bluehost.md (Bluehost).
 #
+#   bash setup-vps.sh bootstrap  fresh server only: Docker, the proxy network, nginx-proxy + HTTPS
 #   bash setup-vps.sh inspect    read-only: containers, routing, ports
 #   bash setup-vps.sh app        clone or update, env, database, migrate, build, start
 #   bash setup-vps.sh cutover    route yaadigo.com to the app, retire "Coming Soon"
@@ -10,6 +13,7 @@
 #   bash setup-vps.sh backup         dump the database and photos to /root/yaadigo-backups
 #   bash setup-vps.sh restore-check  restore the newest dump into a scratch database
 #   bash setup-vps.sh schedule       install the nightly backup and weekly check (cron)
+#   bash setup-vps.sh restore DUMP [UPLOADS_TGZ]  load a backup (e.g. from the old server)
 #
 # Every stage is safe to run again. `app` never changes what yaadigo.com serves:
 # a new build only goes live through `cutover` (or, once cut over, by being
@@ -23,16 +27,18 @@ DB_PASSWORD_FILE=/root/yaadigo-db-password
 # The production secrets (Razorpay, Gemini, ADMIN_*, ...) uploaded from the
 # owner's machine. DATABASE_URL in it is replaced; Supabase keys are dropped.
 ENV_SOURCE="${ENV_SOURCE:-/root/yaadigo.env}"
-HOSTS=yaadigo.com,www.yaadigo.com
+HOSTS="${HOSTS:-yaadigo.com,www.yaadigo.com}"
 # The address the box's existing yaadigo.com certificate was issued to.
-LETSENCRYPT_EMAIL=contact.eghai@gmail.com
-# The "Coming Soon" container (/home/super-admin/yaadigo-frontend).
-OLD_CONTAINER=yaadigo-frontend
+LETSENCRYPT_EMAIL="${LETSENCRYPT_EMAIL:-contact.eghai@gmail.com}"
+# The "Coming Soon" container (/home/super-admin/yaadigo-frontend) on the
+# Hostinger box. Absent on a fresh server, where cutover simply skips it.
+OLD_CONTAINER="${OLD_CONTAINER:-yaadigo-frontend}"
 BACKUP_DIR=/root/yaadigo-backups
 KEEP_DAYS=14
 
 log() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
-# This box has the standalone docker-compose v2 binary, not the CLI plugin.
+# The Hostinger box has the standalone docker-compose v2 binary, not the CLI
+# plugin. Before `bootstrap` there may be neither; only bootstrap runs then.
 if docker compose version >/dev/null 2>&1; then COMPOSE=(docker compose); else COMPOSE=(docker-compose); fi
 compose() { DB_PASSWORD_FILE="$DB_PASSWORD_FILE" "${COMPOSE[@]}" -f "$APP_DIR/deploy/docker-compose.yml" "$@"; }
 
@@ -44,6 +50,78 @@ probe() {
       .then((r) => console.log(`GET ${process.argv[1]} -> ${r.status} in ${Date.now() - t}ms`))
       .catch((e) => { console.log(`GET ${process.argv[1]} -> ${e.message}`); process.exitCode = 1; });
   ' "$1"
+}
+
+# A fresh server (the Bluehost VPS): Docker, the shared "proxy" network and an
+# nginx-proxy + acme-companion pair that owns ports 80/443 and issues the
+# Let's Encrypt certificates. Safe to run again; skips what already exists.
+bootstrap() {
+  log "Docker"
+  if ! command -v docker >/dev/null 2>&1; then
+    curl -fsSL https://get.docker.com | sh
+    systemctl enable --now docker
+  fi
+  docker version --format 'docker {{.Server.Version}}'
+  docker compose version
+
+  log "git, openssl, curl"
+  for tool in git openssl curl; do
+    command -v "$tool" >/dev/null 2>&1 && continue
+    if command -v apt-get >/dev/null 2>&1; then apt-get update -qq && apt-get install -y -qq "$tool"
+    else dnf install -y -q "$tool" || yum install -y -q "$tool"; fi
+  done
+
+  log "Proxy network"
+  docker network inspect proxy >/dev/null 2>&1 || docker network create proxy
+
+  log "nginx-proxy on ports 80/443"
+  if docker ps --format '{{.Names}}' | grep -qx nginx-proxy; then
+    echo "Already running."
+  elif ss -ltnp | grep -qE ':(80|443) '; then
+    # cPanel/WHM VPS plans run Apache (httpd) here. Stopping it would take down
+    # every other site on the box, so this is the owner's call, not the script's.
+    ss -ltnp | grep -E ':(80|443) '
+    echo "Ports 80/443 are taken by the program above (on a cPanel VPS, Apache)."
+    echo "See 'Ports 80/443 already in use' in docs/deploy-bluehost.md. Nothing was changed."
+    exit 1
+  else
+    docker run -d --name nginx-proxy --restart always --network proxy \
+      -p 80:80 -p 443:443 \
+      -v nginx-certs:/etc/nginx/certs -v nginx-vhost:/etc/nginx/vhost.d -v nginx-html:/usr/share/nginx/html \
+      -v /var/run/docker.sock:/tmp/docker.sock:ro \
+      -e DEFAULT_EMAIL="$LETSENCRYPT_EMAIL" \
+      --label com.github.nginx-proxy.nginx=true \
+      nginxproxy/nginx-proxy:1.11
+    docker run -d --name nginx-proxy-acme --restart always --network proxy \
+      --volumes-from nginx-proxy \
+      -v acme-state:/etc/acme.sh \
+      -v /var/run/docker.sock:/var/run/docker.sock:ro \
+      -e DEFAULT_EMAIL="$LETSENCRYPT_EMAIL" \
+      nginxproxy/acme-companion:2.8
+  fi
+
+  log "Firewall"
+  if command -v ufw >/dev/null 2>&1 && ufw status | grep -q active; then ufw allow 80/tcp; ufw allow 443/tcp; fi
+  if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
+    firewall-cmd --permanent --add-service=http --add-service=https && firewall-cmd --reload
+  fi
+  echo "Ready. Next: upload /root/yaadigo.env, then: bash $0 app"
+}
+
+# Loads a backup taken by `backup` (here or on the old server) into the live
+# database, and the photos into the uploads volume. Replaces what is there.
+restore() {
+  local dump="${1:-}" photos="${2:-}"
+  [ -f "$dump" ] || { echo "usage: bash $0 restore /root/yaadigo-<date>.dump [/root/uploads-<date>.tar.gz]"; exit 1; }
+  log "Database from $(basename "$dump")"
+  docker exec -i yaadigo-db pg_restore -U yaadigo -d yaadigo --clean --if-exists --no-owner < "$dump"
+  if [ -n "$photos" ]; then
+    log "Photos from $(basename "$photos")"
+    docker exec -i -u root yaadigo-app tar xzf - -C /app < "$photos"
+    docker exec -u root yaadigo-app chown -R node:node /app/uploads
+  fi
+  docker restart yaadigo-app >/dev/null
+  echo "Restored. yaadigo-app restarted."
 }
 
 inspect() {
@@ -154,9 +232,13 @@ rollback() {
   log "Back to $OLD_CONTAINER"
   rm -f "$APP_DIR/.env.routing"
   compose up -d app
-  docker update --restart=always "$OLD_CONTAINER" >/dev/null
-  docker start "$OLD_CONTAINER" >/dev/null
-  echo "yaadigo.com is served by $OLD_CONTAINER again; yaadigo-app keeps running unrouted."
+  if docker inspect "$OLD_CONTAINER" >/dev/null 2>&1; then
+    docker update --restart=always "$OLD_CONTAINER" >/dev/null
+    docker start "$OLD_CONTAINER" >/dev/null
+    echo "yaadigo.com is served by $OLD_CONTAINER again; yaadigo-app keeps running unrouted."
+  else
+    echo "Unrouted. No $OLD_CONTAINER on this server, so the domain shows nginx-proxy's 503 page."
+  fi
 }
 
 backup() {
@@ -216,6 +298,7 @@ EOF
 }
 
 case "${1:-}" in
+  bootstrap) bootstrap ;;
   inspect) inspect ;;
   app) app ;;
   cutover) cutover ;;
@@ -223,5 +306,6 @@ case "${1:-}" in
   backup) backup ;;
   restore-check) restore_check ;;
   schedule) schedule ;;
-  *) echo "usage: bash $0 inspect|app|cutover|rollback|backup|restore-check|schedule"; exit 1 ;;
+  restore) restore "${2:-}" "${3:-}" ;;
+  *) echo "usage: bash $0 bootstrap|inspect|app|cutover|rollback|backup|restore-check|schedule|restore"; exit 1 ;;
 esac
