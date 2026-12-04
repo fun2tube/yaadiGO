@@ -1,0 +1,82 @@
+# TO ENABLE: copy this file to .github/workflows/deploy-bluehost.yml (GitHub web:
+# Add file -> Create new file, paste it). It lives here because the tool that
+# opened this change may not write workflow files.
+#
+# Deploys YaadiGo to the Bluehost VPS over SSH by running deploy/setup-vps.sh
+# there. Manual only: Actions -> "Deploy to Bluehost" -> Run workflow, pick a
+# stage. Runbook: docs/deploy-bluehost.md.
+#
+# Repository secrets (Settings -> Secrets and variables -> Actions):
+#   BLUEHOST_HOST          the VPS's IP address or hostname          (required)
+#   BLUEHOST_SSH_KEY       private key whose public half is in the server's
+#                          ~/.ssh/authorized_keys                    (required)
+#   BLUEHOST_SSH_USER      default root; any other user needs passwordless sudo
+#   BLUEHOST_SSH_PORT      default 22
+#   BLUEHOST_KNOWN_HOSTS   output of `ssh-keyscan <host>` taken once from a
+#                          machine you trust; without it the key is fetched on
+#                          every run, which a man-in-the-middle could spoof
+name: Deploy to Bluehost
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "What to run on the server"
+        type: choice
+        default: app
+        options:
+          - app        # pull main, migrate, build and restart (the normal deploy)
+          - inspect    # read-only look at the server
+          - bootstrap  # first time only: Docker + nginx-proxy + HTTPS
+          - cutover    # route yaadigo.com to the app (go live)
+          - rollback   # unroute it again
+          - backup     # dump the database and photos on the server
+          - schedule   # install the nightly backup cron
+
+concurrency:
+  group: deploy-bluehost
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: SSH key
+        env:
+          SSH_KEY: ${{ secrets.BLUEHOST_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.BLUEHOST_KNOWN_HOSTS }}
+          HOST: ${{ secrets.BLUEHOST_HOST }}
+          PORT: ${{ secrets.BLUEHOST_SSH_PORT || '22' }}
+        run: |
+          test -n "$HOST" || { echo "::error::Set the BLUEHOST_HOST secret"; exit 1; }
+          test -n "$SSH_KEY" || { echo "::error::Set the BLUEHOST_SSH_KEY secret"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          if [ -n "$KNOWN_HOSTS" ]; then
+            printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::BLUEHOST_KNOWN_HOSTS is not set; trusting the host key seen now."
+            ssh-keyscan -p "$PORT" "$HOST" > ~/.ssh/known_hosts
+          fi
+
+      # The script is piped from this commit, so bootstrap works before the
+      # server has a checkout, and every stage runs the reviewed version.
+      - name: Run "${{ inputs.stage }}" on the server
+        env:
+          HOST: ${{ secrets.BLUEHOST_HOST }}
+          USER_NAME: ${{ secrets.BLUEHOST_SSH_USER || 'root' }}
+          PORT: ${{ secrets.BLUEHOST_SSH_PORT || '22' }}
+          STAGE: ${{ inputs.stage }}
+        run: |
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o BatchMode=yes -o ServerAliveInterval=30 \
+            "$USER_NAME@$HOST" \
+            "if [ \"\$(id -u)\" = 0 ]; then bash -s -- $STAGE; else sudo -n bash -s -- $STAGE; fi" \
+            < deploy/setup-vps.sh
