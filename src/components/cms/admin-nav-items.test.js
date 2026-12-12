@@ -1,0 +1,39 @@
+import { describe, it, expect } from "vitest";
+
+import { TABS, GROUPS, groupTabs } from "@/components/cms/admin-nav-items";
+
+describe("admin menu groups", () => {
+  it("puts every page in exactly one group", () => {
+    const grouped = GROUPS.flatMap((group) => group.hrefs);
+    expect([...grouped].sort()).toEqual(TABS.map((tab) => tab.href).sort());
+    expect(new Set(grouped).size).toBe(grouped.length);
+  });
+
+  it("keeps each page's permission as it was", () => {
+    const gates = Object.fromEntries(
+      TABS.map((tab) => [tab.href, [tab.permission, ...(tab.alsoPermission ?? [])].join("|")])
+    );
+    expect(gates).toEqual({
+      "/admin": "",
+      "/admin/leads": "leads.read",
+      "/admin/customers": "leads.read",
+      "/admin/bookings": "bookings.read",
+      "/admin/quotations": "quotations.read",
+      "/admin/operations": "bookings.read",
+      "/admin/trips": "catalogue.read",
+      "/admin/hotels": "catalogue.read|quotations.read",
+      "/admin/departures": "bookings.read",
+      "/admin/pages": "content.write",
+      "/admin/media": "quotations.read|catalogue.read|content.write",
+      "/admin/invoices": "bookings.read",
+      "/admin/reports": "reports.read",
+      "/admin/traffic": "reports.read",
+      "/admin/team": "team.read",
+    });
+  });
+
+  it("drops a group the person cannot open anything in", () => {
+    const salesOnly = TABS.filter((tab) => ["/admin", "/admin/leads"].includes(tab.href));
+    expect(groupTabs(salesOnly).map((group) => group.label)).toEqual([null, "Sales"]);
+  });
+});
