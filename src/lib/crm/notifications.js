@@ -4,6 +4,7 @@ import { createRecord, listRecords, updateRecord } from "@/lib/cms/records";
 import { listUsers } from "@/lib/cms/users";
 import { NOTIFICATION_EVENTS } from "@/lib/crm/schema";
 import { on } from "@/lib/crm/events";
+import { SITE_URL } from "@/lib/site";
 
 /**
  * Who gets told what.
@@ -112,22 +113,30 @@ async function queueForCustomer({ to, channel, subject, body, event, meta = {} }
 const globalForMail = globalThis;
 
 async function smtpTransport() {
-  if (globalForMail.__yaadigoMail) return globalForMail.__yaadigoMail;
+  // The promise is cached, not the transport: several notifications fired at
+  // once (a new enquiry emails the team and the customer together) would
+  // otherwise each build their own pool before the first one finished.
+  if (!globalForMail.__yaadigoMail) {
+    globalForMail.__yaadigoMail = (async () => {
+      // Imported lazily so the marketing site and the AI planner never pay
+      // for a mail library they do not use.
+      const { default: nodemailer } = await import("nodemailer");
 
-  // Imported lazily so the marketing site and the AI planner never pay for a
-  // mail library they do not use.
-  const { default: nodemailer } = await import("nodemailer");
-
-  globalForMail.__yaadigoMail = nodemailer.createTransport(process.env.SMTP_URL, {
-    pool: true,
-    maxConnections: 3,
-    // Gmail's app-password limit is generous but not unlimited; staying well
-    // under it matters more than sending a queue three seconds sooner.
-    maxMessages: 50,
-    connectionTimeout: 15000,
-    greetingTimeout: 10000,
-    socketTimeout: 20000,
-  });
+      return nodemailer.createTransport(process.env.SMTP_URL, {
+        pool: true,
+        maxConnections: 3,
+        // Gmail's app-password limit is generous but not unlimited; staying
+        // well under it matters more than sending a queue three seconds sooner.
+        maxMessages: 50,
+        connectionTimeout: 15000,
+        greetingTimeout: 10000,
+        socketTimeout: 20000,
+      });
+    })().catch((error) => {
+      globalForMail.__yaadigoMail = null;
+      throw error;
+    });
+  }
   return globalForMail.__yaadigoMail;
 }
 
@@ -227,6 +236,34 @@ async function deliver(channel, row) {
   if (!response.ok) throw new Error(`WhatsApp responded ${response.status}`);
 }
 
+/**
+ * Events the team also hears about by email, not only in the bell.
+ *
+ * The bell only helps someone who is signed in to the admin. A new enquiry
+ * that waits for somebody to open the dashboard is a lead going cold, so the
+ * few events that need a human soon also go to each active staff member's
+ * inbox. Everything else stays in-app, so the inbox does not become noise.
+ */
+const TEAM_EMAIL_EVENTS = new Set([
+  "lead.created",
+  "lead.repeat",
+  "lead.sla.escalated",
+  "quotation.approved",
+]);
+
+function teamEmailBody(event, text) {
+  const p = event.payload ?? {};
+  const contact = [p.customerName, p.customerPhone, p.customerEmail].filter(Boolean).join(" · ");
+  return [
+    text.title,
+    text.body,
+    contact ? `Customer: ${contact}` : null,
+    text.href ? `Open it in the admin: ${SITE_URL}${text.href}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 /** Expand an audience list into concrete user ids. */
 async function resolveAudience(audience, event) {
   const ids = new Set();
@@ -294,6 +331,28 @@ export function register() {
           })
         )
       );
+
+      if (TEAM_EMAIL_EVENTS.has(type) && userIds.length) {
+        const staff = await listUsers();
+        const emails = new Set(
+          staff
+            .filter((user) => userIds.includes(user.id) && user.email)
+            .map((user) => String(user.email).toLowerCase())
+        );
+        const body = teamEmailBody(event, text);
+        await Promise.all(
+          [...emails].map((to) =>
+            queueForCustomer({
+              to,
+              channel: "email",
+              subject: text.title,
+              body,
+              event: type,
+              meta: { leadId: event.leadId, bookingId: event.bookingId },
+            })
+          )
+        );
+      }
 
       if (!spec.audience.includes("customer")) return;
 
