@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { TABS, GROUPS, groupTabs } from "@/components/cms/admin-nav-items";
+import { TABS, GROUPS, groupTabs, groupForPath } from "@/components/cms/admin-nav-items";
 
 describe("admin menu groups", () => {
   it("puts every page in exactly one group", () => {
@@ -35,5 +35,20 @@ describe("admin menu groups", () => {
   it("drops a group the person cannot open anything in", () => {
     const salesOnly = TABS.filter((tab) => ["/admin", "/admin/leads"].includes(tab.href));
     expect(groupTabs(salesOnly).map((group) => group.label)).toEqual([null, "Sales"]);
+  });
+});
+
+describe("which section opens on its own", () => {
+  it("opens the section holding the current page, including its detail pages", () => {
+    expect(groupForPath("/admin/leads")).toBe("Sales");
+    expect(groupForPath("/admin/leads/42")).toBe("Sales");
+    expect(groupForPath("/admin/hotels")).toBe("Trips & operations");
+    expect(groupForPath("/admin/team")).toBe("Settings");
+  });
+
+  it("opens none on Overview or outside the menu", () => {
+    expect(groupForPath("/admin")).toBeNull();
+    expect(groupForPath("/admin/login")).toBeNull();
+    expect(groupForPath("/admin/leadsx")).toBeNull();
   });
 });

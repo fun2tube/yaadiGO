@@ -7,7 +7,7 @@ import { ChevronIcon, GridIcon } from "@/components/icons";
 import BrandLogo from "@/components/brand-logo";
 import { userCan } from "@/lib/crm/schema";
 import NotificationBell from "@/components/cms/notification-bell";
-import { TABS, groupTabs } from "@/components/cms/admin-nav-items";
+import { TABS, groupTabs, groupForPath } from "@/components/cms/admin-nav-items";
 
 /**
  * Bottom tab bar on phones, sidebar on desktop — the same links, rendered
@@ -19,6 +19,18 @@ export default function AdminNav({ user, unread = 0 }) {
   const router = useRouter();
 
   const [moreOpen, setMoreOpen] = useState(false);
+
+  // The sidebar shows one section at a time: headings stay closed until
+  // clicked, and the section holding the current page opens on its own, so the
+  // menu stays short and the page you are on is never hidden (Pankaj, Dec 12:
+  // "it should not always open... the time I click the sales, it should open").
+  const activeGroup = groupForPath(pathname);
+  const [openGroup, setOpenGroup] = useState(activeGroup);
+  const [seenGroup, setSeenGroup] = useState(activeGroup);
+  if (seenGroup !== activeGroup) {
+    setSeenGroup(activeGroup);
+    setOpenGroup(activeGroup);
+  }
 
   const isActive = (tab) =>
     tab.exact ? pathname === tab.href : pathname.startsWith(tab.href);
@@ -67,30 +79,58 @@ export default function AdminNav({ user, unread = 0 }) {
         </Link>
 
         <nav aria-label="Admin sections" className="-mr-1 flex min-h-0 flex-1 flex-col overflow-y-auto pr-1">
-          {groupTabs(visible).map((group) => (
-            <div key={group.label ?? "home"} className="mb-2 flex flex-col gap-0.5">
-              {group.label && (
-                <p className="px-3 pb-1 pt-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-paper-text-faint">
-                  {group.label}
-                </p>
-              )}
-              {group.tabs.map((tab) => (
-                <Link
-                  key={tab.href}
-                  href={tab.href}
-                  aria-current={isActive(tab) ? "page" : undefined}
-                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] font-semibold transition-colors ${
-                    isActive(tab)
-                      ? "bg-accent/12 text-accent-deep"
-                      : "text-paper-text-muted hover:bg-paper-line/40 hover:text-paper-text"
+          {groupTabs(visible).map((group) => {
+            const link = (tab, nested) => (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                aria-current={isActive(tab) ? "page" : undefined}
+                className={`flex items-center gap-2.5 rounded-xl py-2 text-[13.5px] font-semibold transition-colors ${
+                  nested ? "pl-9 pr-3" : "px-3"
+                } ${
+                  isActive(tab)
+                    ? "bg-accent/12 text-accent-deep"
+                    : "text-paper-text-muted hover:bg-paper-line/40 hover:text-paper-text"
+                }`}
+              >
+                {!nested && <tab.Icon size={16} />}
+                {tab.label}
+              </Link>
+            );
+            if (!group.label) {
+              return (
+                <div key="home" className="mb-1 flex flex-col gap-0.5">
+                  {group.tabs.map((tab) => link(tab, false))}
+                </div>
+              );
+            }
+            const open = openGroup === group.label;
+            const holdsCurrent = group.tabs.some((tab) => isActive(tab));
+            const GroupIcon = group.tabs[0].Icon;
+            const panelId = `admin-group-${group.label.replace(/[^a-z]+/gi, "-").toLowerCase()}`;
+            return (
+              <div key={group.label} className="flex flex-col gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => setOpenGroup((current) => (current === group.label ? null : group.label))}
+                  aria-expanded={open}
+                  aria-controls={panelId}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] font-semibold transition-colors hover:bg-paper-line/40 ${
+                    holdsCurrent && !open ? "text-accent-deep" : open ? "text-paper-text" : "text-paper-text-muted hover:text-paper-text"
                   }`}
                 >
-                  <tab.Icon size={16} />
-                  {tab.label}
-                </Link>
-              ))}
-            </div>
-          ))}
+                  <GroupIcon size={16} />
+                  <span className="flex-1">{group.label}</span>
+                  <ChevronIcon size={14} dir={open ? "down" : "right"} className="text-paper-text-faint" />
+                </button>
+                {open && (
+                  <div id={panelId} className="mb-1 flex flex-col gap-0.5">
+                    {group.tabs.map((tab) => link(tab, true))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
 
         <div className="mt-2 flex shrink-0 flex-col gap-1 border-t border-paper-line px-1 pt-2">
