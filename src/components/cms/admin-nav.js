@@ -3,62 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import {
-  HomeIcon,
-  CompassIcon,
-  MapIcon,
-  ChatIcon,
-  ReceiptIcon,
-  UsersIcon,
-  RerouteIcon,
-  PulseIcon,
-  SparkleIcon,
-  ChevronIcon,
-  CalendarIcon,
-  ImageIcon,
-  GridIcon,
-  LinkIcon,
-  StarIcon,
-  HotelIcon,
-} from "@/components/icons";
+import { ChevronIcon, GridIcon } from "@/components/icons";
 import BrandLogo from "@/components/brand-logo";
 import { userCan } from "@/lib/crm/schema";
 import NotificationBell from "@/components/cms/notification-bell";
-
-/**
- * Every destination in the panel, with the permission that unlocks it.
- *
- * Gating here rather than in each page means a tab can never appear that would
- * 403 when tapped — which reads as a broken app, not as a permission.
- * `primary` marks the five that fit a phone's bottom bar; the rest live in the
- * sidebar and the More sheet.
- */
-const TABS = [
-  { href: "/admin", label: "Overview", Icon: HomeIcon, exact: true, permission: null, primary: true },
-  { href: "/admin/leads", label: "Leads", Icon: ChatIcon, permission: "leads.read", primary: true },
-  { href: "/admin/customers", label: "Customers", Icon: StarIcon, permission: "leads.read" },
-  { href: "/admin/bookings", label: "Bookings", Icon: ReceiptIcon, permission: "bookings.read", primary: true },
-  { href: "/admin/quotations", label: "Quotes", Icon: SparkleIcon, permission: "quotations.read", primary: true },
-  { href: "/admin/operations", label: "Ops", Icon: RerouteIcon, permission: "bookings.read", primary: true },
-  // Group tours AND customized trips — one catalogue to the person keeping it
-  // up to date. The old "Places" screen redirects here.
-  { href: "/admin/trips", label: "Trips", Icon: CompassIcon, permission: "catalogue.read" },
-  // Sales price stays from the rate cards, so quotation builders see it too.
-  { href: "/admin/hotels", label: "Hotels", Icon: HotelIcon, permission: "catalogue.read", alsoPermission: ["quotations.read"] },
-  // Every batch of every group trip: seats, holds, waitlist, traveller list.
-  { href: "/admin/departures", label: "Departures", Icon: CalendarIcon, permission: "bookings.read" },
-  // Secondary, not a primary tab: building pages is an occasional job, and the
-  // five thumb-reachable slots belong to the work done every day.
-  { href: "/admin/pages", label: "Pages", Icon: MapIcon, permission: "content.write" },
-  // Hotel, trip and activity photos — uploaded once, picked into any quotation.
-  { href: "/admin/media", label: "Media", Icon: ImageIcon, permission: "quotations.read", alsoPermission: ["catalogue.read", "content.write"] },
-  // Visible to anyone who can read a booking, so sales can answer "has the
-  // invoice gone out?" without asking accounts. Only ISSUING is restricted.
-  { href: "/admin/invoices", label: "Invoices", Icon: ReceiptIcon, permission: "bookings.read" },
-  { href: "/admin/reports", label: "Reports", Icon: PulseIcon, permission: "reports.read" },
-  { href: "/admin/traffic", label: "Traffic", Icon: LinkIcon, permission: "reports.read" },
-  { href: "/admin/team", label: "Team", Icon: UsersIcon, permission: "team.read" },
-];
+import { TABS, groupTabs } from "@/components/cms/admin-nav-items";
 
 /**
  * Bottom tab bar on phones, sidebar on desktop — the same links, rendered
@@ -110,30 +59,41 @@ export default function AdminNav({ user, unread = 0 }) {
     <>
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-dvh w-52 shrink-0 flex-col gap-1 border-r border-paper-line py-6 lg:flex">
-        <Link href="/admin" className="mb-6 flex items-center gap-2.5 px-3" aria-label="YaadiGo admin home">
+        <Link href="/admin" className="mb-4 flex shrink-0 items-center gap-2.5 px-3" aria-label="YaadiGo admin home">
           <BrandLogo height={40} />
           <span className="font-mono text-[9px] uppercase leading-none tracking-[0.14em] text-paper-text-faint">
             Admin
           </span>
         </Link>
 
-        {visible.map((tab) => (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            aria-current={isActive(tab) ? "page" : undefined}
-            className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[14px] font-semibold transition-colors ${
-              isActive(tab)
-                ? "bg-accent/12 text-accent-deep"
-                : "text-paper-text-muted hover:bg-paper-line/40 hover:text-paper-text"
-            }`}
-          >
-            <tab.Icon size={17} />
-            {tab.label}
-          </Link>
-        ))}
+        <nav aria-label="Admin sections" className="-mr-1 flex min-h-0 flex-1 flex-col overflow-y-auto pr-1">
+          {groupTabs(visible).map((group) => (
+            <div key={group.label ?? "home"} className="mb-2 flex flex-col gap-0.5">
+              {group.label && (
+                <p className="px-3 pb-1 pt-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-paper-text-faint">
+                  {group.label}
+                </p>
+              )}
+              {group.tabs.map((tab) => (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  aria-current={isActive(tab) ? "page" : undefined}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] font-semibold transition-colors ${
+                    isActive(tab)
+                      ? "bg-accent/12 text-accent-deep"
+                      : "text-paper-text-muted hover:bg-paper-line/40 hover:text-paper-text"
+                  }`}
+                >
+                  <tab.Icon size={16} />
+                  {tab.label}
+                </Link>
+              ))}
+            </div>
+          ))}
+        </nav>
 
-        <div className="mt-auto flex flex-col gap-1 px-1">
+        <div className="mt-2 flex shrink-0 flex-col gap-1 border-t border-paper-line px-1 pt-2">
           <div className="px-1.5 pb-1">
             <NotificationBell initialUnread={unread} />
           </div>
@@ -253,22 +213,33 @@ export default function AdminNav({ user, unread = 0 }) {
             style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 84px)" }}
           >
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-paper-line-strong" aria-hidden="true" />
-            <div className="mx-auto grid max-w-lg grid-cols-3 gap-2">
-              {inMore.map((tab) => (
-                <Link
-                  key={tab.href}
-                  href={tab.href}
-                  aria-current={isActive(tab) ? "page" : undefined}
-                  onClick={() => setMoreOpen(false)}
-                  className={`flex flex-col items-center gap-1.5 rounded-2xl border px-2 py-3.5 text-[12.5px] font-bold ${
-                    isActive(tab)
-                      ? "border-accent/40 bg-accent/10 text-accent-deep"
-                      : "border-paper-line bg-card text-paper-text"
-                  }`}
-                >
-                  <tab.Icon size={20} />
-                  {tab.label}
-                </Link>
+            <div className="mx-auto flex max-h-[60dvh] max-w-lg flex-col gap-3 overflow-y-auto">
+              {groupTabs(inMore).map((group) => (
+                <div key={group.label ?? "home"}>
+                  {group.label && (
+                    <p className="mb-1.5 px-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-paper-text-faint">
+                      {group.label}
+                    </p>
+                  )}
+                  <div className="grid grid-cols-3 gap-2">
+                    {group.tabs.map((tab) => (
+                      <Link
+                        key={tab.href}
+                        href={tab.href}
+                        aria-current={isActive(tab) ? "page" : undefined}
+                        onClick={() => setMoreOpen(false)}
+                        className={`flex flex-col items-center gap-1.5 rounded-2xl border px-2 py-3 text-[12.5px] font-bold ${
+                          isActive(tab)
+                            ? "border-accent/40 bg-accent/10 text-accent-deep"
+                            : "border-paper-line bg-card text-paper-text"
+                        }`}
+                      >
+                        <tab.Icon size={20} />
+                        {tab.label}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           </div>
