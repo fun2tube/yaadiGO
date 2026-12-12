@@ -44,6 +44,9 @@ export function nextAttemptAt(row) {
 /** Is this row due for another go? */
 export function isDue(row, now = Date.now()) {
   if (row.status === "sent") return false;
+  // Staff invites and resets never store their link, so a retry could only
+  // send a body that says so. They are sent once, live, or not at all.
+  if (String(row.event ?? "").startsWith("staff.")) return false;
   if (row.status === "pending") return true; // waiting on configuration, not a failure
   if (row.status !== "failed" && row.status !== "queued") return false;
   if ((Number(row.attempts) || 0) >= MAX_ATTEMPTS) return false;

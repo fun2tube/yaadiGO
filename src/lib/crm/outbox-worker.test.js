@@ -82,6 +82,11 @@ describe("isDue", () => {
     expect(isDue(row({ status: "pending", attempts: 0 }), T0)).toBe(true);
   });
 
+  it("never retries a staff invite or reset, whose link was not stored", () => {
+    expect(isDue(row({ status: "pending", attempts: 0, event: "staff.invite" }), T0)).toBe(false);
+    expect(isDue(row({ status: "failed", attempts: 1, event: "staff.reset" }), T0 + 999 * MIN)).toBe(false);
+  });
+
   it("waits for the backoff before retrying a failure", () => {
     const r = row({ attempts: 2 }); // next gap is 5 minutes
     expect(isDue(r, T0 + 1 * MIN)).toBe(false);
