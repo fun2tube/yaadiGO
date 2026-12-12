@@ -12,7 +12,8 @@
 #   bash setup-vps.sh rollback   undo cutover: bring "Coming Soon" back
 #   bash setup-vps.sh backup         dump the database and photos to /root/yaadigo-backups
 #   bash setup-vps.sh restore-check  restore the newest dump into a scratch database
-#   bash setup-vps.sh schedule       install the nightly backup and weekly check (cron)
+#   bash setup-vps.sh schedule       install the nightly backup, weekly check and hourly follow-ups (cron)
+#   bash setup-vps.sh follow-ups     run the CRM follow-up job once (chasers, SLA alerts, outbox)
 #   bash setup-vps.sh restore DUMP [UPLOADS_TGZ]  load a backup (e.g. from the old server)
 #
 # Every stage is safe to run again. `app` never changes what yaadigo.com serves:
@@ -29,7 +30,7 @@ DB_PASSWORD_FILE=/root/yaadigo-db-password
 ENV_SOURCE="${ENV_SOURCE:-/root/yaadigo.env}"
 HOSTS="${HOSTS:-yaadigo.com,www.yaadigo.com}"
 # The address the box's existing yaadigo.com certificate was issued to.
-LETSENCRYPT_EMAIL="${LETSENCRYPT_EMAIL:-contact.eghai@gmail.com}"
+LETSENCRYPT_EMAIL="${LETSENCRYPT_EMAIL:-info@yaadigo.com}"
 # The "Coming Soon" container (/home/super-admin/yaadigo-frontend) on the
 # Hostinger box. Absent on a fresh server, where cutover simply skips it.
 OLD_CONTAINER="${OLD_CONTAINER:-yaadigo-frontend}"
@@ -285,13 +286,26 @@ restore_check() {
   echo "OK: $(echo "$tables" | wc -w) tables restored from $(basename "$dump")"
 }
 
-# Nightly backup at 03:00 IST, weekly restore check on Sundays at 04:00 IST
-# (the server runs on UTC). Output goes to /var/log/yaadigo-backup.log.
+# Calls /api/cron/follow-ups from inside the app container: quotation
+# chasers, SLA alerts and outbox retries. Every write there is guarded, so
+# running it hourly cannot send a customer the same reminder twice.
+follow_ups() {
+  docker exec yaadigo-app node -e '
+    fetch("http://127.0.0.1:3000/api/cron/follow-ups", { headers: { authorization: "Bearer " + process.env.CRON_SECRET } })
+      .then(async (r) => { console.log(new Date().toISOString(), r.status, await r.text()); process.exitCode = r.ok ? 0 : 1; })
+      .catch((e) => { console.log("follow-ups failed:", e.message); process.exitCode = 1; });
+  '
+}
+
+# Nightly backup at 03:00 IST, weekly restore check on Sundays at 04:00 IST,
+# and the follow-up job every hour at :15 (the server runs on UTC). Output
+# goes to /var/log/yaadigo-backup.log and /var/log/yaadigo-cron.log.
 schedule() {
   cat > /etc/cron.d/yaadigo-backup <<EOF
 # Installed by $APP_DIR/deploy/setup-vps.sh schedule. Times are UTC.
 30 21 * * * root bash $APP_DIR/deploy/setup-vps.sh backup >> /var/log/yaadigo-backup.log 2>&1
 30 22 * * 6 root bash $APP_DIR/deploy/setup-vps.sh restore-check >> /var/log/yaadigo-backup.log 2>&1
+15 * * * * root bash $APP_DIR/deploy/setup-vps.sh follow-ups >> /var/log/yaadigo-cron.log 2>&1
 EOF
   chmod 644 /etc/cron.d/yaadigo-backup
   cat /etc/cron.d/yaadigo-backup
@@ -306,6 +320,7 @@ case "${1:-}" in
   backup) backup ;;
   restore-check) restore_check ;;
   schedule) schedule ;;
+  follow-ups) follow_ups ;;
   restore) restore "${2:-}" "${3:-}" ;;
-  *) echo "usage: bash $0 bootstrap|inspect|app|cutover|rollback|backup|restore-check|schedule|restore"; exit 1 ;;
+  *) echo "usage: bash $0 bootstrap|inspect|app|cutover|rollback|backup|restore-check|schedule|follow-ups|restore"; exit 1 ;;
 esac
