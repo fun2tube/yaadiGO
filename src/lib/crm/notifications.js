@@ -155,6 +155,16 @@ async function deliverBySmtp(row) {
 }
 
 /**
+ * Send one plain email over SMTP without writing it to the outbox.
+ *
+ * Staff mail (invites, resets) carries a bearer link that must never be stored,
+ * so it records its own summarised outbox row and only borrows the transport.
+ */
+export async function sendSmtpMail({ to, subject, text }) {
+  return deliverBySmtp({ to, subject, body: text });
+}
+
+/**
  * Deliver one already-queued outbox row.
  *
  * Exported so the retry worker can reuse the exact same code path a first

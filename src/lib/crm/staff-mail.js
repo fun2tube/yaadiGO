@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createRecord } from "@/lib/cms/records";
-import { OUTBOX } from "@/lib/crm/notifications";
+import { OUTBOX, sendSmtpMail } from "@/lib/crm/notifications";
 
 /**
  * Staff emails: invitations, approvals, password resets.
@@ -19,7 +19,10 @@ import { OUTBOX } from "@/lib/crm/notifications";
  *   instead of silently stranding every invitee.
  */
 
-const configured = () => Boolean(process.env.RESEND_API_KEY);
+// Same providers as customer notifications: SMTP (the business's own mailbox)
+// first, Resend as the alternative. Checking only RESEND_API_KEY here left
+// invites unsent on a server that had SMTP_URL set.
+const configured = () => Boolean(process.env.SMTP_URL || process.env.RESEND_API_KEY);
 
 const FROM = () => process.env.NOTIFY_FROM_EMAIL || "YaadiGo <info@yaadigo.com>";
 
@@ -41,11 +44,17 @@ async function record({ to, subject, kind, sent, reason }) {
 async function send({ to, subject, text, kind }) {
   if (!configured()) {
     await record({ to, subject, kind, sent: false, reason: "No email provider configured" });
-    console.info(`[staff-mail] ${kind} for ${to} not sent — RESEND_API_KEY is not set.`);
+    console.info(`[staff-mail] ${kind} for ${to} not sent — neither SMTP_URL nor RESEND_API_KEY is set.`);
     return { sent: false, reason: "No email provider is configured." };
   }
 
   try {
+    if (process.env.SMTP_URL) {
+      await sendSmtpMail({ to, subject, text });
+      await record({ to, subject, kind, sent: true });
+      return { sent: true };
+    }
+
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {

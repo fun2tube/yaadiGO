@@ -32,8 +32,8 @@ export default async function TeamPage() {
           <p className="text-[13px] font-bold text-paper-text">Email isn&apos;t set up yet</p>
           <p className="mt-1 text-[12.5px] leading-relaxed text-paper-text-muted">
             Invitations won&apos;t send automatically. You&apos;ll get a link to pass on yourself
-            instead. Set <code className="font-mono text-[11.5px]">RESEND_API_KEY</code> to send
-            them properly.
+            instead. Set <code className="font-mono text-[11.5px]">SMTP_URL</code> (or{" "}
+            <code className="font-mono text-[11.5px]">RESEND_API_KEY</code>) to send them properly.
           </p>
         </div>
       )}
