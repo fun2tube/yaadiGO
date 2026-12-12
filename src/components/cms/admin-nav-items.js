@@ -77,3 +77,15 @@ export function groupTabs(tabs) {
     tabs: group.hrefs.map((href) => tabs.find((tab) => tab.href === href)).filter(Boolean),
   })).filter((group) => group.tabs.length > 0);
 }
+
+/**
+ * The label of the group holding the page at this path, or null for Overview
+ * and for paths outside the menu. The sidebar opens this group on its own, so
+ * the page you are on is always visible.
+ */
+export function groupForPath(pathname) {
+  const group = GROUPS.find(
+    (g) => g.label && g.hrefs.some((href) => pathname === href || pathname.startsWith(`${href}/`))
+  );
+  return group ? group.label : null;
+}
