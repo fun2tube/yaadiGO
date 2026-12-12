@@ -1,6 +1,7 @@
 # TO ENABLE: copy this file to .github/workflows/deploy-bluehost.yml (GitHub web:
 # Add file -> Create new file, paste it). It lives here because the tool that
-# opened this change may not write workflow files.
+# opened this change may not write workflow files. Replace the whole file
+# when this copy changes.
 #
 # Deploys YaadiGo to the Bluehost VPS over SSH by running deploy/setup-vps.sh
 # there. Manual only: Actions -> "Deploy to Bluehost" -> Run workflow, pick a
@@ -15,6 +16,21 @@
 #   BLUEHOST_KNOWN_HOSTS   output of `ssh-keyscan <host>` taken once from a
 #                          machine you trust; without it the key is fetched on
 #                          every run, which a man-in-the-middle could spoof
+#
+# Production settings, also repository secrets. The deploy writes them into
+# /root/yaadigo.env on the server before each stage; values are never printed
+# and never committed. Leave one out to keep that feature off.
+#   YAADIGO_SMTP_PASS      Zoho app password of info@yaadigo.com (site email)
+#   YAADIGO_ADMIN_PASSWORD first staff sign-in (info@yaadigo.com); no ' or $
+#   YAADIGO_GEMINI_API_KEY trip planner and Yaadi chat
+#   YAADIGO_GSTIN          company GSTIN on invoices and quotations
+#   YAADIGO_RAZORPAY_KEY_ID / YAADIGO_RAZORPAY_KEY_SECRET /
+#   YAADIGO_RAZORPAY_WEBHOOK_SECRET   online payments
+# ADMIN_SESSION_SECRET, CRON_SECRET and the database password are made on the
+# server once and never leave it.
+# Optional repository variables: YAADIGO_SMTP_HOST (default smtp.zoho.in, the
+# same Zoho server the Aalyam rentals site uses), YAADIGO_SMTP_USER (default
+# info@yaadigo.com).
 name: Deploy to Bluehost
 
 on:
@@ -31,7 +47,8 @@ on:
           - cutover    # route yaadigo.com to the app (go live)
           - rollback   # unroute it again
           - backup     # dump the database and photos on the server
-          - schedule   # install the nightly backup cron
+          - schedule   # install the nightly backup, weekly check and hourly follow-ups
+          - follow-ups # run the CRM follow-up job once
 
 concurrency:
   group: deploy-bluehost
@@ -66,6 +83,37 @@ jobs:
             echo "::warning::BLUEHOST_KNOWN_HOSTS is not set; trusting the host key seen now."
             ssh-keyscan -p "$PORT" "$HOST" > ~/.ssh/known_hosts
           fi
+
+      # The script is copied from this commit, then fed KEY=value lines on stdin.
+      - name: Production settings from GitHub secrets (values never printed)
+        if: inputs.stage != 'inspect'
+        env:
+          HOST: ${{ secrets.BLUEHOST_HOST }}
+          USER_NAME: ${{ secrets.BLUEHOST_SSH_USER || 'root' }}
+          PORT: ${{ secrets.BLUEHOST_SSH_PORT || '22' }}
+          SMTP_PASS: ${{ secrets.YAADIGO_SMTP_PASS }}
+          SMTP_HOST: ${{ vars.YAADIGO_SMTP_HOST || 'smtp.zoho.in' }}
+          SMTP_USER: ${{ vars.YAADIGO_SMTP_USER || 'info@yaadigo.com' }}
+          ADMIN_PASSWORD: ${{ secrets.YAADIGO_ADMIN_PASSWORD }}
+          GEMINI_API_KEY: ${{ secrets.YAADIGO_GEMINI_API_KEY }}
+          COMPANY_GSTIN: ${{ secrets.YAADIGO_GSTIN }}
+          RAZORPAY_KEY_ID: ${{ secrets.YAADIGO_RAZORPAY_KEY_ID }}
+          RAZORPAY_KEY_SECRET: ${{ secrets.YAADIGO_RAZORPAY_KEY_SECRET }}
+          RAZORPAY_WEBHOOK_SECRET: ${{ secrets.YAADIGO_RAZORPAY_WEBHOOK_SECRET }}
+        run: |
+          ssh -i ~/.ssh/id_deploy -p "$PORT" -o BatchMode=yes "$USER_NAME@$HOST" \
+            'S=; [ "$(id -u)" = 0 ] || S="sudo -n"; $S tee /root/yaadigo-setup.sh > /dev/null && $S chmod 700 /root/yaadigo-setup.sh' \
+            < deploy/setup-vps.sh
+          {
+            if [ -n "$SMTP_PASS" ]; then
+              # Percent-encode user and password for the connection URL.
+              printf 'SMTP_URL=%s\n' "$(python3 -c 'import os, urllib.parse as u; q = lambda v: u.quote(v, safe=""); print("smtps://%s:%s@%s:465" % (q(os.environ["SMTP_USER"]), q(os.environ["SMTP_PASS"]), os.environ["SMTP_HOST"]))')"
+            fi
+            for k in ADMIN_PASSWORD GEMINI_API_KEY COMPANY_GSTIN RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET; do
+              if [ -n "${!k}" ]; then printf '%s=%s\n' "$k" "${!k}"; fi
+            done
+          } | ssh -i ~/.ssh/id_deploy -p "$PORT" -o BatchMode=yes "$USER_NAME@$HOST" \
+            'S=; [ "$(id -u)" = 0 ] || S="sudo -n"; $S bash /root/yaadigo-setup.sh set-secrets'
 
       # The script is piped from this commit, so bootstrap works before the
       # server has a checkout, and every stage runs the reviewed version.
