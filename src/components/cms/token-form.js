@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import PasswordInput from "@/components/cms/password-input";
 import { AlertIcon, CheckIcon } from "@/components/icons";
 
 /**
@@ -155,8 +156,7 @@ export default function TokenForm({ mode, token }) {
         />
       )}
 
-      <input
-        type="password"
+      <PasswordInput
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         placeholder={invite ? "Choose a password" : "New password"}
@@ -170,8 +170,7 @@ export default function TokenForm({ mode, token }) {
         </p>
       )}
 
-      <input
-        type="password"
+      <PasswordInput
         value={confirm}
         onChange={(e) => setConfirm(e.target.value)}
         placeholder="Confirm password"

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import PasswordInput from "@/components/cms/password-input";
 import { AlertIcon, CheckIcon } from "@/components/icons";
 
 /**
@@ -133,8 +134,7 @@ export default function LoginForm({ googleEnabled, initialError }) {
         />
 
         {mode === "signin" && (
-          <input
-            type="password"
+          <PasswordInput
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Password"
