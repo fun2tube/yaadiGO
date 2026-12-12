@@ -12,7 +12,9 @@
 #   bash setup-vps.sh rollback   undo cutover: bring "Coming Soon" back
 #   bash setup-vps.sh backup         dump the database and photos to /root/yaadigo-backups
 #   bash setup-vps.sh restore-check  restore the newest dump into a scratch database
-#   bash setup-vps.sh schedule       install the nightly backup and weekly check (cron)
+#   bash setup-vps.sh schedule       install the nightly backup, weekly check and hourly follow-ups (cron)
+#   bash setup-vps.sh follow-ups     run the CRM follow-up job once (chasers, SLA alerts, outbox)
+#   bash setup-vps.sh set-secrets    store KEY=value settings from stdin in the env file (used by the workflow)
 #   bash setup-vps.sh restore DUMP [UPLOADS_TGZ]  load a backup (e.g. from the old server)
 #
 # Every stage is safe to run again. `app` never changes what yaadigo.com serves:
@@ -29,7 +31,7 @@ DB_PASSWORD_FILE=/root/yaadigo-db-password
 ENV_SOURCE="${ENV_SOURCE:-/root/yaadigo.env}"
 HOSTS="${HOSTS:-yaadigo.com,www.yaadigo.com}"
 # The address the box's existing yaadigo.com certificate was issued to.
-LETSENCRYPT_EMAIL="${LETSENCRYPT_EMAIL:-contact.eghai@gmail.com}"
+LETSENCRYPT_EMAIL="${LETSENCRYPT_EMAIL:-info@yaadigo.com}"
 # The "Coming Soon" container (/home/super-admin/yaadigo-frontend) on the
 # Hostinger box. Absent on a fresh server, where cutover simply skips it.
 OLD_CONTAINER="${OLD_CONTAINER:-yaadigo-frontend}"
@@ -154,6 +156,11 @@ write_env() {
 }
 
 app() {
+  if docker ps --format '{{.Names}}' | grep -qx yaadigo-db && docker ps --format '{{.Names}}' | grep -qx yaadigo-app; then
+    log "Backup before deploying"
+    backup
+  fi
+
   log "Code ($BRANCH)"
   if [ -d "$APP_DIR/.git" ]; then
     git -C "$APP_DIR" fetch --quiet origin "$BRANCH"
@@ -285,13 +292,73 @@ restore_check() {
   echo "OK: $(echo "$tables" | wc -w) tables restored from $(basename "$dump")"
 }
 
-# Nightly backup at 03:00 IST, weekly restore check on Sundays at 04:00 IST
-# (the server runs on UTC). Output goes to /var/log/yaadigo-backup.log.
+# Stores production settings that come from GitHub (Settings > Secrets and
+# variables > Actions), so nobody has to type them on the server. The deploy
+# workflow pipes KEY=value lines on stdin; only the keys below are accepted and
+# values are never printed. Secrets the server can make itself
+# (ADMIN_SESSION_SECRET, CRON_SECRET) are generated once if missing, and plain
+# settings get their defaults, so the env file is complete after one run.
+set_secrets() {
+  umask 077
+  touch "$ENV_SOURCE"
+  chmod 600 "$ENV_SOURCE"
+  local line key value
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in *=*) ;; *) continue ;; esac
+    key="${line%%=*}"; value="${line#*=}"
+    [ -n "$value" ] || continue
+    case "$key" in
+      SMTP_URL|ADMIN_PASSWORD|GEMINI_API_KEY|COMPANY_GSTIN|RAZORPAY_KEY_ID|RAZORPAY_KEY_SECRET|RAZORPAY_WEBHOOK_SECRET|WHATSAPP_TOKEN|WHATSAPP_PHONE_ID) ;;
+      *) echo "   ignored $key (not an accepted setting)"; continue ;;
+    esac
+    # Values are single-quoted in the file so Docker and Next keep them exactly
+    # as typed; a ' or $ cannot be held safely that way, so it is refused.
+    case "$value" in *"'"*|*'$'*) echo "   NOT saved $key: it contains ' or \$. Choose another value."; continue ;; esac
+    env_set "$key" "'$value'"
+    echo "   saved $key"
+  done
+  env_default ADMIN_SESSION_SECRET "$(openssl rand -hex 32)"
+  env_default CRON_SECRET "$(openssl rand -hex 32)"
+  env_default ADMIN_EMAIL "info@yaadigo.com"
+  env_default NOTIFY_FROM_EMAIL "'YaadiGo <info@yaadigo.com>'"
+  env_default NOTIFY_REPLY_TO "info@yaadigo.com"
+  env_default AI_PROVIDER "gemini"
+  echo "Settings in $ENV_SOURCE: $(grep -cE '^[A-Z_]+=' "$ENV_SOURCE") keys (values not shown)."
+}
+
+# env_set KEY VALUE: replace or append one line of the env file.
+env_set() {
+  grep -v "^$1=" "$ENV_SOURCE" > "$ENV_SOURCE.new" || true
+  printf '%s=%s\n' "$1" "$2" >> "$ENV_SOURCE.new"
+  mv "$ENV_SOURCE.new" "$ENV_SOURCE"
+  chmod 600 "$ENV_SOURCE"
+}
+
+# env_default KEY VALUE: set only when the key is missing or empty.
+env_default() {
+  grep -qE "^$1=.+" "$ENV_SOURCE" || { env_set "$1" "$2"; echo "   set $1 (default)"; }
+}
+
+# Calls /api/cron/follow-ups from inside the app container: quotation
+# chasers, SLA alerts and outbox retries. Every write there is guarded, so
+# running it hourly cannot send a customer the same reminder twice.
+follow_ups() {
+  docker exec yaadigo-app node -e '
+    fetch("http://127.0.0.1:3000/api/cron/follow-ups", { headers: { authorization: "Bearer " + process.env.CRON_SECRET } })
+      .then(async (r) => { console.log(new Date().toISOString(), r.status, await r.text()); process.exitCode = r.ok ? 0 : 1; })
+      .catch((e) => { console.log("follow-ups failed:", e.message); process.exitCode = 1; });
+  '
+}
+
+# Nightly backup at 03:00 IST, weekly restore check on Sundays at 04:00 IST,
+# and the follow-up job every hour at :15 (the server runs on UTC). Output
+# goes to /var/log/yaadigo-backup.log and /var/log/yaadigo-cron.log.
 schedule() {
   cat > /etc/cron.d/yaadigo-backup <<EOF
 # Installed by $APP_DIR/deploy/setup-vps.sh schedule. Times are UTC.
 30 21 * * * root bash $APP_DIR/deploy/setup-vps.sh backup >> /var/log/yaadigo-backup.log 2>&1
 30 22 * * 6 root bash $APP_DIR/deploy/setup-vps.sh restore-check >> /var/log/yaadigo-backup.log 2>&1
+15 * * * * root bash $APP_DIR/deploy/setup-vps.sh follow-ups >> /var/log/yaadigo-cron.log 2>&1
 EOF
   chmod 644 /etc/cron.d/yaadigo-backup
   cat /etc/cron.d/yaadigo-backup
@@ -306,6 +373,8 @@ case "${1:-}" in
   backup) backup ;;
   restore-check) restore_check ;;
   schedule) schedule ;;
+  follow-ups) follow_ups ;;
+  set-secrets) set_secrets ;;
   restore) restore "${2:-}" "${3:-}" ;;
-  *) echo "usage: bash $0 bootstrap|inspect|app|cutover|rollback|backup|restore-check|schedule|restore"; exit 1 ;;
+  *) echo "usage: bash $0 bootstrap|inspect|app|cutover|rollback|backup|restore-check|schedule|follow-ups|set-secrets|restore"; exit 1 ;;
 esac
