@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/cms/auth";
 import { storageIsDurable } from "@/lib/cms/records";
 import { inboxFor } from "@/lib/crm/notifications";
 import AdminNav from "@/components/cms/admin-nav";
+import AdminTopBar from "@/components/cms/admin-topbar";
 import { AlertIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -55,20 +55,18 @@ export default async function AdminLayout({ children }) {
         </div>
       )}
 
-      <div className="mx-auto flex max-w-6xl gap-0 lg:gap-8 lg:px-6">
-        <AdminNav user={user} unread={unread} />
+      <div className="flex">
+        <AdminNav user={user} />
 
-        {/* The phone header is fixed, so the page starts below it (header height plus breathing room). */}
-        <main className="min-w-0 flex-1 px-4 pb-28 pt-[76px] sm:px-6 lg:px-0 lg:pb-12 lg:pt-5">
-          {children}
-        </main>
+        <div className="min-w-0 flex-1">
+          <AdminTopBar user={user} unread={unread} />
+          {/* The phone header is fixed, so the page starts below it (header height plus breathing room). */}
+          <main className="mx-auto max-w-[1480px] px-4 pb-28 pt-[76px] sm:px-6 lg:px-8 lg:pb-12 lg:pt-7">
+            {children}
+          </main>
+        </div>
       </div>
 
-      <footer className="hidden px-6 pb-8 text-center lg:block">
-        <Link href="/" className="font-mono text-[11px] text-paper-text-faint hover:text-paper-text">
-          ← back to the site
-        </Link>
-      </footer>
     </div>
   );
 }

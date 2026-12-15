@@ -14,7 +14,7 @@ import { TABS, groupTabs, groupForPath } from "@/components/cms/admin-nav-items"
  * where each device puts navigation. Written once rather than as two
  * components, so a new section can never appear in one and not the other.
  */
-export default function AdminNav({ user, unread = 0 }) {
+export default function AdminNav({ user }) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -69,37 +69,40 @@ export default function AdminNav({ user, unread = 0 }) {
 
   return (
     <>
-      {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-52 shrink-0 flex-col gap-1 border-r border-paper-line py-6 lg:flex">
-        <Link href="/admin" className="mb-4 flex shrink-0 items-center gap-2.5 px-3" aria-label="YaadiGo admin home">
-          <BrandLogo height={40} />
-          <span className="font-mono text-[9px] uppercase leading-none tracking-[0.14em] text-paper-text-faint">
+      {/* Desktop sidebar: dark, so the working area is the only bright thing on screen. */}
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col bg-ink px-3 py-5 lg:flex">
+        <Link href="/admin" className="mb-6 flex shrink-0 items-center gap-2.5 px-2.5" aria-label="YaadiGo admin home">
+          <BrandLogo height={34} onDark />
+          <span className="rounded-md bg-white/[0.08] px-1.5 py-0.5 font-mono text-[9px] uppercase leading-none tracking-[0.14em] text-ink-text-muted">
             Admin
           </span>
         </Link>
 
-        <nav aria-label="Admin sections" className="-mr-1 flex min-h-0 flex-1 flex-col overflow-y-auto pr-1">
+        <nav aria-label="Admin sections" className="-mr-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pr-1">
           {groupTabs(visible).map((group) => {
             const link = (tab, nested) => (
               <Link
                 key={tab.href}
                 href={tab.href}
                 aria-current={isActive(tab) ? "page" : undefined}
-                className={`flex items-center gap-2.5 rounded-xl py-2 text-[13.5px] font-semibold transition-colors ${
+                className={`relative flex items-center gap-2.5 rounded-xl py-2 text-[13.5px] font-semibold transition-colors ${
                   nested ? "pl-9 pr-3" : "px-3"
                 } ${
                   isActive(tab)
-                    ? "bg-accent/12 text-accent-deep"
-                    : "text-paper-text-muted hover:bg-paper-line/40 hover:text-paper-text"
+                    ? "bg-white/[0.08] text-ink-text"
+                    : "text-ink-text-muted hover:bg-white/[0.04] hover:text-ink-text"
                 }`}
               >
+                {isActive(tab) && (
+                  <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-accent-bright" aria-hidden="true" />
+                )}
                 {!nested && <tab.Icon size={16} />}
                 {tab.label}
               </Link>
             );
             if (!group.label) {
               return (
-                <div key="home" className="mb-1 flex flex-col gap-0.5">
+                <div key="home" className="mb-2 flex flex-col gap-0.5">
                   {group.tabs.map((tab) => link(tab, false))}
                 </div>
               );
@@ -115,13 +118,13 @@ export default function AdminNav({ user, unread = 0 }) {
                   onClick={() => setOpenGroup((current) => (current === group.label ? null : group.label))}
                   aria-expanded={open}
                   aria-controls={panelId}
-                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] font-semibold transition-colors hover:bg-paper-line/40 ${
-                    holdsCurrent && !open ? "text-accent-deep" : open ? "text-paper-text" : "text-paper-text-muted hover:text-paper-text"
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] font-semibold transition-colors hover:bg-white/[0.04] ${
+                    holdsCurrent && !open ? "text-accent-bright" : open ? "text-ink-text" : "text-ink-text-muted hover:text-ink-text"
                   }`}
                 >
                   <GroupIcon size={16} />
                   <span className="flex-1">{group.label}</span>
-                  <ChevronIcon size={14} dir={open ? "down" : "right"} className="text-paper-text-faint" />
+                  <ChevronIcon size={14} dir={open ? "down" : "right"} className="text-ink-text-faint" />
                 </button>
                 {open && (
                   <div id={panelId} className="mb-1 flex flex-col gap-0.5">
@@ -133,20 +136,17 @@ export default function AdminNav({ user, unread = 0 }) {
           })}
         </nav>
 
-        <div className="mt-2 flex shrink-0 flex-col gap-1 border-t border-paper-line px-1 pt-2">
-          <div className="px-1.5 pb-1">
-            <NotificationBell initialUnread={unread} />
-          </div>
+        <div className="mt-2 flex shrink-0 flex-col gap-0.5 border-t border-ink-line pt-3">
           <Link
             href="/"
-            className="flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-[13px] font-semibold text-paper-text-muted hover:text-paper-text"
+            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold text-ink-text-muted hover:text-ink-text"
           >
             View site <ChevronIcon size={12} />
           </Link>
           <button
             type="button"
             onClick={signOut}
-            className="rounded-xl px-2.5 py-2 text-left text-[13px] font-semibold text-paper-text-faint hover:text-danger"
+            className="rounded-xl px-3 py-2 text-left text-[13px] font-semibold text-ink-text-faint hover:text-flare"
           >
             Sign out
           </button>
