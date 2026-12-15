@@ -571,6 +571,11 @@ export const payments = pgTable(
   (t) => [
     index("payments_booking_idx").on(t.bookingId, t.receivedAt),
     index("payments_lead_idx").on(t.leadId),
+    // A Razorpay payment id can be recorded once. Re-delivered webhooks that
+    // race each other are refused here, not only by the check in the route.
+    uniqueIndex("payments_gateway_ref_unique")
+      .on(t.reference)
+      .where(sql`${t.reference} like 'pay\\_%'`),
     check(
       "payments_refunds_negative",
       sql`(${t.kind} = 'refund' and ${t.amountPaise} < 0) or (${t.kind} <> 'refund' and ${t.amountPaise} > 0)`
@@ -1526,3 +1531,55 @@ export const invoicesRelations = relations(invoices, ({ one }) => ({
 export const bookingServicesRelations = relations(bookingServices, ({ one }) => ({
   booking: one(bookings, { fields: [bookingServices.bookingId], references: [bookings.id] }),
 }));
+
+/**
+ * Seats kept off sale for a while: a salesperson's hold for a lead (48 hours)
+ * or an online checkout waiting for payment (minutes). A real table since
+ * 2026-12-15; it used to be a document collection. Written only under the
+ * trip's lock (lib/cms/seats.js). Expiry needs no job: a hold past
+ * `expires_at` stops counting.
+ */
+export const seatHolds = pgTable(
+  "seat_holds",
+  {
+    id: id(),
+    ref: text("ref").notNull(),
+    kind: text("kind").notNull().default("sales"), // sales | checkout
+    // The secret in a traveller's ticket link (checkout holds only).
+    token: text("token"),
+    tripSlug: text("trip_slug").notNull(),
+    departureId: text("departure_id").notNull(),
+    seats: integer("seats").notNull(),
+    status: text("status").notNull().default("active"), // active | released | converted
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    name: text("name").notNull().default(""),
+    phone: text("phone").notNull().default(""),
+    note: text("note"),
+    leadId: text("lead_id"),
+    bookingId: text("booking_id").references(() => bookings.id, { onDelete: "set null" }),
+    // Checkout holds snapshot the trip's agent and YaadiGo's fee.
+    agentId: text("agent_id"),
+    commissionBps: integer("commission_bps"),
+    commissionFixed: integer("commission_fixed"),
+    payInFull: boolean("pay_in_full").notNull().default(false),
+    payUrl: text("pay_url"),
+    paymentLinkId: text("payment_link_id"),
+    heldById: text("held_by_id"),
+    heldByName: text("held_by_name"),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    releasedByName: text("released_by_name"),
+    convertedAt: timestamp("converted_at", { withTimezone: true }),
+    // Paid after the hold had run out, and seats were still free.
+    late: boolean("late").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("seat_holds_ref_unique").on(t.ref),
+    uniqueIndex("seat_holds_token_unique").on(t.token),
+    index("seat_holds_trip_idx").on(t.tripSlug, t.status),
+    index("seat_holds_booking_idx").on(t.bookingId),
+    check("seat_holds_seats_positive", sql`${t.seats} > 0`),
+    check("seat_holds_kind", sql`${t.kind} in ('sales', 'checkout')`),
+    check("seat_holds_status", sql`${t.status} in ('active', 'released', 'converted')`),
+  ]
+);

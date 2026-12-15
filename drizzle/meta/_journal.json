@@ -113,6 +113,13 @@
       "when": 1797349080744,
       "tag": "0015_marketplace_fee_options",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797349818505,
+      "tag": "0016_marketplace_typed_holds",
+      "breakpoints": true
     }
   ]
 }

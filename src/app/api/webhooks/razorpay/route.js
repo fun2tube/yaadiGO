@@ -32,6 +32,11 @@ import { settleCheckout } from "@/lib/marketplace/checkout";
 
 export const dynamic = "force-dynamic";
 
+/** Postgres "unique_violation", wherever the driver put the code. */
+function isUniqueViolation(error) {
+  return error?.code === "23505" || error?.cause?.code === "23505";
+}
+
 /** Already in the ledger? Razorpay re-delivers, so this is not optional. */
 async function alreadyRecorded(paymentId) {
   const rows = await listRecords(PAYMENTS);
@@ -133,6 +138,12 @@ export async function POST(request) {
     );
     return Response.json({ ok: true, recorded: true });
   } catch (error) {
+    // Two deliveries of the same payment raced past the check above; the
+    // database's unique index on gateway ids refused the second. Not a failure.
+    if (isUniqueViolation(error)) {
+      if (notes.checkoutToken) await settleCheckout(bookingId).catch(() => {});
+      return Response.json({ ok: true, duplicate: payment.id });
+    }
     // The one case worth a 500. Something is broken on our side and the retry
     // is genuinely useful.
     console.error("[razorpay] webhook handler threw", error);
