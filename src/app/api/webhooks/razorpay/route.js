@@ -95,7 +95,7 @@ export async function POST(request) {
   try {
     if (await alreadyRecorded(payment.id)) {
       // A re-delivery may be the retry after settling failed; settling twice is harmless.
-      if (notes.checkoutToken) await settleCheckout(bookingId);
+      if (notes.checkoutToken) await settleCheckout(bookingId, { paymentId: payment.id, amountPaise: payment.amount });
       return Response.json({ ok: true, duplicate: payment.id });
     }
 
@@ -129,7 +129,7 @@ export async function POST(request) {
     // An online checkout: the money is in, so the held seats become theirs.
     // Recording came first, so a failure here still leaves the payment safe.
     if (notes.checkoutToken) {
-      const settled = await settleCheckout(bookingId);
+      const settled = await settleCheckout(bookingId, { paymentId: payment.id, amountPaise: payment.amount });
       if (settled.error) console.error(`[razorpay] checkout ${bookingId} not settled — ${settled.error}`);
     }
 
@@ -141,7 +141,7 @@ export async function POST(request) {
     // Two deliveries of the same payment raced past the check above; the
     // database's unique index on gateway ids refused the second. Not a failure.
     if (isUniqueViolation(error)) {
-      if (notes.checkoutToken) await settleCheckout(bookingId).catch(() => {});
+      if (notes.checkoutToken) await settleCheckout(bookingId, { paymentId: payment.id, amountPaise: payment.amount }).catch(() => {});
       return Response.json({ ok: true, duplicate: payment.id });
     }
     // The one case worth a 500. Something is broken on our side and the retry

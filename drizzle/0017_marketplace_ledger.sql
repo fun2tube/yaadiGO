@@ -50,10 +50,11 @@ $$ LANGUAGE plpgsql;
 CREATE CONSTRAINT TRIGGER ledger_entries_balanced AFTER INSERT ON ledger_entries
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_entries_balanced();
 --> statement-breakpoint
--- Where a payment's money sits: Razorpay, cash in hand, or the bank.
+-- Where a payment's money sits: Razorpay (payments pay_…, refunds rfnd_…),
+-- cash in hand, or the bank.
 CREATE OR REPLACE FUNCTION ledger_money_account(method text, reference text) RETURNS text AS $$
   SELECT CASE
-    WHEN reference LIKE 'pay\_%' THEN 'gateway'
+    WHEN reference LIKE 'pay\_%' OR reference LIKE 'rfnd\_%' THEN 'gateway'
     WHEN method = 'Cash' THEN 'cash'
     ELSE 'bank'
   END;

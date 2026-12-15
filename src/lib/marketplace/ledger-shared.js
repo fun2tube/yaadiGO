@@ -143,6 +143,15 @@ export function departureStatement({ departure, bookings, rates = {}, gstStatus,
     due: today ? t.paise - t.paid > 0 && today >= t.dueOn : false,
   }));
 
+  // Where each booking's money stands, apart from the booking's own status:
+  // unpaid → paid (held) → eligible (its part is due to the agent) → settled.
+  const part = { before: tranches[0], after: tranches[1] };
+  for (const r of rows) {
+    const t = r.full ? part.before : part.after;
+    r.moneyState =
+      r.collected <= 0 ? "unpaid" : t.paid > 0 && t.owed === 0 ? "settled" : today && today >= t.dueOn ? "eligible" : "paid";
+  }
+
   return {
     rows,
     lines,
@@ -159,6 +168,13 @@ export function departureStatement({ departure, bookings, rates = {}, gstStatus,
 }
 
 /** What a missing setting means, in words for the screen. */
+export const MONEY_STATES = {
+  unpaid: "Not paid yet",
+  paid: "Paid, held by YaadiGo",
+  eligible: "Due to the agent",
+  settled: "Sent to the agent",
+};
+
 export const MISSING_LABELS = {
   agentGst: "The agent's GST status isn't set, so payouts wait.",
   commissionGstRate: "The GST rate on commission isn't set yet (for your CA), so payouts wait.",

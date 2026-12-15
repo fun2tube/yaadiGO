@@ -29,6 +29,14 @@ describe("departureStatement", () => {
     expect(after.dueOn).toBe("2027-01-16");
     expect(after.due).toBe(false);
     expect(s.owedByAgent).toBe(0);
+    expect(s.rows[0].moneyState).toBe("paid");
+  });
+
+  it("moves each booking's money from paid to due to settled", () => {
+    const due = departureStatement({ departure, bookings: [booking()], rates, gstStatus: "registered", today: "2027-01-16" });
+    expect(due.rows[0].moneyState).toBe("eligible");
+    const sent = departureStatement({ departure, bookings: [booking()], rates, gstStatus: "registered", today: "2027-01-16", paidOut: { after: 46000 } });
+    expect(sent.rows[0].moneyState).toBe("settled");
   });
 
   it("sends a booking paid in full before the trip, less YaadiGo's fee", () => {

@@ -18,7 +18,7 @@ import { assignmentsForTrip, getAgent, logActivity } from "@/lib/partners/agents
 import { requireDb } from "@/db";
 import { refusal } from "@/lib/inventory";
 import { emit } from "@/lib/crm/events";
-import { createPaymentLink, razorpayConfigured } from "@/lib/crm/razorpay";
+import { createPaymentLink, razorpayConfigured, refundPayment } from "@/lib/crm/razorpay";
 import { recordPayment } from "@/lib/crm/payments";
 import { SITE_URL } from "@/lib/site";
 import {
@@ -253,7 +253,7 @@ export async function findTicket({ reference, phone }) {
  * The money for a checkout has been recorded; give the traveller their seats.
  * Safe to call more than once.
  */
-export async function settleCheckout(bookingId) {
+export async function settleCheckout(bookingId, { paymentId = null, amountPaise = null } = {}) {
   const holds = (await listRecords(SEAT_HOLDS)) ?? [];
   const hold = holds.find(
     (h) => h.kind === "checkout" && h.bookingId === bookingId,
@@ -289,11 +289,18 @@ export async function settleCheckout(bookingId) {
       note: "Paid online after the 15-minute window.",
     });
     if (!taken.ok) {
+      // The batch filled while they paid. Give the money straight back unless
+      // the setting turns that off; if the refund can't go, the desk decides.
+      const refunded = await refundLatePayment(booking, { paymentId, amountPaise, why: taken.message });
+      if (refunded.ok) {
+        await updateRecord(SEAT_HOLDS, hold.id, { status: "released", releasedAt: new Date().toISOString(), releasedByName: "Auto refund", late: true });
+        return { ok: false, refunded: true };
+      }
       await updateRecord(BOOKINGS, bookingId, {
         notes: [
           ...(booking.notes ?? []),
           {
-            body: `Paid online after the payment window, and the batch had filled (${taken.message}). Offer another date or refund the booking amount.`,
+            body: `Paid online after the payment window, and the batch had filled (${taken.message}). ${refunded.reason} Offer another date or refund the booking amount.`,
             at: new Date().toISOString(),
           },
         ],
@@ -371,4 +378,63 @@ export async function payForTest(value) {
     if (paid.error) return { error: paid.error };
   }
   return settleCheckout(booking.id);
+}
+
+/**
+ * Setting MARKETPLACE_AUTO_REFUND: "0" sends late payments with no seat to
+ * the desk instead of refunding them. On by default, as agreed in the
+ * technical plan (15 Dec 2026).
+ */
+export function autoRefundOn(source = process.env) {
+  return String(source.MARKETPLACE_AUTO_REFUND ?? "1") !== "0";
+}
+
+/**
+ * Refund a gateway payment that arrived after its seats were gone, record the
+ * refund against the booking (which posts it to the journal), and cancel the
+ * booking. Returns { ok } or { reason } for the desk's note.
+ */
+export async function refundLatePayment(booking, { paymentId, amountPaise, why }, { refund = refundPayment, source = process.env } = {}) {
+  if (!autoRefundOn(source)) return { reason: "Automatic refunds are off." };
+  if (!paymentId || !amountPaise) return { reason: "The payment id wasn't passed on, so it wasn't refunded automatically." };
+  const marker = `Refund of ${paymentId}`;
+  if ((booking.notes ?? []).some((n) => String(n.body ?? "").startsWith(marker))) return { ok: true, already: true };
+
+  const result = await refund({
+    paymentId,
+    amountPaise,
+    receipt: booking.reference,
+    notes: { bookingId: booking.id, reason: "batch full" },
+  });
+  if (result.error || !result.refund?.id) return { reason: `The automatic refund failed (${result.error ?? "no refund id"}).` };
+
+  const recorded = await recordPayment({
+    bookingId: booking.id,
+    amount: Number(amountPaise) / 100,
+    kind: "refund",
+    method: "Payment link",
+    reference: result.refund.id,
+    note: `${marker}: the batch filled before the payment arrived.`,
+    actor: null,
+    fromGateway: true,
+  });
+  if (recorded.error) console.error(`[checkout] refund ${result.refund.id} sent but not recorded — ${recorded.error}`);
+
+  await updateRecord(BOOKINGS, booking.id, {
+    status: "cancelled",
+    seatsHeld: 0,
+    notes: [
+      ...(booking.notes ?? []),
+      {
+        body: `${marker} (${result.refund.id}, ₹${(Number(amountPaise) / 100).toLocaleString("en-IN")}): paid after the payment window and the batch had filled (${why}). Refunded automatically.`,
+        at: new Date().toISOString(),
+      },
+    ],
+  });
+  await emit("booking.refunded_batch_full", {
+    bookingId: booking.id,
+    reference: booking.reference,
+    tripTitle: booking.tripTitle,
+  }).catch((error) => console.error("[checkout] refund not announced", error));
+  return { ok: true };
 }

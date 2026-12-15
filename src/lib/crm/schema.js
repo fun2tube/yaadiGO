@@ -564,6 +564,9 @@ export const NOTIFICATION_EVENTS = {
   // on a batch that filled meanwhile. Someone has to call: another date or a
   // refund (lib/marketplace/checkout.js).
   "booking.paid_without_seats": { audience: ["admin", "sales"], title: "Paid online, but the batch is full" },
+  // The same, refunded automatically (MARKETPLACE_AUTO_REFUND). Told so the
+  // desk can call with another date if the traveller still wants to go.
+  "booking.refunded_batch_full": { audience: ["admin", "sales"], title: "Paid late for a full batch, refunded" },
   "booking.handover": { audience: ["ops"], title: "Booking handed to operations" },
   "payment.received": { audience: ["owner", "admin"], title: "Payment received" },
   // The customer is the only audience that matters here — the link is for them,
