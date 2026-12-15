@@ -1353,6 +1353,42 @@ export const departureChanges = pgTable(
   ]
 );
 
+/**
+ * Money YaadiGo has sent to an agent for one departure (lib/marketplace).
+ *
+ * What is OWED is derived from bookings and payments, like seats; this table
+ * is only what was actually transferred, with the bank's reference, so the
+ * statement can show paid against owed. A transfer is made in the bank, by a
+ * person, and recorded here afterwards: nothing in the app moves money.
+ * A mistaken entry is reversed by a negative one, never edited away.
+ */
+export const agentPayouts = pgTable(
+  "agent_payouts",
+  {
+    id: id(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "restrict" }),
+    tripSlug: text("trip_slug").notNull(),
+    departureId: text("departure_id").notNull(),
+    tranche: text("tranche").notNull(), // before | after
+    amountPaise: bigint("amount_paise", { mode: "bigint" }).notNull(),
+    reference: text("reference").notNull(),
+    paidOn: date("paid_on").notNull(),
+    note: text("note"),
+    recordedByName: text("recorded_by_name").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index("agent_payouts_agent_idx").on(t.agentId, t.paidOn),
+    index("agent_payouts_departure_idx").on(t.tripSlug, t.departureId),
+    check("agent_payouts_tranche", sql`${t.tranche} in ('before', 'after')`),
+    check("agent_payouts_not_zero", sql`${t.amountPaise} <> 0`),
+    // A reversal says why.
+    check("agent_payouts_reversal_has_note", sql`${t.amountPaise} > 0 or ${t.note} is not null`),
+  ]
+);
+
 // ---------------------------------------------------------------------------
 // Relations
 // ---------------------------------------------------------------------------

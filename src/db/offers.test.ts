@@ -259,3 +259,79 @@ describe("offline sales", () => {
     );
   });
 });
+
+describe("the agent's money", () => {
+  async function paidBooking(departureId: string, collected: number, extra: Record<string, unknown> = {}) {
+    (store.bookings ??= []).push({
+      id: `bk_${++seq}`,
+      reference: `YG-${seq}`,
+      tripSlug: SLUG,
+      departureId,
+      name: "Asha",
+      travellers: 2,
+      status: "part-paid",
+      total: 16000,
+      advance: 5400,
+      collected,
+      ...extra,
+    });
+  }
+
+  beforeEach(async () => {
+    process.env.YAADIGO_COMMISSION_GST_BPS = "1800";
+    await ctx.client.query(`update agents set gst_status = 'registered', gstin = '29ABCDE1234F1Z5' where id = 'a1'`);
+  });
+
+  afterAll(() => {
+    delete process.env.YAADIGO_COMMISSION_GST_BPS;
+  });
+
+  it("holds booking amounts till after the trip and owes balances before it", async () => {
+    const ledger = await import("../lib/marketplace/ledger");
+    const departure = await approvedDeparture();
+    await paidBooking(departure.id, 16000, { status: "paid" });
+    // The checkout kept the commission it was sold at.
+    store.seatHolds = [{ id: "h1", kind: "checkout", bookingId: store.bookings[0].id, commissionBps: 2000 }];
+
+    const { entries, totals } = (await ledger.agentLedger("a1", { now: "2027-01-01" }))!;
+    const [{ statement }] = entries;
+    // ₹16,000 in; 20% = ₹3,200; 18% GST on it = ₹576; ₹5,400 held.
+    expect(statement.deductions).toBe(377600);
+    expect(statement.tranches.map((t) => [t.kind, t.paise, t.dueOn])).toEqual([
+      ["before", 1060000 - 377600, "2027-01-14"],
+      ["after", 540000, "2027-01-21"],
+    ]);
+    expect(totals.dueNow).toBe(0);
+    expect(totals.upcoming).toBe(1600000 - 377600);
+  });
+
+  it("records a transfer, refuses more than is owed, and shows it to the agent", async () => {
+    const ledger = await import("../lib/marketplace/ledger");
+    const departure = await approvedDeparture();
+    await paidBooking(departure.id, 16000, { status: "paid" });
+    const base = { agentId: "a1", tripSlug: SLUG, departureId: departure.id, tranche: "before", paidOn: "2026-12-15" };
+
+    await expect(ledger.recordPayout({ ...base, amount: 99999, reference: "UTR1234" }, { by: "Pankaj" })).rejects.toThrow(/Only ₹/);
+    await expect(ledger.recordPayout({ ...base, amount: 1000, reference: "" }, { by: "Pankaj" })).rejects.toThrow(/UTR/);
+    await expect(ledger.recordPayout({ ...base, amount: 1000, reference: "UTR1234", paidOn: "2027-02-01" }, { by: "Pankaj" })).rejects.toThrow(/future/);
+
+    const row = await ledger.recordPayout({ ...base, amount: 5000, reference: "UTR1234" }, { by: "Pankaj" });
+    expect(row.amountPaise).toBe(500000);
+
+    const { entries, payouts } = (await ledger.agentLedger("a1", { now: "2026-12-15" }))!;
+    expect(entries[0].statement.tranches[0].paid).toBe(500000);
+    expect(payouts.map((p) => p.reference)).toEqual(["UTR1234"]);
+    await expect(ledger.recordPayout({ ...base, amount: -6000, reference: "UTR9999", note: "Typo" }, { by: "Pankaj" })).rejects.toThrow(
+      /more than was paid/
+    );
+  });
+
+  it("waits when the agent's GST status is unknown", async () => {
+    const ledger = await import("../lib/marketplace/ledger");
+    await ctx.client.query(`update agents set gst_status = 'unknown', gstin = null where id = 'a1'`);
+    const departure = await approvedDeparture();
+    await paidBooking(departure.id, 5400);
+    const base = { agentId: "a1", tripSlug: SLUG, departureId: departure.id, tranche: "after", paidOn: "2026-12-15" };
+    await expect(ledger.recordPayout({ ...base, amount: 100, reference: "UTR1234" }, { by: "Pankaj" })).rejects.toThrow(/missing/);
+  });
+});

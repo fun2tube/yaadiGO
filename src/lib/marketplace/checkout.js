@@ -14,6 +14,7 @@ import {
   setBookingStatus,
 } from "@/lib/cms/bookings";
 import { SEAT_HOLDS, ensureDepartureRows, withTripLock } from "@/lib/cms/seats";
+import { assignmentsForTrip } from "@/lib/partners/agents";
 import { refusal } from "@/lib/inventory";
 import { emit } from "@/lib/crm/events";
 import { createPaymentLink, razorpayConfigured } from "@/lib/crm/razorpay";
@@ -106,6 +107,14 @@ export async function startCheckout(input = {}) {
         "You already have two bookings waiting for payment. Finish or wait for one first.",
     };
 
+  // The commission this seat is sold at, kept on the hold so a later change
+  // to the agent's rate never rewrites what was agreed for this booking.
+  const assignment = (await assignmentsForTrip(tour.slug)).find(
+    (a) => a.agentId === departure.agentId && !a.endedAt,
+  );
+  if (!assignment)
+    return { error: "That date isn't taking online bookings right now." };
+
   // The booking's departures row must exist before the lock (see seats.js).
   await ensureDepartureRows(tour.slug);
 
@@ -134,6 +143,7 @@ export async function startCheckout(input = {}) {
       tripSlug: tour.slug,
       departureId: departure.id,
       agentId: departure.agentId,
+      commissionBps: assignment.commissionBps,
       seats: travellers,
       name: checked.contact.name,
       phone: checked.contact.phone,

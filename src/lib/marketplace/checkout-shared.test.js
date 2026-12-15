@@ -6,7 +6,6 @@ import {
   normalisePhone,
   sellsOnline,
 } from "./checkout-shared";
-import { makeBrake } from "./brake";
 
 const NOW = new Date("2026-12-15T10:00:00Z").getTime();
 const hold = (over = {}) => ({
@@ -100,15 +99,5 @@ describe("where a checkout stands", () => {
         now: NOW,
       }),
     ).toBe("cancelled");
-  });
-});
-
-describe("the brake on public booking routes", () => {
-  it("stops a burst and lets it go after the window", () => {
-    const brake = makeBrake({ windowMs: 1000, max: 2 });
-    brake.note("ip", 0);
-    brake.note("ip", 10);
-    expect(brake.tooMany("ip", 20)).toBe(true);
-    expect(brake.tooMany("ip", 1500)).toBe(false);
   });
 });

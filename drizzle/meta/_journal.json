@@ -92,6 +92,13 @@
       "when": 1797344240812,
       "tag": "0012_marketplace_agent_gstin",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797347674616,
+      "tag": "0013_marketplace_agent_payouts",
+      "breakpoints": true
     }
   ]
 }

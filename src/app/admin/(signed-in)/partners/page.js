@@ -47,6 +47,12 @@ export default async function PartnersPage({ searchParams }) {
             Departures to approve
             {toApprove ? <span className="rounded-full bg-lime px-1.5 text-[11px] text-accent-deep">{toApprove}</span> : null}
           </Link>
+          <Link
+            href="/admin/partners/money"
+            className="inline-flex h-9 items-center rounded-full border border-paper-line px-3.5 text-[12.5px] font-semibold text-accent hover:border-accent"
+          >
+            Money
+          </Link>
           <ButtonLink href="/admin/partners/assign" variant="primary" size="sm">
             Trip assignments
           </ButtonLink>
