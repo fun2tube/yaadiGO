@@ -1,6 +1,6 @@
 import "server-only";
 
-import { listRecords, updateRecord } from "@/lib/cms/records";
+import { getRecord, listRecords, mutateBy, updateRecord } from "@/lib/cms/records";
 import { OUTBOX, deliverQueued, channelStatus } from "@/lib/crm/notifications";
 
 /**
@@ -34,7 +34,16 @@ import { OUTBOX, deliverQueued, channelStatus } from "@/lib/crm/notifications";
 const BACKOFF_MINUTES = [0, 1, 5, 20, 60, 360, 1440];
 const MAX_ATTEMPTS = 6;
 
+/**
+ * How long a claimed row is left alone. A worker that dies mid-send frees the
+ * row after this, and a second worker running at the same time skips it.
+ */
+const LEASE_MINUTES = 10;
+
 export function nextAttemptAt(row) {
+  // Stored since 2026-12-15 (the column existed, but the time was written to
+  // a field the table doesn't have, so backoff was counted from creation).
+  if (row.nextAttemptAt) return new Date(row.nextAttemptAt).getTime();
   const attempts = Number(row.attempts) || 0;
   const minutes = BACKOFF_MINUTES[Math.min(attempts, BACKOFF_MINUTES.length - 1)];
   const since = new Date(row.lastAttemptAt ?? row.createdAt ?? 0).getTime();
@@ -47,7 +56,8 @@ export function isDue(row, now = Date.now()) {
   // Staff invites and resets never store their link, so a retry could only
   // send a body that says so. They are sent once, live, or not at all.
   if (String(row.event ?? "").startsWith("staff.")) return false;
-  if (row.status === "pending") return true; // waiting on configuration, not a failure
+  // Waiting on configuration, not a failure; due unless a worker holds it.
+  if (row.status === "pending") return !row.nextAttemptAt || new Date(row.nextAttemptAt).getTime() <= now;
   if (row.status !== "failed" && row.status !== "queued") return false;
   if ((Number(row.attempts) || 0) >= MAX_ATTEMPTS) return false;
   return nextAttemptAt(row) <= now;
@@ -102,10 +112,13 @@ export async function runOutbox({ now = Date.now(), limit = 50 } = {}) {
     // Written BEFORE the attempt. If delivery throws in a way we do not catch,
     // the row has still used an attempt — the alternative is a message that
     // retries every minute forever because the counter never advanced.
-    await updateRecord(OUTBOX, row.id, {
-      attempts,
-      lastAttemptAt: new Date(now).toISOString(),
-    });
+    // Claim it: the row is locked, re-read, and taken only if nobody else
+    // has attempted it since we listed it. Two workers can't both send.
+    const claimed = await claim(row, now);
+    if (!claimed) {
+      result.skipped = (result.skipped ?? 0) + 1;
+      continue;
+    }
 
     try {
       await deliverQueued(row);
@@ -113,6 +126,7 @@ export async function runOutbox({ now = Date.now(), limit = 50 } = {}) {
         status: "sent",
         sentAt: new Date(now).toISOString(),
         reason: null,
+        nextAttemptAt: null,
       });
       result.sent += 1;
     } catch (error) {
@@ -124,6 +138,7 @@ export async function runOutbox({ now = Date.now(), limit = 50 } = {}) {
         // ever receive this" are not the same word on the outbox screen.
         status: exhausted ? "abandoned" : "failed",
         reason: exhausted ? `Gave up after ${attempts} attempts — ${message}` : message,
+        nextAttemptAt: exhausted ? null : new Date(now + backoffMinutes(attempts) * 60000).toISOString(),
       });
 
       if (exhausted) {
@@ -136,4 +151,34 @@ export async function runOutbox({ now = Date.now(), limit = 50 } = {}) {
   }
 
   return result;
+}
+
+const backoffMinutes = (attempts) => BACKOFF_MINUTES[Math.min(attempts, BACKOFF_MINUTES.length - 1)];
+
+/** Take a row for one attempt, or return null if another worker has it. */
+async function claim(row, now) {
+  const attempts = (Number(row.attempts) || 0) + 1;
+  const taken = await mutateBy(OUTBOX, "id", row.id, async (current) => {
+    if (!current) return null;
+    if ((Number(current.attempts) || 0) !== (Number(row.attempts) || 0)) return null;
+    if (!isDue(current, now)) return null;
+    return {
+      attempts,
+      nextAttemptAt: new Date(now + LEASE_MINUTES * 60000).toISOString(),
+    };
+  });
+  return taken ? { attempts } : null;
+}
+
+/**
+ * Staff asked for one more go at a message the worker gave up on (or one
+ * still failing). Starts its attempts again; the next run sends it.
+ */
+export async function retryOutboxMessage(id) {
+  const row = await getRecord(OUTBOX, id);
+  if (!row) return { error: "No such message." };
+  if (row.status === "sent") return { error: "That message was already sent." };
+  if (String(row.event ?? "").startsWith("staff.")) return { error: "Invites and resets can't be resent from here. Send a new one." };
+  await updateRecord(OUTBOX, id, { status: "failed", attempts: 0, nextAttemptAt: null, reason: `Retry asked for. Last error: ${row.reason ?? "none"}`.slice(0, 300) });
+  return { ok: true };
 }

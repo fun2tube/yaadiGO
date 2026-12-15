@@ -19,6 +19,13 @@ vi.mock("@/lib/cms/records", () => ({
     Object.assign(row, patch);
     return row;
   }),
+  mutateBy: vi.fn(async (_c, key, value, mutate) => {
+    const row = store.outbox.find((r) => r[key] === value) ?? null;
+    const next = await mutate(row ? { ...row } : null);
+    if (!next) return null;
+    Object.assign(row, next);
+    return row;
+  }),
   createRecord: vi.fn(),
   getRecord: vi.fn(async (_c, id) => store.outbox.find((r) => r.id === id) ?? null),
 }));
@@ -37,7 +44,7 @@ vi.mock("@/lib/crm/notifications", () => ({
   }),
 }));
 
-const { runOutbox, isDue, nextAttemptAt } = await import("@/lib/crm/outbox-worker");
+const { runOutbox, isDue, nextAttemptAt, retryOutboxMessage } = await import("@/lib/crm/outbox-worker");
 
 const MIN = 60000;
 const T0 = Date.UTC(2026, 9, 3, 12, 0, 0);
@@ -210,5 +217,45 @@ describe("runOutbox — waiting on configuration", () => {
     providersConfigured = true;
     const result = await runOutbox({ now: T0 + MIN });
     expect(result.sent).toBe(2);
+  });
+});
+
+describe("two workers and manual retry", () => {
+  it("never sends a message twice when two runs overlap", async () => {
+    store.outbox.push(row({ status: "pending", attempts: 0 }));
+    let second = null;
+    // The second run starts while the first is still sending.
+    deliverBehaviour = async () => {
+      if (!second) second = await runOutbox({ now: T0 });
+    };
+    await runOutbox({ now: T0 });
+    expect(delivered).toHaveLength(1);
+    expect(second.due).toBe(0);
+  });
+
+  it("waits its stored backoff after a failure", async () => {
+    store.outbox.push(row({ status: "pending", attempts: 0 }));
+    deliverBehaviour = () => {
+      throw new Error("down");
+    };
+    await runOutbox({ now: T0 });
+    const [r] = store.outbox;
+    expect(new Date(r.nextAttemptAt).getTime()).toBe(T0 + 1 * MIN);
+    expect(isDue(r, T0 + 30000)).toBe(false);
+    expect(isDue(r, T0 + MIN)).toBe(true);
+  });
+
+  it("lets staff retry a message the worker gave up on", async () => {
+    store.outbox.push(row({ status: "abandoned", attempts: 6, reason: "bad address" }));
+    expect((await retryOutboxMessage("o1")).ok).toBe(true);
+    await runOutbox({ now: T0 });
+    expect(delivered).toEqual(["o1"]);
+    expect(store.outbox[0].status).toBe("sent");
+  });
+
+  it("won't resend a sent message or a staff invite", async () => {
+    store.outbox.push(row({ status: "sent" }), row({ event: "staff.invite" }));
+    expect((await retryOutboxMessage("o1")).error).toMatch(/already sent/);
+    expect((await retryOutboxMessage("o2")).error).toMatch(/can't be resent/);
   });
 });
