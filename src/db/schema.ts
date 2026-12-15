@@ -12,6 +12,7 @@ import {
   check,
   date,
   type AnyPgColumn,
+  customType,
 } from "drizzle-orm/pg-core";
 import { sql, relations } from "drizzle-orm";
 
@@ -1130,6 +1131,167 @@ export const catalogueOverrides = pgTable(
     ...timestamps,
   },
   (t) => [uniqueIndex("catalogue_overrides_kind_slug_unique").on(t.kind, t.slug)]
+);
+
+// ---------------------------------------------------------------------------
+// Partner agents (marketplace phase 1, step 1: agents and trip assignment)
+// ---------------------------------------------------------------------------
+
+/** Raw bytes. KYC papers live in Postgres so they are private and backed up with everything else. */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return "bytea";
+  },
+});
+
+/**
+ * A travel company that runs YaadiGo trips on the ground.
+ *
+ * Not a staff `users` row on purpose: agents are outside the company, sign in
+ * at /partner with their own cookie, and must never appear on the Team screen
+ * or be one permission tick away from the CRM.
+ *
+ * Lifecycle: applied -> approved (papers checked) -> suspended | removed.
+ */
+export const agents = pgTable(
+  "agents",
+  {
+    id: id(),
+    businessName: text("business_name").notNull(),
+    contactName: text("contact_name").notNull(),
+    email: text("email").notNull(),
+    phone: text("phone").notNull(),
+    city: text("city"),
+    // Where they run trips, as they describe it ("Uttarakhand", "Spiti").
+    regions: jsonb("regions").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    yearsInBusiness: integer("years_in_business"),
+    website: text("website"),
+    about: text("about"),
+
+    status: text("status").notNull().default("applied"),
+    statusNote: text("status_note"),
+    // Their usual rate; each trip assignment carries its own copy.
+    commissionBps: integer("commission_bps").notNull().default(1500),
+
+    passwordHash: text("password_hash"),
+    resetTokenHash: text("reset_token_hash"),
+    resetExpiresAt: timestamp("reset_expires_at", { withTimezone: true }),
+    lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
+
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    approvedByName: text("approved_by_name"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("agents_email_unique").on(sql`lower(${t.email})`),
+    index("agents_status_idx").on(t.status),
+    check("agents_status", sql`${t.status} in ('applied', 'approved', 'suspended', 'removed')`),
+    check("agents_commission_range", sql`${t.commissionBps} between 1500 and 2000`),
+  ]
+);
+
+/**
+ * One KYC paper. The bytes sit in `data`; lists select every column but that.
+ * A paper is checked by staff (verified / rejected with a reason) and can
+ * carry an expiry date, so a lapsed registration shows up before a trip runs.
+ */
+export const agentDocuments = pgTable(
+  "agent_documents",
+  {
+    id: id(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    fileName: text("file_name").notNull(),
+    mime: text("mime").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    data: bytea("data").notNull(),
+    expiresOn: date("expires_on"),
+    status: text("status").notNull().default("pending"),
+    reviewNote: text("review_note"),
+    reviewedByName: text("reviewed_by_name"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index("agent_documents_agent_idx").on(t.agentId, t.kind),
+    check("agent_documents_status", sql`${t.status} in ('pending', 'verified', 'rejected')`),
+    check("agent_documents_size", sql`${t.sizeBytes} > 0 and ${t.sizeBytes} <= 5242880`),
+  ]
+);
+
+/**
+ * Who runs a trip. One main agent and at most one backup per trip at a time,
+ * enforced by Postgres. Rows are never deleted: ending an assignment stamps
+ * `ended_at`, so the history of who ran a trip survives a hand-over.
+ *
+ * An assignment starts `pending` and becomes `active` only when the agent
+ * accepts the trip agreement in their dashboard.
+ */
+export const tripAgents = pgTable(
+  "trip_agents",
+  {
+    id: id(),
+    tripSlug: text("trip_slug").notNull(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "restrict" }),
+    role: text("role").notNull(), // main | backup
+    status: text("status").notNull().default("pending"), // pending | active | ended
+    commissionBps: integer("commission_bps").notNull(),
+    startsOn: date("starts_on"),
+    endsOn: date("ends_on"),
+    note: text("note"),
+
+    agreementVersion: text("agreement_version").notNull(),
+    agreementAcceptedAt: timestamp("agreement_accepted_at", { withTimezone: true }),
+    agreementAcceptedByName: text("agreement_accepted_by_name"),
+    agreementAcceptedIp: text("agreement_accepted_ip"),
+
+    assignedByName: text("assigned_by_name"),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    endedByName: text("ended_by_name"),
+    endedReason: text("ended_reason"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("trip_agents_one_live_per_role")
+      .on(t.tripSlug, t.role)
+      .where(sql`${t.endedAt} is null`),
+    // The backup cannot be the main agent: a backup who is also the main
+    // covers nothing.
+    uniqueIndex("trip_agents_one_live_seat_per_agent")
+      .on(t.tripSlug, t.agentId)
+      .where(sql`${t.endedAt} is null`),
+    index("trip_agents_agent_idx").on(t.agentId, t.status),
+    check("trip_agents_role", sql`${t.role} in ('main', 'backup')`),
+    check("trip_agents_status", sql`${t.status} in ('pending', 'active', 'ended')`),
+    check("trip_agents_commission_range", sql`${t.commissionBps} between 1500 and 2000`),
+    check("trip_agents_ended_consistent", sql`(${t.status} = 'ended') = (${t.endedAt} is not null)`),
+    check(
+      "trip_agents_active_has_agreement",
+      sql`${t.status} <> 'active' or ${t.agreementAcceptedAt} is not null`
+    ),
+    check("trip_agents_dates", sql`${t.endsOn} is null or ${t.startsOn} is null or ${t.endsOn} >= ${t.startsOn}`),
+  ]
+);
+
+/** What happened to an agent, in order: applied, paper checked, approved, assigned... */
+export const agentActivity = pgTable(
+  "agent_activity",
+  {
+    id: id(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "cascade" }),
+    tripSlug: text("trip_slug"),
+    type: text("type").notNull(),
+    actorName: text("actor_name"),
+    note: text("note"),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("agent_activity_agent_idx").on(t.agentId, t.at)]
 );
 
 // ---------------------------------------------------------------------------

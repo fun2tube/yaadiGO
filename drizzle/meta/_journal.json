@@ -71,6 +71,13 @@
       "when": 1793682069913,
       "tag": "0009_trips_table",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797313470342,
+      "tag": "0010_marketplace_agents",
+      "breakpoints": true
     }
   ]
 }
