@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useActionState } from "react";
 import { submitEnquiry } from "@/app/actions/enquiry";
 import WaitlistForm from "@/components/booking/waitlist-form";
 import {
   formatDepartureRange,
   quoteBooking,
+  sharingFor,
 } from "@/lib/tours";
 import { CheckIcon, UsersIcon, ChevronIcon, CalendarIcon } from "@/components/icons";
 
@@ -85,10 +86,12 @@ function BookingPanelWithDates({ tour, shown }) {
   const departure = shown.find((d) => d.id === departureId) ?? cheapest;
   const soldOut = !(departure.bookable ?? departure.status !== "soldout");
 
-  const quote = useMemo(
-    () => quoteBooking({ tour, departure, sharingId, pickupId, travellers }),
-    [tour, departure, sharingId, pickupId, travellers]
-  );
+  // Batches a partner runs price their own sharing types; a choice the new
+  // batch doesn't offer falls back to its first one.
+  const sharingOptions = sharingFor(tour, departure);
+  const sharingChoice = sharingOptions.some((o) => o.id === sharingId) ? sharingId : sharingOptions[0].id;
+
+  const quote = quoteBooking({ tour, departure, sharingId: sharingChoice, pickupId, travellers });
 
   // Seats can't be requested beyond what the batch has left.
   const maxTravellers = Math.max(1, Math.min(departure.seatsLeft || 1, 10));
@@ -235,11 +238,11 @@ function BookingPanelWithDates({ tour, shown }) {
           <fieldset>
             <legend className="eyebrow text-paper-text-faint">Room sharing</legend>
             <div className="mt-3 flex flex-col gap-2">
-              {tour.sharing.map((option) => (
+              {sharingOptions.map((option) => (
                 <label
                   key={option.id}
                   className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-2.5 transition-all ${
-                    option.id === sharingId
+                    option.id === sharingChoice
                       ? "border-accent bg-accent/5 ring-2 ring-accent/20"
                       : "border-paper-line-strong hover:border-accent/50"
                   }`}
@@ -248,7 +251,7 @@ function BookingPanelWithDates({ tour, shown }) {
                     type="radio"
                     name="sharing"
                     value={option.id}
-                    checked={option.id === sharingId}
+                    checked={option.id === sharingChoice}
                     onChange={() => setSharingId(option.id)}
                     className="sr-only"
                   />
@@ -386,7 +389,7 @@ function BookingPanelWithDates({ tour, shown }) {
                   would lock in a price the desk may have changed since. */}
               <input type="hidden" name="bookingTripSlug" value={tour.slug} />
               <input type="hidden" name="bookingDepartureId" value={departure.id} />
-              <input type="hidden" name="bookingSharingId" value={sharingId} />
+              <input type="hidden" name="bookingSharingId" value={sharingChoice} />
               <input type="hidden" name="bookingPickupId" value={pickupId} />
               <input type="hidden" name="dates" value={formatDepartureRange(departure)} />
               <input type="hidden" name="groupSize" value={travellers} />

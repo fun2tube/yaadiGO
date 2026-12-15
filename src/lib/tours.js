@@ -9,6 +9,8 @@
 // the admin panel and database land, this module is the seam: everything else
 // reads the derived fields below.
 
+import { pricedKinds } from "@/lib/partners/offers-shared";
+
 export const ADVANCE_DEFAULT = 5000;
 
 /** Sharing options. `delta` is per person, added to the batch price. */
@@ -682,6 +684,24 @@ export function getDeparture(tour, departureId) {
 }
 
 /**
+ * The room-sharing choices on one departure.
+ *
+ * A departure a partner agent runs carries its own price per sharing type
+ * (lib/partners/offers-shared.js); its `price` is the cheapest of them, so
+ * each option's delta is measured from that. Any other departure uses the
+ * trip's standard options.
+ */
+export function sharingFor(tour, departure) {
+  if (!departure?.prices) return tour.sharing;
+  return pricedKinds(departure.prices).map((kind) => ({
+    id: kind.id,
+    label: kind.label,
+    detail: kind.detail,
+    delta: departure.prices[kind.id] - departure.price,
+  }));
+}
+
+/**
  * What a booking actually costs.
  *
  * One function so the trip page, the sticky bar and the enquiry payload can
@@ -689,12 +709,13 @@ export function getDeparture(tour, departureId) {
  * can have is showing three different totals.
  */
 export function quoteBooking({ tour, departure, sharingId, pickupId, travellers }) {
-  const sharing = tour.sharing.find((s) => s.id === sharingId) ?? tour.sharing[0];
+  const options = sharingFor(tour, departure);
+  const sharing = options.find((s) => s.id === sharingId) ?? options[0];
   const pickup = tour.pickups.find((p) => p.id === pickupId) ?? tour.pickups[0];
 
   const perPerson = departure.price + sharing.delta + pickup.delta;
   const total = perPerson * travellers;
-  const advance = tour.advanceAmount * travellers;
+  const advance = (departure.bookingAmount ?? tour.advanceAmount) * travellers;
 
   return {
     sharing,

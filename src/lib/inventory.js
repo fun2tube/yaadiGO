@@ -93,7 +93,9 @@ export function departureState(departure, { tripSlug, booked, held, now = Date.n
   const bookedHere = booked.get(key) ?? 0;
   const heldHere = held.get(key) ?? 0;
   const capacity = capacityOf(departure, bookedHere);
-  const seatsLeft = Math.max(0, capacity - bookedHere - heldHere);
+  // Places the partner agent sold outside YaadiGo and blocked in one tap.
+  const blocked = Math.max(0, Number(departure.blocked) || 0);
+  const seatsLeft = Math.max(0, capacity - bookedHere - heldHere - blocked);
 
   const cutoffDays = Number.isFinite(departure.cutoffDays) ? departure.cutoffDays : CUTOFF_DAYS_DEFAULT;
   const startsAt = toTime(departure.start);
@@ -115,6 +117,7 @@ export function departureState(departure, { tripSlug, booked, held, now = Date.n
     capacity,
     booked: bookedHere,
     held: heldHere,
+    blocked,
     seatsLeft,
     status,
     bookable: status === "available" || status === "filling",

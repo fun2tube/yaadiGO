@@ -72,7 +72,7 @@ export function publicAgent(agent) {
   return rest;
 }
 
-async function log(db, agentId, type, { actorName = null, tripSlug = null, note = null } = {}) {
+export async function logActivity(db, agentId, type, { actorName = null, tripSlug = null, note = null } = {}) {
   await db.insert(agentActivity).values({ agentId, type, actorName, tripSlug, note });
 }
 
@@ -157,7 +157,7 @@ export async function applyAsAgent(input) {
         passwordHash,
       })
       .returning();
-    await log(tx, agent.id, "applied", { actorName: data.contactName });
+    await logActivity(tx, agent.id, "applied", { actorName: data.contactName });
     return publicAgent(agent);
   });
 }
@@ -264,7 +264,7 @@ export async function addDocument(agentId, { kind, fileName, mime, bytes, expire
       .insert(agentDocuments)
       .values({ agentId, kind, fileName: safeName, mime, sizeBytes: buffer.length, data: buffer, expiresOn })
       .returning(docColumns);
-    await log(tx, agentId, "document.uploaded", { actorName: agent.contactName, note: kind });
+    await logActivity(tx, agentId, "document.uploaded", { actorName: agent.contactName, note: kind });
     return doc;
   });
 }
@@ -319,7 +319,7 @@ export async function reviewDocument(documentId, { status, note = null, by }) {
       .where(eq(agentDocuments.id, documentId))
       .returning(docColumns);
     if (!doc) throw new PartnerError("That paper no longer exists.", 404);
-    await log(tx, doc.agentId, `document.${status}`, { actorName: by, note: [doc.kind, note].filter(Boolean).join(": ") });
+    await logActivity(tx, doc.agentId, `document.${status}`, { actorName: by, note: [doc.kind, note].filter(Boolean).join(": ") });
     return doc;
   });
 }
@@ -358,7 +358,7 @@ export async function approveAgent(id, { by, commissionBps } = {}) {
       .set({ status: "approved", statusNote: null, commissionBps: rate, approvedAt: new Date(), approvedByName: by ?? null, updatedAt: new Date() })
       .where(eq(agents.id, id))
       .returning();
-    await log(tx, id, agent.status === "suspended" ? "reinstated" : "approved", {
+    await logActivity(tx, id, agent.status === "suspended" ? "reinstated" : "approved", {
       actorName: by,
       note: formatPercent(rate),
     });
@@ -376,7 +376,7 @@ export async function suspendAgent(id, { by, reason }) {
       .where(and(eq(agents.id, id), inArray(agents.status, ["applied", "approved"])))
       .returning();
     if (!row) throw new PartnerError("Only an active or applying partner can be suspended.", 409);
-    await log(tx, id, "suspended", { actorName: by, note: reason });
+    await logActivity(tx, id, "suspended", { actorName: by, note: reason });
     return publicAgent(row);
   });
 }
@@ -401,7 +401,7 @@ export async function removeAgent(id, { by, reason }) {
       .where(eq(agents.id, id))
       .returning();
     if (!row) throw new PartnerError("No such partner.", 404);
-    await log(tx, id, "removed", { actorName: by, note: reason });
+    await logActivity(tx, id, "removed", { actorName: by, note: reason });
     return publicAgent(row);
   });
 }
@@ -416,7 +416,7 @@ export async function setAgentCommission(id, { commissionBps, by }) {
       .where(eq(agents.id, id))
       .returning();
     if (!row) throw new PartnerError("No such partner.", 404);
-    await log(tx, id, "commission.changed", { actorName: by, note: formatPercent(rate) });
+    await logActivity(tx, id, "commission.changed", { actorName: by, note: formatPercent(rate) });
     return publicAgent(row);
   });
 }
@@ -535,7 +535,7 @@ export async function assignAgent(input, { by } = {}) {
           assignedByName: by ?? null,
         })
         .returning();
-      await log(tx, agent.id, `assigned.${data.role}`, { actorName: by, tripSlug: trip.slug, note: formatPercent(rate) });
+      await logActivity(tx, agent.id, `assigned.${data.role}`, { actorName: by, tripSlug: trip.slug, note: formatPercent(rate) });
       return row;
     });
   } catch (error) {
@@ -559,7 +559,7 @@ export async function endAssignment(id, { by, reason }) {
       .where(and(eq(tripAgents.id, id), isNull(tripAgents.endedAt)))
       .returning();
     if (!row) throw new PartnerError("That assignment has already ended.", 409);
-    await log(tx, row.agentId, `ended.${row.role}`, { actorName: by, tripSlug: row.tripSlug, note: reason });
+    await logActivity(tx, row.agentId, `ended.${row.role}`, { actorName: by, tripSlug: row.tripSlug, note: reason });
     return row;
   });
 }
@@ -597,7 +597,7 @@ export async function moveTrip({ tripSlug, role = "main", toAgentId, reason, com
             updatedAt: new Date(),
           })
           .where(eq(tripAgents.id, row.id));
-        await log(tx, row.agentId, `ended.${row.role}`, { actorName: by, tripSlug, note: reason });
+        await logActivity(tx, row.agentId, `ended.${row.role}`, { actorName: by, tripSlug, note: reason });
       }
 
       const trip = await findTrip(tx, tripSlug);
@@ -614,7 +614,7 @@ export async function moveTrip({ tripSlug, role = "main", toAgentId, reason, com
           note: `Moved: ${String(reason).trim().slice(0, 400)}`,
         })
         .returning();
-      await log(tx, toAgentId, `assigned.${role}`, { actorName: by, tripSlug, note: `moved, ${formatPercent(rate)}` });
+      await logActivity(tx, toAgentId, `assigned.${role}`, { actorName: by, tripSlug, note: `moved, ${formatPercent(rate)}` });
       return row;
     });
   } catch (error) {
@@ -649,7 +649,7 @@ export async function acceptAgreement(assignmentId, agentId, { name, ip = null }
       .where(and(eq(tripAgents.id, assignmentId), eq(tripAgents.agentId, agentId), eq(tripAgents.status, "pending")))
       .returning();
     if (!row) throw new PartnerError("That trip isn't waiting for your acceptance.", 409);
-    await log(tx, agentId, "agreement.accepted", { actorName: signer, tripSlug: row.tripSlug, note: row.agreementVersion });
+    await logActivity(tx, agentId, "agreement.accepted", { actorName: signer, tripSlug: row.tripSlug, note: row.agreementVersion });
     return row;
   });
 }

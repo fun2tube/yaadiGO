@@ -1294,6 +1294,57 @@ export const agentActivity = pgTable(
   (t) => [index("agent_activity_agent_idx").on(t.agentId, t.at)]
 );
 
+/**
+ * A partner agent's new departure, or a change to one, waiting for YaadiGo.
+ *
+ * Dates, sharing prices, the booking amount and the policy change what a
+ * traveller pays or agrees to, so staff see them before they go live. Seats
+ * and the run rules skip this queue. The departure itself stays in the trip's
+ * document (lib/cms/seats.js); this row is the proposal and its outcome, kept
+ * after review as the record of who changed what.
+ */
+export const departureChanges = pgTable(
+  "departure_changes",
+  {
+    id: id(),
+    tripSlug: text("trip_slug").notNull(),
+    // Null for a new departure until it is approved and given its id.
+    departureId: text("departure_id"),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "restrict" }),
+    kind: text("kind").notNull(), // add | edit
+    status: text("status").notNull().default("pending"), // pending | approved | returned | withdrawn
+    proposed: jsonb("proposed").notNull(),
+    // What was live when the change was proposed, for the side-by-side view.
+    previous: jsonb("previous"),
+    commissionBps: integer("commission_bps").notNull(),
+    note: text("note"),
+    reviewedByName: text("reviewed_by_name"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index("departure_changes_status_idx").on(t.status, t.createdAt),
+    index("departure_changes_trip_idx").on(t.tripSlug),
+    // One open change per departure, and one open new date per trip and
+    // start day: two drafts of the same thing would be reviewed twice.
+    uniqueIndex("departure_changes_one_pending_edit")
+      .on(t.tripSlug, t.departureId)
+      .where(sql`${t.status} = 'pending' and ${t.departureId} is not null`),
+    uniqueIndex("departure_changes_one_pending_add")
+      .on(t.tripSlug, sql`(${t.proposed} ->> 'start')`)
+      .where(sql`${t.status} = 'pending' and ${t.kind} = 'add'`),
+    check("departure_changes_kind", sql`${t.kind} in ('add', 'edit')`),
+    check("departure_changes_status", sql`${t.status} in ('pending', 'approved', 'returned', 'withdrawn')`),
+    check("departure_changes_edit_has_departure", sql`${t.kind} <> 'edit' or ${t.departureId} is not null`),
+    check("departure_changes_approved_has_departure", sql`${t.status} <> 'approved' or ${t.departureId} is not null`),
+    // Sent back means told why.
+    check("departure_changes_returned_has_note", sql`${t.status} <> 'returned' or ${t.note} is not null`),
+    check("departure_changes_reviewed", sql`${t.status} not in ('approved', 'returned') or ${t.reviewedAt} is not null`),
+  ]
+);
+
 // ---------------------------------------------------------------------------
 // Relations
 // ---------------------------------------------------------------------------
