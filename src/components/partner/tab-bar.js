@@ -25,7 +25,7 @@ export default function PartnerTabBar({ badges = {} }) {
         aria-label="Partner"
         className="pb-safe fixed inset-x-0 bottom-0 z-40 px-4 lg:hidden"
       >
-        <div className="glass-night mx-auto flex max-w-md items-center justify-between rounded-[26px] p-1.5 shadow-[0_12px_40px_-12px_rgb(13_12_18/0.55)]">
+        <div className="glass mx-auto flex max-w-md items-center justify-between rounded-[22px] border border-paper-line p-1 shadow-[0_10px_30px_-14px_rgb(6_41_15/0.35)]">
           {TABS.map((tab) => {
             const on = active(tab);
             return (
@@ -33,14 +33,14 @@ export default function PartnerTabBar({ badges = {} }) {
                 key={tab.href}
                 href={tab.href}
                 aria-current={on ? "page" : undefined}
-                className={`tap relative flex h-12 flex-1 items-center justify-center gap-1.5 rounded-[20px] text-[12.5px] font-semibold ${
-                  on ? "bg-lime text-night" : "text-night-mute hover:text-night-text"
+                className={`tap relative flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[18px] text-[12.5px] font-semibold ${
+                  on ? "bg-accent-soft text-accent-deep" : "text-paper-text-faint hover:text-paper-text"
                 }`}
               >
                 <tab.Icon size={18} />
                 <span className={on ? "" : "sr-only sm:not-sr-only"}>{tab.label}</span>
                 {badges[tab.href] && !on ? (
-                  <span className="absolute right-[calc(50%-16px)] top-2.5 size-2 rounded-full bg-flare ring-2 ring-night" />
+                  <span className="absolute right-[calc(50%-16px)] top-2.5 size-2 rounded-full bg-flare ring-2 ring-card" />
                 ) : null}
               </Link>
             );

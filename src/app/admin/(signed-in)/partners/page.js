@@ -5,6 +5,7 @@ import { Avatar, Badge, ButtonLink, EmptyState } from "@/components/pulse/ui";
 import { currentUser } from "@/lib/cms/auth";
 import { userCan } from "@/lib/crm/schema";
 import { AGENT_STATUSES, formatPercent, listAgents } from "@/lib/partners/agents";
+import { pendingReviewCount } from "@/lib/partners/offers";
 import { statusMeta } from "@/lib/partners/view";
 
 export const metadata = { title: "Partners" };
@@ -21,7 +22,7 @@ export default async function PartnersPage({ searchParams }) {
 
   const params = (await searchParams) ?? {};
   const filter = AGENT_STATUSES.some((s) => s.value === params.status) ? params.status : null;
-  const everyone = await listAgents();
+  const [everyone, toApprove] = await Promise.all([listAgents(), pendingReviewCount().catch(() => 0)]);
   const agents = filter ? everyone.filter((a) => a.status === filter) : everyone.filter((a) => a.status !== "removed");
   const counts = Object.fromEntries(AGENT_STATUSES.map((s) => [s.value, everyone.filter((a) => a.status === s.value).length]));
   const toCheck = everyone.filter((a) => a.status === "applied" && a.kyc.waiting > 0).length;
@@ -38,9 +39,18 @@ export default async function PartnersPage({ searchParams }) {
             {toCheck ? ` ${toCheck} ${toCheck === 1 ? "application has" : "applications have"} papers to check.` : ""}
           </p>
         </div>
-        <ButtonLink href="/admin/partners/assign" variant="primary" size="sm">
-          Trip assignments
-        </ButtonLink>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/admin/partners/review"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-paper-line px-3.5 text-[12.5px] font-semibold text-accent hover:border-accent"
+          >
+            Departures to approve
+            {toApprove ? <span className="rounded-full bg-lime px-1.5 text-[11px] text-accent-deep">{toApprove}</span> : null}
+          </Link>
+          <ButtonLink href="/admin/partners/assign" variant="primary" size="sm">
+            Trip assignments
+          </ButtonLink>
+        </div>
       </header>
 
       <nav aria-label="Filter partners" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">

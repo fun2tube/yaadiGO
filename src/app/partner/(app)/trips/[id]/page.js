@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AcceptAgreement from "@/components/partner/accept-agreement";
+import DepartureManager from "@/components/partner/departure-manager";
 import { CheckIcon, ChevronIcon } from "@/components/icons";
-import { Badge, Card, Stat } from "@/components/pulse/ui";
+import { Badge, Card } from "@/components/pulse/ui";
 import { AGREEMENT_VERSION, agreementTerms, assignmentsForAgent, formatPercent } from "@/lib/partners/agents";
 import { currentAgent } from "@/lib/partners/session";
+import { partnerDepartures } from "@/lib/partners/offers";
 import { shortDate } from "@/lib/partners/view";
 
 export const metadata = { title: "Trip" };
@@ -18,6 +20,9 @@ export default async function PartnerTrip({ params }) {
 
   const terms = agreementTerms({ tripTitle: a.tripTitle ?? a.tripSlug, role: a.role, commissionBps: a.commissionBps });
   const pending = a.status === "pending" && !a.endedAt;
+  const live = a.status === "active" && !a.endedAt;
+  const sales = live ? await partnerDepartures(agent.id, a.id).catch(() => null) : null;
+  const canEdit = live && a.role === "main" && agent.status === "approved";
 
   return (
     <>
@@ -26,27 +31,38 @@ export default async function PartnerTrip({ params }) {
         Trips
       </Link>
 
-      <header className="mt-3 rounded-[28px] bg-night p-5 text-night-text sm:p-6">
+      <header className="mt-3 border-b border-paper-line pb-5">
         <div className="flex flex-wrap gap-1.5">
           {a.endedAt ? (
             <Badge>Ended</Badge>
           ) : (
             <Badge tone={a.status === "active" ? "good" : "warn"}>{a.status === "active" ? "Live" : "To accept"}</Badge>
           )}
-          <Badge tone="night">{a.role === "main" ? "Main agent" : "Backup agent"}</Badge>
+          <Badge>{a.role === "main" ? "Main agent" : "Backup agent"}</Badge>
         </div>
-        <h1 className="mt-3 font-grotesk text-[26px] font-extrabold leading-[1.1] sm:text-[30px]">{a.tripTitle ?? a.tripSlug}</h1>
-        <p className="mt-1 text-[14px] text-night-mute">{a.tripDestination}</p>
-        <div className="mt-5 grid grid-cols-2 gap-3">
-          <Stat tone="dark" label="Commission" value={formatPercent(a.commissionBps)} hint="of each seat YaadiGo sells" />
-          <Stat
-            tone="dark"
-            label="Assigned till"
-            value={a.endsOn ? shortDate(a.endsOn) : "Open"}
-            hint={a.startsOn ? `from ${shortDate(a.startsOn)}` : a.endsOn ? null : "no end date"}
-          />
-        </div>
+        <h1 className="mt-2.5 font-display text-[22px] font-bold leading-tight text-paper-text sm:text-[26px]">{a.tripTitle ?? a.tripSlug}</h1>
+        {a.tripDestination && <p className="mt-0.5 text-[13px] text-paper-text-muted">{a.tripDestination}</p>}
+        <dl className="mt-4 flex gap-8">
+          <div>
+            <dt className="text-[11.5px] text-paper-text-faint">Commission</dt>
+            <dd className="text-[17px] font-semibold text-paper-text">{formatPercent(a.commissionBps)}</dd>
+          </div>
+          <div>
+            <dt className="text-[11.5px] text-paper-text-faint">Assigned till</dt>
+            <dd className="text-[17px] font-semibold text-paper-text">{a.endsOn ? shortDate(a.endsOn) : "Open"}</dd>
+          </div>
+        </dl>
       </header>
+
+      {sales && (
+        <DepartureManager
+          assignmentId={a.id}
+          departures={sales.departures}
+          newDates={sales.newDates}
+          commissionBps={a.commissionBps}
+          canEdit={canEdit}
+        />
+      )}
 
       {a.note ? (
         <Card className="mt-3">
@@ -55,9 +71,9 @@ export default async function PartnerTrip({ params }) {
         </Card>
       ) : null}
 
-      <Card className="mt-3">
+      <Card className="mt-6">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-grotesk text-[18px] font-bold">Trip agreement</h2>
+          <h2 className="text-[15px] font-semibold">Trip agreement</h2>
           <span className="text-[12px] text-graphite-faint">Version {a.agreementVersion ?? AGREEMENT_VERSION}</span>
         </div>
         <ul className="mt-4 space-y-3">

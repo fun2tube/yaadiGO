@@ -21,6 +21,7 @@ const CREATE = [
   { label: "New quotation", href: "/admin/quotations/new", permission: "quotations.write" },
   { label: "Assign agents to trips", href: "/admin/partners/assign", permission: "partners.write" },
   { label: "Check agent papers", href: "/admin/partners?status=applied", permission: "partners.read" },
+  { label: "Approve agent departures", href: "/admin/partners/review", permission: "partners.read" },
   { label: "New leads", href: "/admin/leads?stage=new", permission: "leads.read" },
 ];
 
