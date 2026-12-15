@@ -69,11 +69,11 @@ export default function AdminNav({ user }) {
 
   return (
     <>
-      {/* Desktop sidebar: dark, so the working area is the only bright thing on screen. */}
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col bg-ink px-3 py-5 lg:flex">
+      {/* Desktop sidebar: light, with iris marking where you are. */}
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-paper-line bg-card px-3 py-5 lg:flex">
         <Link href="/admin" className="mb-6 flex shrink-0 items-center gap-2.5 px-2.5" aria-label="YaadiGo admin home">
-          <BrandLogo height={34} onDark />
-          <span className="rounded-md bg-white/[0.08] px-1.5 py-0.5 font-mono text-[9px] uppercase leading-none tracking-[0.14em] text-ink-text-muted">
+          <BrandLogo height={34} />
+          <span className="rounded-md bg-accent-soft px-1.5 py-0.5 font-mono text-[9px] uppercase leading-none tracking-[0.14em] text-accent-deep">
             Admin
           </span>
         </Link>
@@ -89,12 +89,12 @@ export default function AdminNav({ user }) {
                   nested ? "pl-9 pr-3" : "px-3"
                 } ${
                   isActive(tab)
-                    ? "bg-white/[0.08] text-ink-text"
-                    : "text-ink-text-muted hover:bg-white/[0.04] hover:text-ink-text"
+                    ? "bg-accent-soft text-accent-deep"
+                    : "text-paper-text-muted hover:bg-paper hover:text-paper-text"
                 }`}
               >
                 {isActive(tab) && (
-                  <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-accent-bright" aria-hidden="true" />
+                  <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-accent" aria-hidden="true" />
                 )}
                 {!nested && <tab.Icon size={16} />}
                 {tab.label}
@@ -118,13 +118,13 @@ export default function AdminNav({ user }) {
                   onClick={() => setOpenGroup((current) => (current === group.label ? null : group.label))}
                   aria-expanded={open}
                   aria-controls={panelId}
-                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] font-semibold transition-colors hover:bg-white/[0.04] ${
-                    holdsCurrent && !open ? "text-accent-bright" : open ? "text-ink-text" : "text-ink-text-muted hover:text-ink-text"
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] font-semibold transition-colors hover:bg-paper ${
+                    holdsCurrent && !open ? "text-accent-deep" : open ? "text-paper-text" : "text-paper-text-muted hover:text-paper-text"
                   }`}
                 >
                   <GroupIcon size={16} />
                   <span className="flex-1">{group.label}</span>
-                  <ChevronIcon size={14} dir={open ? "down" : "right"} className="text-ink-text-faint" />
+                  <ChevronIcon size={14} dir={open ? "down" : "right"} className="text-paper-text-faint" />
                 </button>
                 {open && (
                   <div id={panelId} className="mb-1 flex flex-col gap-0.5">
@@ -136,17 +136,17 @@ export default function AdminNav({ user }) {
           })}
         </nav>
 
-        <div className="mt-2 flex shrink-0 flex-col gap-0.5 border-t border-ink-line pt-3">
+        <div className="mt-2 flex shrink-0 flex-col gap-0.5 border-t border-paper-line pt-3">
           <Link
             href="/"
-            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold text-ink-text-muted hover:text-ink-text"
+            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold text-paper-text-muted hover:text-paper-text"
           >
             View site <ChevronIcon size={12} />
           </Link>
           <button
             type="button"
             onClick={signOut}
-            className="rounded-xl px-3 py-2 text-left text-[13px] font-semibold text-ink-text-faint hover:text-flare"
+            className="rounded-xl px-3 py-2 text-left text-[13px] font-semibold text-paper-text-faint hover:text-flare"
           >
             Sign out
           </button>

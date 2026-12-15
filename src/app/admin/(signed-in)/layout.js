@@ -42,7 +42,7 @@ export default async function AdminLayout({ children }) {
   const { unread } = await inboxFor(user.id, { limit: 1 });
 
   return (
-    <div className="min-h-dvh bg-paper-dim">
+    <div data-surface="admin" className="min-h-dvh bg-paper-dim">
       {!durable && (
         <div className="flex items-start gap-2 bg-warn/15 px-4 py-2.5 text-[12px] leading-snug text-paper-text">
           <span className="mt-0.5 shrink-0 text-warn">

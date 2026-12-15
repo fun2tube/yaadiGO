@@ -41,9 +41,9 @@ export default function AdminTopBar({ user, unread = 0 }) {
           {userCan(user, "quotations.write") && (
             <Link
               href="/admin/quotations/new"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-ink px-4 text-[13px] font-semibold text-ink-text transition-colors hover:bg-ink-soft"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-accent px-4 text-[13px] font-semibold text-white transition-colors hover:bg-accent-deep"
             >
-              <span className="text-accent-bright">+</span> New quote
+              <span>+</span> New quote
             </Link>
           )}
           <NotificationBell initialUnread={unread} />

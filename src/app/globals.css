@@ -485,3 +485,26 @@ body:has([data-surface="partner"]) {
     animation: none;
   }
 }
+
+/*
+ * No black in the panels (Pankaj, Dec 15: "No, no black.").
+ *
+ * The admin and partner screens keep the light look: what used to be a solid
+ * ink or night block (primary buttons, selected chips, dark stat cards) is
+ * iris instead, with its deep shade on hover. Scoped to the two panel
+ * surfaces, so the public site's approved dark sections are untouched, and
+ * left unlayered so it wins over the utilities whatever their order. Tinted
+ * scrims (bg-ink/40 behind a sheet) stay neutral: they are shade, not design.
+ */
+:where([data-surface="admin"], [data-surface="partner"]) :is(.bg-ink, .bg-night) {
+  background-color: var(--color-accent);
+}
+:where([data-surface="admin"], [data-surface="partner"]) :is(.bg-ink-soft, .bg-ink-softer, .bg-night-soft, .bg-night-raised) {
+  background-color: var(--color-accent-deep);
+}
+:where([data-surface="admin"], [data-surface="partner"]) :is(.hover\:bg-ink-soft, .hover\:bg-ink-softer, .hover\:bg-night-raised):hover {
+  background-color: var(--color-accent-deep);
+}
+:where([data-surface="admin"], [data-surface="partner"]) .border-ink {
+  border-color: var(--color-accent);
+}

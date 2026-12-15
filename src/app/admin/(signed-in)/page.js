@@ -164,7 +164,7 @@ export default async function AdminOverview() {
                       <Link
                         href={item.href}
                         aria-label={item.action}
-                        className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-ink px-2.5 text-[12.5px] font-semibold text-ink-text transition-colors hover:bg-ink-soft sm:px-3.5"
+                        className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-accent-soft px-2.5 text-[12.5px] font-semibold text-accent-deep transition-colors hover:bg-accent hover:text-white sm:px-3.5"
                       >
                         <span className="hidden sm:inline">{item.action}</span> <ChevronIcon size={12} />
                       </Link>
