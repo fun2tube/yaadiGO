@@ -21,11 +21,11 @@ export default function AdminTopBar({ user, unread = 0 }) {
 
   return (
     <>
-      <div className="sticky top-0 z-30 hidden h-16 items-center gap-3 border-b border-paper-line bg-paper/85 px-8 backdrop-blur-xl lg:flex">
+      <div className="sticky top-0 z-30 hidden h-14 items-center gap-3 border-b border-paper-line bg-paper/85 px-8 backdrop-blur-xl lg:flex">
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex h-10 w-full max-w-md items-center gap-2.5 rounded-xl border border-paper-line bg-card px-3.5 text-left text-[13.5px] text-paper-text-faint transition-colors hover:border-paper-line-strong"
+          className="flex h-9 w-full max-w-sm items-center gap-2.5 rounded-lg border border-paper-line bg-card px-3 text-left text-[13px] text-paper-text-faint transition-colors hover:border-paper-line-strong"
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
@@ -41,14 +41,14 @@ export default function AdminTopBar({ user, unread = 0 }) {
           {userCan(user, "quotations.write") && (
             <Link
               href="/admin/quotations/new"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-accent px-4 text-[13px] font-semibold text-white transition-colors hover:bg-accent-deep"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-3.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-accent-deep"
             >
               <span>+</span> New quote
             </Link>
           )}
           <NotificationBell initialUnread={unread} />
           <span
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-soft font-display text-[12.5px] font-bold text-accent-deep"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-soft font-display text-[12px] font-bold text-accent-deep"
             title={user?.name}
           >
             {initials}

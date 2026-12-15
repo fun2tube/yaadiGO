@@ -1,3 +1,5 @@
+import AdminFont from "@/components/cms/admin-font";
+
 export const metadata = {
   title: { default: "Partner", template: "%s · YaadiGo Partner" },
   robots: { index: false, follow: false },
@@ -8,5 +10,10 @@ export const viewport = {
 };
 
 export default function PartnerRoot({ children }) {
-  return <div data-surface="partner" className="min-h-dvh flex-1 bg-mist text-graphite">{children}</div>;
+  return (
+    <div data-surface="partner" className="min-h-dvh flex-1 bg-mist text-graphite">
+      <AdminFont />
+      {children}
+    </div>
+  );
 }

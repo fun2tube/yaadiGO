@@ -512,3 +512,17 @@ body:has([data-surface="partner"]) {
 :where([data-surface="admin"], [data-surface="partner"]) .border-ink {
   border-color: var(--color-accent);
 }
+
+/* Admin and agent panels: one font, Manrope, for text, headings and figures.
+   Pankaj asked for the smartest font (2026-12-15): it is light, open and
+   reads well small, and its figures line up in columns. */
+:where([data-surface="admin"], [data-surface="partner"]) {
+  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+:where([data-surface="admin"], [data-surface="partner"]) .font-display {
+  letter-spacing: -0.025em;
+}
