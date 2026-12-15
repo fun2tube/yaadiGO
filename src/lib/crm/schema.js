@@ -559,6 +559,10 @@ export const NOTIFICATION_EVENTS = {
     customerTitle: "Your booking is confirmed",
   },
   "booking.paid": { audience: ["ops", "admin"], title: "Booking paid in full" },
+  // Money from an online checkout that arrived after its 15-minute window,
+  // on a batch that filled meanwhile. Someone has to call: another date or a
+  // refund (lib/marketplace/checkout.js).
+  "booking.paid_without_seats": { audience: ["admin", "sales"], title: "Paid online, but the batch is full" },
   "booking.handover": { audience: ["ops"], title: "Booking handed to operations" },
   "payment.received": { audience: ["owner", "admin"], title: "Payment received" },
   // The customer is the only audience that matters here — the link is for them,

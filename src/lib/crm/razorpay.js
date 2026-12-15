@@ -94,6 +94,11 @@ export async function createPaymentLink({
   description,
   kind = "advance",
   expiresInDays = 7,
+  // Online checkout: a short window, a page to come back to, and the hold
+  // the money is for. Razorpay refuses an expiry under 15 minutes away.
+  expiresInMinutes = null,
+  callbackUrl = null,
+  notes = {},
 }) {
   if (!razorpayConfigured()) {
     return { error: "Razorpay is not configured. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET." };
@@ -127,10 +132,13 @@ export async function createPaymentLink({
         // for the same money reads as a scam.
         notify: { sms: false, email: false },
         reminder_enable: true,
-        expire_by: Math.floor(Date.now() / 1000) + expiresInDays * 86400,
+        expire_by:
+          Math.floor(Date.now() / 1000) + (expiresInMinutes ? Math.max(16, expiresInMinutes) * 60 : expiresInDays * 86400),
+        ...(callbackUrl ? { callback_url: callbackUrl, callback_method: "get" } : {}),
         // Echoed back on the webhook. This is how a payment finds its booking
         // without trusting anything the customer could edit.
         notes: {
+          ...notes,
           bookingId: String(booking.id),
           bookingReference: String(booking.reference),
           kind,

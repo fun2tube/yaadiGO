@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
  */
 
 const APP = dirname(fileURLToPath(import.meta.url));
-const PRIVATE_ROOTS = ["admin", "partner", "q", "pdf", "media"];
+const PRIVATE_ROOTS = ["admin", "partner", "q", "pdf", "media", "trip", "my-trips"];
 
 function pagesUnder(dir) {
   const found = [];

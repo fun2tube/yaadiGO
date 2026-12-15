@@ -95,7 +95,13 @@ export function departureState(departure, { tripSlug, booked, held, now = Date.n
   const capacity = capacityOf(departure, bookedHere);
   // Places the partner agent sold outside YaadiGo and blocked in one tap.
   const blocked = Math.max(0, Number(departure.blocked) || 0);
-  const seatsLeft = Math.max(0, capacity - bookedHere - heldHere - blocked);
+  // A partner's batch: YaadiGo sells only the places the agent gave it, so
+  // the site never promises a seat the agent kept for their own customers.
+  // `placesLeft` is the agent's view (the whole batch); `seatsLeft` is what
+  // YaadiGo itself can still sell, and is what bookings are checked against.
+  const placesLeft = Math.max(0, capacity - bookedHere - heldHere - blocked);
+  const allotment = Number.isFinite(departure.yaadigoSeats) ? departure.yaadigoSeats - bookedHere - heldHere : Infinity;
+  const seatsLeft = Math.max(0, Math.min(placesLeft, allotment));
 
   const cutoffDays = Number.isFinite(departure.cutoffDays) ? departure.cutoffDays : CUTOFF_DAYS_DEFAULT;
   const startsAt = toTime(departure.start);
@@ -118,6 +124,7 @@ export function departureState(departure, { tripSlug, booked, held, now = Date.n
     booked: bookedHere,
     held: heldHere,
     blocked,
+    placesLeft,
     seatsLeft,
     status,
     bookable: status === "available" || status === "filling",

@@ -33,6 +33,12 @@ describe("seats are derived from bookings and holds", () => {
     expect(s).toMatchObject({ capacity: 12, booked: 5, held: 2, seatsLeft: 5, status: "available" });
   });
 
+  it("sells no more than the places a partner gave YaadiGo", () => {
+    const s = state(batch({ capacity: 20, yaadigoSeats: 8, blocked: 3 }), { bookings: [booking(5)], holds: [hold(2)] });
+    expect(s).toMatchObject({ placesLeft: 10, seatsLeft: 1 });
+    expect(state(batch({ capacity: 10, yaadigoSeats: 8, blocked: 6 })).seatsLeft).toBe(4);
+  });
+
   it("ignores requests that are not yet confirmed, and cancelled bookings", () => {
     const s = state(batch(), { bookings: [booking(4, "requested"), booking(4, "cancelled")] });
     expect(s.seatsLeft).toBe(12);

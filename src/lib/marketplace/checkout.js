@@ -1,0 +1,336 @@
+import "server-only";
+
+import crypto from "node:crypto";
+import {
+  createRecord,
+  getRecord,
+  listRecords,
+  updateRecord,
+} from "@/lib/cms/records";
+import { getTrip } from "@/lib/cms/catalogue";
+import {
+  BOOKINGS,
+  createBookingRequest,
+  setBookingStatus,
+} from "@/lib/cms/bookings";
+import { SEAT_HOLDS, ensureDepartureRows, withTripLock } from "@/lib/cms/seats";
+import { refusal } from "@/lib/inventory";
+import { emit } from "@/lib/crm/events";
+import { createPaymentLink, razorpayConfigured } from "@/lib/crm/razorpay";
+import { recordPayment } from "@/lib/crm/payments";
+import { SITE_URL } from "@/lib/site";
+import {
+  CHECKOUT_MINUTES,
+  checkContact,
+  checkoutState,
+  sellsOnline,
+} from "@/lib/marketplace/checkout-shared";
+
+/**
+ * Online seat booking (see checkout-shared.js for the rules).
+ *
+ * The order matters and is the whole design:
+ *
+ *   1. Under the trip's lock: check the seats, write the booking (status
+ *      "requested", so it takes no seats by itself) and a hold for
+ *      CHECKOUT_MINUTES that does. Nobody else can take those seats now.
+ *   2. Outside the lock: ask Razorpay for a payment link. A slow gateway must
+ *      not keep every other buyer of this trip waiting on the lock.
+ *   3. When the money arrives (webhook, or a test payment locally): turn the
+ *      hold into the booking's seats in one locked step. Money that arrives
+ *      after the window still takes seats if there are any; if the batch
+ *      filled meanwhile, the booking says so and the desk is told.
+ *
+ * The ticket is found by a random token, never by the booking reference: a
+ * reference like YG26-K3F9Q is short enough to guess, and the ticket page
+ * shows a name and a phone number.
+ */
+
+const token = () => crypto.randomBytes(12).toString("base64url");
+const ref = () => crypto.randomUUID().slice(0, 12);
+
+/**
+ * Pretend payments, for a laptop with no Razorpay test keys. Off unless asked
+ * for, and refused wherever real keys are set or on the live site, so a
+ * forgotten flag can never confirm a seat nobody paid for.
+ */
+export function testPaymentsOn() {
+  return (
+    process.env.YAADIGO_TEST_PAYMENTS === "1" &&
+    !razorpayConfigured() &&
+    process.env.VERCEL_ENV !== "production" &&
+    !String(process.env.SITE_URL ?? "").includes("yaadigo.com")
+  );
+}
+
+export async function startCheckout(input = {}) {
+  const checked = checkContact(input);
+  if (checked.problems) return { problems: checked.problems };
+
+  const travellers = Math.trunc(Number(input.travellers));
+  if (!(travellers >= 1 && travellers <= 10))
+    return { error: "Book between 1 and 10 seats at a time." };
+
+  const tour = await getTrip(String(input.tripSlug ?? ""));
+  const departure = tour?.departures.find((d) => d.id === input.departureId);
+  if (!departure)
+    return { error: "That date is no longer on sale. Pick another one." };
+  if (!sellsOnline(departure))
+    return {
+      error: "This date is booked by request. Send a seat request instead.",
+    };
+  if (
+    !(input.sharingId in (departure.prices ?? {})) ||
+    !departure.prices[input.sharingId]
+  ) {
+    return { error: "Pick a room sharing this date offers." };
+  }
+  if (!razorpayConfigured() && !testPaymentsOn())
+    return {
+      error:
+        "Online payment is not switched on yet. Send a seat request instead.",
+    };
+
+  // One person, two open checkouts at most: enough to fix a wrong date, not
+  // enough to keep a trip off sale from one phone.
+  const open = ((await listRecords(SEAT_HOLDS)) ?? []).filter(
+    (h) =>
+      h.kind === "checkout" &&
+      h.phone === checked.contact.phone &&
+      h.status === "active" &&
+      new Date(h.expiresAt).getTime() > Date.now(),
+  );
+  if (open.length >= 2)
+    return {
+      error:
+        "You already have two bookings waiting for payment. Finish or wait for one first.",
+    };
+
+  // The booking's departures row must exist before the lock (see seats.js).
+  await ensureDepartureRows(tour.slug);
+
+  const result = await withTripLock(tour.slug, async ({ states, now }) => {
+    const state = states.find((s) => s.id === departure.id);
+    if (!state) return { error: "That date is no longer on sale." };
+    const no = refusal(state, travellers);
+    if (no) return { error: no };
+
+    const booking = await createBookingRequest({
+      tripSlug: tour.slug,
+      departureId: departure.id,
+      sharingId: input.sharingId,
+      pickupId: input.pickupId,
+      travellers,
+      contact: checked.contact,
+      // Already inside the lock and already checked above.
+      fromHold: true,
+    });
+    if (!booking) return { error: "That date is no longer on sale." };
+
+    const hold = await createRecord(SEAT_HOLDS, {
+      ref: ref(),
+      kind: "checkout",
+      token: token(),
+      tripSlug: tour.slug,
+      departureId: departure.id,
+      agentId: departure.agentId,
+      seats: travellers,
+      name: checked.contact.name,
+      phone: checked.contact.phone,
+      bookingId: booking.id,
+      status: "active",
+      createdAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + CHECKOUT_MINUTES * 60_000).toISOString(),
+    });
+    return { value: { booking, hold } };
+  });
+  if (!result.ok) return { error: result.message };
+
+  const { booking, hold } = result.value;
+  const ticketPath = `/trip/${hold.token}`;
+
+  if (testPaymentsOn()) {
+    await updateRecord(SEAT_HOLDS, hold.id, {
+      payUrl: `${ticketPath}?pay=test`,
+    });
+    return { token: hold.token, payUrl: `${ticketPath}?pay=test` };
+  }
+
+  const made = await createPaymentLink({
+    booking,
+    amount: booking.advance,
+    kind: "advance",
+    description: `${booking.tripTitle}, ${booking.departureLabel}: booking amount for ${travellers}`,
+    expiresInMinutes: CHECKOUT_MINUTES + 1,
+    callbackUrl: `${SITE_URL}${ticketPath}`,
+    notes: { checkoutToken: hold.token },
+  });
+  if (made.error) {
+    // No link, no payment: give the seats straight back rather than keep
+    // them off sale for fifteen minutes for a checkout that cannot finish.
+    await withTripLock(tour.slug, async () => {
+      await updateRecord(SEAT_HOLDS, hold.id, {
+        status: "released",
+        releasedAt: new Date().toISOString(),
+      });
+      return {};
+    });
+    console.error("[checkout] payment link failed", made.error);
+    return {
+      error: "Payment could not be started just now. Try again in a minute.",
+    };
+  }
+  await updateRecord(SEAT_HOLDS, hold.id, {
+    payUrl: made.link.url,
+    paymentLinkId: made.link.id,
+  });
+  return { token: hold.token, payUrl: made.link.url };
+}
+
+async function holdByToken(value) {
+  if (!value || typeof value !== "string" || value.length < 12) return null;
+  const holds = (await listRecords(SEAT_HOLDS)) ?? [];
+  return holds.find((h) => h.kind === "checkout" && h.token === value) ?? null;
+}
+
+/** Everything the ticket page shows, or null for an unknown token. */
+export async function getTicket(value, now = Date.now()) {
+  const hold = await holdByToken(value);
+  if (!hold) return null;
+  const booking = await getRecord(BOOKINGS, hold.bookingId);
+  if (!booking) return null;
+  const tour = await getTrip(hold.tripSlug);
+  const departure =
+    tour?.departures.find((d) => d.id === hold.departureId) ?? null;
+  return {
+    hold,
+    booking,
+    tour,
+    departure,
+    state: checkoutState({ hold, booking, now }),
+  };
+}
+
+/**
+ * Find a ticket from the booking code and the phone number together, for
+ * "My trips". Both have to match: the code alone is guessable.
+ */
+export async function findTicket({ reference, phone }) {
+  const code = String(reference ?? "")
+    .trim()
+    .toUpperCase();
+  const digits = String(phone ?? "")
+    .replace(/\D/g, "")
+    .slice(-10);
+  if (!code || digits.length !== 10) return null;
+  const holds = (await listRecords(SEAT_HOLDS)) ?? [];
+  for (const hold of holds) {
+    if (hold.kind !== "checkout" || hold.phone !== digits) continue;
+    const booking = await getRecord(BOOKINGS, hold.bookingId);
+    if (booking?.reference?.toUpperCase() === code) return hold.token;
+  }
+  return null;
+}
+
+/**
+ * The money for a checkout has been recorded; give the traveller their seats.
+ * Safe to call more than once.
+ */
+export async function settleCheckout(bookingId) {
+  const holds = (await listRecords(SEAT_HOLDS)) ?? [];
+  const hold = holds.find(
+    (h) => h.kind === "checkout" && h.bookingId === bookingId,
+  );
+  if (!hold) return { skipped: true };
+  if (hold.status === "converted") return { ok: true, already: true };
+
+  const booking = await getRecord(BOOKINGS, bookingId);
+  if (!booking) return { error: "No such booking." };
+  const paidStatus =
+    (booking.collected ?? 0) >= (booking.total ?? 0) ? "paid" : "part-paid";
+
+  const stillHeld =
+    hold.status === "active" && new Date(hold.expiresAt).getTime() > Date.now();
+  if (stillHeld) {
+    const result = await withTripLock(hold.tripSlug, async () => {
+      // One step: the hold stops counting as the booking starts to, so the
+      // seats are never free in between.
+      await updateRecord(SEAT_HOLDS, hold.id, {
+        status: "converted",
+        convertedAt: new Date().toISOString(),
+      });
+      await updateRecord(BOOKINGS, bookingId, {
+        status: paidStatus,
+        seatsHeld: Number(booking.travellers) || 0,
+      });
+      return {};
+    });
+    if (!result.ok) return { error: result.message };
+  } else {
+    // Paid after the window. Take the seats if the batch still has them.
+    const taken = await setBookingStatus(bookingId, "confirmed", {
+      note: "Paid online after the 15-minute window.",
+    });
+    if (!taken.ok) {
+      await updateRecord(BOOKINGS, bookingId, {
+        notes: [
+          ...(booking.notes ?? []),
+          {
+            body: `Paid online after the payment window, and the batch had filled (${taken.message}). Offer another date or refund the booking amount.`,
+            at: new Date().toISOString(),
+          },
+        ],
+      });
+      await emit("booking.paid_without_seats", {
+        bookingId,
+        reference: booking.reference,
+        tripTitle: booking.tripTitle,
+      });
+      return { ok: false, review: true };
+    }
+    await updateRecord(SEAT_HOLDS, hold.id, {
+      status: "converted",
+      convertedAt: new Date().toISOString(),
+      late: true,
+    });
+  }
+
+  await emit("booking.confirmed", {
+    bookingId,
+    reference: booking.reference,
+    tripTitle: booking.tripTitle,
+    departureLabel: booking.departureLabel,
+    travellers: booking.travellers,
+    customer: {
+      name: booking.name,
+      phone: booking.phone,
+      email: booking.email,
+    },
+    online: true,
+  });
+  return { ok: true };
+}
+
+/** Local only: record a pretend payment for a checkout and settle it. */
+export async function payForTest(value) {
+  if (!testPaymentsOn()) return { error: "Test payments are off." };
+  const hold = await holdByToken(value);
+  if (!hold) return { error: "No such booking." };
+  const booking = await getRecord(BOOKINGS, hold.bookingId);
+  if (!booking) return { error: "No such booking." };
+  if ((booking.collected ?? 0) <= 0) {
+    const paid = await recordPayment({
+      bookingId: booking.id,
+      amount: booking.advance,
+      kind: "advance",
+      method: "UPI",
+      reference: `test_${hold.token.slice(0, 8)}`,
+      note: "Test payment on a local copy. No money moved.",
+      actor: null,
+      allowOverpayment: true,
+      fromGateway: true,
+    });
+    if (paid.error) return { error: paid.error };
+  }
+  return settleCheckout(booking.id);
+}

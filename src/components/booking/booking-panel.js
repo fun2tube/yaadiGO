@@ -4,6 +4,9 @@ import { useState } from "react";
 import { useActionState } from "react";
 import { submitEnquiry } from "@/app/actions/enquiry";
 import WaitlistForm from "@/components/booking/waitlist-form";
+import OnlineCheckout from "@/components/booking/online-checkout";
+import { sellsOnline } from "@/lib/marketplace/checkout-shared";
+import { policyById, policyLines } from "@/lib/partners/offers-shared";
 import {
   formatDepartureRange,
   quoteBooking,
@@ -85,6 +88,9 @@ function BookingPanelWithDates({ tour, shown }) {
 
   const departure = shown.find((d) => d.id === departureId) ?? cheapest;
   const soldOut = !(departure.bookable ?? departure.status !== "soldout");
+  // A partner's batch is booked and paid right here; YaadiGo's own batches
+  // stay a seat request the desk confirms.
+  const online = sellsOnline(departure);
 
   // Batches a partner runs price their own sharing types; a choice the new
   // batch doesn't offer falls back to its first one.
@@ -375,8 +381,17 @@ function BookingPanelWithDates({ tour, shown }) {
               onClick={startReserving}
               className="w-full rounded-xl bg-accent px-6 py-4 text-[15px] font-bold text-white transition-transform active:scale-[0.99]"
             >
-              Reserve {travellers === 1 ? "my seat" : `${travellers} seats`}
+              {online ? "Book" : "Reserve"} {travellers === 1 ? "my seat" : `${travellers} seats`}
             </button>
+          ) : online ? (
+            <OnlineCheckout
+              tour={tour}
+              departure={departure}
+              sharingId={sharingChoice}
+              pickupId={pickupId}
+              travellers={travellers}
+              advance={quote.advance}
+            />
           ) : (
             <form action={formAction} className="flex flex-col gap-3">
               {/* Everything the traveller chose travels with the lead, so the
@@ -472,7 +487,11 @@ function BookingPanelWithDates({ tour, shown }) {
           <ul className="flex flex-col gap-1.5 border-t border-paper-line pt-4">
             {[
               `${tour.groupSize} per departure`,
-              "Free rescheduling once, up to 21 days before departure",
+              // A partner's batch carries its own cancellation policy; the
+              // rescheduling promise is YaadiGo's own batches only.
+              online && policyById(departure.policy)
+                ? policyLines(policyById(departure.policy))[0]
+                : "Free rescheduling once, up to 21 days before departure",
               "Full inclusions listed below — no surprises at the desk",
             ].map((item) => (
               <li
@@ -490,36 +509,40 @@ function BookingPanelWithDates({ tour, shown }) {
       </div>
 
       {/* Sticky mobile bar — the price and the CTA follow you down the page,
-          which is the single highest-impact thing on a long trip page. */}
-      <div
-        className="no-print fixed inset-x-0 z-30 border-t border-paper-line bg-paper/95 px-4 py-3 backdrop-blur-xl md:hidden"
-        style={{ bottom: "calc(4.25rem + env(safe-area-inset-bottom))" }}
-      >
-        <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
-          <div className="min-w-0">
-            <span className="block font-display text-[19px] font-bold leading-none text-paper-text">
-              <Money value={quote.perPerson} />
-            </span>
-            <span className="mt-0.5 block truncate text-[11px] text-paper-text-faint">
-              per person · {formatDepartureRange(departure)}
-            </span>
+          which is the single highest-impact thing on a long trip page. Once
+          the form is open it has done its job, and it would sit over the
+          form's own button. */}
+      {!showForm && (
+        <div
+          className="no-print fixed inset-x-0 z-30 border-t border-paper-line bg-paper/95 px-4 py-3 backdrop-blur-xl md:hidden"
+          style={{ bottom: "calc(4.25rem + env(safe-area-inset-bottom))" }}
+        >
+          <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span className="block font-display text-[19px] font-bold leading-none text-paper-text">
+                <Money value={quote.perPerson} />
+              </span>
+              <span className="mt-0.5 block truncate text-[11px] text-paper-text-faint">
+                per person · {formatDepartureRange(departure)}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={
+                soldOut
+                  ? () =>
+                      document
+                        .getElementById("book")
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                  : startReserving
+              }
+              className="flex shrink-0 items-center gap-1.5 rounded-xl bg-accent px-5 py-3 text-[14px] font-bold text-white"
+            >
+              {soldOut ? "Other dates" : online ? "Book" : "Reserve"} <ChevronIcon size={14} />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={
-              soldOut
-                ? () =>
-                    document
-                      .getElementById("book")
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" })
-                : startReserving
-            }
-            className="flex shrink-0 items-center gap-1.5 rounded-xl bg-accent px-5 py-3 text-[14px] font-bold text-white"
-          >
-            {soldOut ? "Other dates" : "Reserve"} <ChevronIcon size={14} />
-          </button>
         </div>
-      </div>
+      )}
     </>
   );
 }

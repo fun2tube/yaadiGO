@@ -3,6 +3,7 @@ import { recordPayment } from "@/lib/crm/payments";
 import { listRecords } from "@/lib/cms/records";
 import { PAYMENTS } from "@/lib/crm/payments";
 import { verifyWebhook, toRupees, methodFromRazorpay } from "@/lib/crm/razorpay";
+import { settleCheckout } from "@/lib/marketplace/checkout";
 
 /**
  * Razorpay webhook.
@@ -88,6 +89,8 @@ export async function POST(request) {
 
   try {
     if (await alreadyRecorded(payment.id)) {
+      // A re-delivery may be the retry after settling failed; settling twice is harmless.
+      if (notes.checkoutToken) await settleCheckout(bookingId);
       return Response.json({ ok: true, duplicate: payment.id });
     }
 
@@ -116,6 +119,13 @@ export async function POST(request) {
       // 200 deliberately: a retry will hit the same validation error forever.
       // The payment is in the Razorpay dashboard and the log names it.
       return Response.json({ ok: true, recorded: false, reason: result.error });
+    }
+
+    // An online checkout: the money is in, so the held seats become theirs.
+    // Recording came first, so a failure here still leaves the payment safe.
+    if (notes.checkoutToken) {
+      const settled = await settleCheckout(bookingId);
+      if (settled.error) console.error(`[razorpay] checkout ${bookingId} not settled — ${settled.error}`);
     }
 
     console.info(

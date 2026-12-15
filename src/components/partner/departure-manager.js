@@ -305,7 +305,7 @@ function DepartureRow({
             </span>
             <span className="shrink-0 whitespace-nowrap text-[11.5px] text-paper-text-faint">
               {taken} booked{d.blocked ? ` · ${d.blocked} offline` : ""} ·{" "}
-              {d.seatsLeft ?? 0} left
+              {d.placesLeft ?? d.seatsLeft ?? 0} left
             </span>
           </div>
           {change?.status === "pending" && (

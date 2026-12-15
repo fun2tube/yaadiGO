@@ -162,7 +162,8 @@ describe("a new departure", () => {
       bookingAmount: 2700,
       policy: "standard",
       yaadigoSeats: 10,
-      seatsLeft: 18,
+      placesLeft: 18,
+      seatsLeft: 10,
       agentId: "a1",
     });
     const [row] = (await ctx.client.query(`select status, departure_id from departure_changes`)).rows as {
@@ -210,7 +211,7 @@ describe("changing a live departure", () => {
     const result = await o.updateDeparture("a1", "main", departure.id, offer({ capacity: 22, yaadigoSeats: 12 }));
     expect(result).toEqual({ applied: ["capacity", "yaadigoSeats"], review: [] });
     const [after] = await liveDepartures();
-    expect(after).toMatchObject({ capacity: 22, yaadigoSeats: 12, seatsLeft: 22 });
+    expect(after).toMatchObject({ capacity: 22, yaadigoSeats: 12, placesLeft: 22, seatsLeft: 12 });
     expect(await o.pendingReviewCount()).toBe(0);
   });
 
@@ -246,7 +247,7 @@ describe("offline sales", () => {
   it("block places so they cannot be sold again", async () => {
     const departure = await approvedDeparture();
     expect(await o.setOfflineSeats("a1", "main", departure.id, 5)).toEqual({ blocked: 5, seatsLeft: 13 });
-    expect((await liveDepartures())[0]).toMatchObject({ blocked: 5, seatsLeft: 13 });
+    expect((await liveDepartures())[0]).toMatchObject({ blocked: 5, placesLeft: 13, seatsLeft: 10 });
     await expect(o.setOfflineSeats("a1", "main", departure.id, 19)).rejects.toThrow("Only 18 places are free");
   });
 
