@@ -18,8 +18,6 @@ export const SHARING_KINDS = [
 
 const SHARING_IDS = SHARING_KINDS.map((k) => k.id);
 
-/** The booking amount is never less than this share of the price. */
-export const MIN_BOOKING_SHARE = 0.25;
 
 /**
  * The three payment and cancellation policies an agent can pick from.
@@ -144,16 +142,19 @@ export function highestPrice(prices) {
 }
 
 /**
- * The least an agent may ask as a booking amount: a quarter of the dearest
- * sharing price, or the commission on it if that is more, rounded up to the
- * next ₹100. The booking amount is what YaadiGo holds until the trip is done,
- * so it must cover YaadiGo's share of every seat it sells.
+ * The least an agent may ask as a booking amount: YaadiGo's fee on the
+ * dearest sharing price, rounded up to the next ₹100. Travellers pay YaadiGo
+ * only the booking amount and the agent the rest, so the booking amount is
+ * YaadiGo's fee collected up front (Pankaj, Dec 15, 2026): it must cover it.
+ * The fee is a percentage (bps) or a fixed amount per booking for the trip.
  */
-export function minBookingAmount(prices, commissionBps) {
+export function minBookingAmount(prices, commission) {
   const top = highestPrice(prices);
   if (top == null) return null;
-  const share = Math.max(MIN_BOOKING_SHARE, (commissionBps ?? 0) / 10000);
-  return Math.ceil((top * share) / 100) * 100;
+  const { commissionBps = 0, commissionFixed = null } =
+    typeof commission === "object" && commission ? commission : { commissionBps: commission };
+  if (commissionFixed) return Math.ceil(commissionFixed / 100) * 100;
+  return Math.ceil((top * (commissionBps ?? 0)) / 10000 / 100) * 100;
 }
 
 const DAY = 86_400_000;
@@ -167,13 +168,25 @@ export function balanceDueOn(start, policyId) {
 }
 
 /**
+ * The first day a cancellation gets nothing back under the policy. Money paid
+ * in full can go to the agent from then: a traveller who cancels is owed
+ * nothing. Null without a policy.
+ */
+export function noRefundFrom(start, policyId) {
+  const policy = policyById(policyId);
+  if (!policy || !start) return null;
+  const last = policy.refunds[policy.refunds.length - 1];
+  return new Date(toTime(start) - (last.days - 1) * DAY).toISOString().slice(0, 10);
+}
+
+/**
  * Parse and check an offer. Returns `{ offer }` or `{ problems }`, a list of
  * sentences in the order a person would fix them.
  *
  * `committed` is how many travellers are already booked or held on the
  * departure, so a size cannot drop below them.
  */
-export function checkOffer(input, { commissionBps, today = new Date().toISOString().slice(0, 10), committed = 0 } = {}) {
+export function checkOffer(input, { commissionBps, commissionFixed = null, today = new Date().toISOString().slice(0, 10), committed = 0 } = {}) {
   const parsed = OfferSchema.safeParse(input);
   if (!parsed.success) {
     return { problems: [...new Set(parsed.error.issues.map((i) => i.message))] };
@@ -200,9 +213,9 @@ export function checkOffer(input, { commissionBps, today = new Date().toISOStrin
     }
   }
 
-  const least = minBookingAmount(offer.prices, commissionBps);
+  const least = minBookingAmount(offer.prices, { commissionBps, commissionFixed });
   if (least != null && offer.bookingAmount < least) {
-    problems.push(`The booking amount has to be at least ${formatRupees(least)} for these prices.`);
+    problems.push(`The booking amount has to be at least ${formatRupees(least)}, YaadiGo's fee on these prices.`);
   }
   const lowest = lowestPrice(offer.prices);
   if (lowest != null && offer.bookingAmount > lowest) {

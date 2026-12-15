@@ -114,6 +114,7 @@ export default function DepartureManager({
   departures,
   newDates,
   commissionBps,
+  commissionFixed = null,
   canEdit,
 }) {
   const router = useRouter();
@@ -235,6 +236,7 @@ export default function DepartureManager({
             editor={editor}
             assignmentId={assignmentId}
             commissionBps={commissionBps}
+            commissionFixed={commissionFixed}
             onClose={() => setEditor(null)}
             onSaved={(msg) => {
               setEditor(null);
@@ -413,6 +415,7 @@ function OfferEditor({
   editor,
   assignmentId,
   commissionBps,
+  commissionFixed,
   onClose,
   onSaved,
 }) {
@@ -430,7 +433,7 @@ function OfferEditor({
         ([, v]) => v != null && !Number.isNaN(v),
       ),
     ),
-    commissionBps,
+    { commissionBps, commissionFixed },
   );
   const preview = travellerLine(payload);
 
@@ -438,6 +441,7 @@ function OfferEditor({
     e.preventDefault();
     const checked = checkOffer(payload, {
       commissionBps,
+      commissionFixed,
       today: today(),
       committed,
     });

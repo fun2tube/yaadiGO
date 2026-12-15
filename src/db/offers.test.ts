@@ -186,7 +186,7 @@ describe("a new departure", () => {
     await o.proposeDeparture("a1", "main", offer());
     await expect(o.proposeDeparture("a1", "main", offer())).rejects.toThrow("already waiting for review");
     await expect(o.proposeDeparture("a1", "main", offer({ start: "2027-02-06", end: "2027-02-09", bookingAmount: 1500 }))).rejects.toThrow(
-      "at least ₹2,700"
+      "at least ₹1,600"
     );
   });
 
@@ -286,23 +286,27 @@ describe("the agent's money", () => {
     delete process.env.YAADIGO_COMMISSION_GST_BPS;
   });
 
-  it("holds booking amounts till after the trip and owes balances before it", async () => {
+  it("sends full payments before the trip and settles booking amounts after it", async () => {
     const ledger = await import("../lib/marketplace/ledger");
     const departure = await approvedDeparture();
     await paidBooking(departure.id, 16000, { status: "paid" });
+    await paidBooking(departure.id, 5400);
     // The checkout kept the commission it was sold at.
     store.seatHolds = [{ id: "h1", kind: "checkout", bookingId: store.bookings[0].id, commissionBps: 2000 }];
 
     const { entries, totals } = (await ledger.agentLedger("a1", { now: "2027-01-01" }))!;
     const [{ statement }] = entries;
-    // ₹16,000 in; 20% = ₹3,200; 18% GST on it = ₹576; ₹5,400 held.
-    expect(statement.deductions).toBe(377600);
-    expect(statement.tranches.map((t) => [t.kind, t.paise, t.dueOn])).toEqual([
-      ["before", 1060000 - 377600, "2027-01-14"],
-      ["after", 540000, "2027-01-21"],
+    // Paid in full: ₹16,000 in; 20% = ₹3,200; GST ₹576. Booking amount only:
+    // ₹5,400 in; 15% of ₹16,000 = ₹2,400; GST ₹432; ₹10,600 paid directly.
+    expect(statement.deductions).toBe(377600 + 283200);
+    expect(statement.direct).toBe(1060000);
+    expect(statement.tranches.map((t) => [t.kind, t.paise])).toEqual([
+      ["before", 1600000 - 377600],
+      ["after", 540000 - 283200],
     ]);
+    expect(statement.tranches[0].dueOn < departure.start).toBe(true);
     expect(totals.dueNow).toBe(0);
-    expect(totals.upcoming).toBe(1600000 - 377600);
+    expect(totals.upcoming).toBe(1600000 - 377600 + 540000 - 283200);
   });
 
   it("records a transfer, refuses more than is owed, and shows it to the agent", async () => {

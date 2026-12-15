@@ -1248,6 +1248,9 @@ export const tripAgents = pgTable(
     role: text("role").notNull(), // main | backup
     status: text("status").notNull().default("pending"), // pending | active | ended
     commissionBps: integer("commission_bps").notNull(),
+    // Set when YaadiGo and the agent agree a fixed fee per booking for this
+    // trip instead of a percentage (rupees). Null means commissionBps applies.
+    commissionFixed: integer("commission_fixed"),
     startsOn: date("starts_on"),
     endsOn: date("ends_on"),
     note: text("note"),
@@ -1327,6 +1330,7 @@ export const departureChanges = pgTable(
     // What was live when the change was proposed, for the side-by-side view.
     previous: jsonb("previous"),
     commissionBps: integer("commission_bps").notNull(),
+    commissionFixed: integer("commission_fixed"),
     note: text("note"),
     reviewedByName: text("reviewed_by_name"),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
@@ -1386,6 +1390,98 @@ export const agentPayouts = pgTable(
     check("agent_payouts_not_zero", sql`${t.amountPaise} <> 0`),
     // A reversal says why.
     check("agent_payouts_reversal_has_note", sql`${t.amountPaise} > 0 or ${t.note} is not null`),
+  ]
+);
+
+// ---------------------------------------------------------------------------
+// Custom-trip leads sold to agents (marketplace phase 1, step 7)
+// ---------------------------------------------------------------------------
+
+/**
+ * An enquiry YaadiGo chose to sell rather than run itself. What agents see
+ * before buying is `request`, written for them with no contact details; the
+ * lead's name, phone and email unlock only on purchase.
+ */
+export const leadListings = pgTable(
+  "lead_listings",
+  {
+    id: id(),
+    leadId: text("lead_id")
+      .notNull()
+      .references(() => leads.id, { onDelete: "restrict" }),
+    status: text("status").notNull().default("listed"), // listed | withdrawn
+    priceCredits: integer("price_credits").notNull(),
+    maxBuyers: integer("max_buyers").notNull(),
+    firstName: text("first_name").notNull(),
+    destination: text("destination").notNull(),
+    request: text("request").notNull(),
+    // The agent tied up for this destination sees it alone until then.
+    firstLookAgentId: text("first_look_agent_id").references(() => agents.id, { onDelete: "set null" }),
+    firstLookUntil: timestamp("first_look_until", { withTimezone: true }),
+    listedByName: text("listed_by_name").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    // One live listing per lead; a withdrawn one can be listed again.
+    uniqueIndex("lead_listings_one_live").on(t.leadId).where(sql`${t.status} = 'listed'`),
+    index("lead_listings_status_idx").on(t.status, t.createdAt),
+    check("lead_listings_status", sql`${t.status} in ('listed', 'withdrawn')`),
+    check("lead_listings_price", sql`${t.priceCredits} > 0`),
+    check("lead_listings_buyers", sql`${t.maxBuyers} between 1 and 10`),
+  ]
+);
+
+export const leadPurchases = pgTable(
+  "lead_purchases",
+  {
+    id: id(),
+    listingId: text("listing_id")
+      .notNull()
+      .references(() => leadListings.id, { onDelete: "restrict" }),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "restrict" }),
+    priceCredits: integer("price_credits").notNull(),
+    // Where the agent has got to with the traveller.
+    progress: text("progress").notNull().default("new"), // new | contacted | quoted | won | lost
+    // A bad lead reported in time is credited back; the reason stays.
+    creditReason: text("credit_reason"),
+    creditedAt: timestamp("credited_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("lead_purchases_once").on(t.listingId, t.agentId),
+    index("lead_purchases_agent_idx").on(t.agentId, t.createdAt),
+    check("lead_purchases_progress", sql`${t.progress} in ('new', 'contacted', 'quoted', 'won', 'lost')`),
+  ]
+);
+
+/**
+ * An agent's lead credits, as entries. The balance is their sum, so it can
+ * never drift from what happened. One credit is one rupee.
+ */
+export const agentWallet = pgTable(
+  "agent_wallet",
+  {
+    id: id(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "restrict" }),
+    credits: integer("credits").notNull(),
+    kind: text("kind").notNull(), // topup | bonus | purchase | creditback | adjustment
+    purchaseId: text("purchase_id").references(() => leadPurchases.id, { onDelete: "restrict" }),
+    paidPaise: bigint("paid_paise", { mode: "bigint" }),
+    reference: text("reference"),
+    note: text("note"),
+    recordedByName: text("recorded_by_name"),
+    ...timestamps,
+  },
+  (t) => [
+    index("agent_wallet_agent_idx").on(t.agentId, t.createdAt),
+    check("agent_wallet_kind", sql`${t.kind} in ('topup', 'bonus', 'purchase', 'creditback', 'adjustment')`),
+    check("agent_wallet_not_zero", sql`${t.credits} <> 0`),
+    check("agent_wallet_sign", sql`(${t.kind} = 'purchase') = (${t.credits} < 0) or ${t.kind} = 'adjustment'`),
+    check("agent_wallet_purchase_link", sql`${t.kind} not in ('purchase', 'creditback') or ${t.purchaseId} is not null`),
   ]
 );
 

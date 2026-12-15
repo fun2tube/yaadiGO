@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronIcon } from "@/components/icons";
 import { Badge, EmptyState } from "@/components/pulse/ui";
-import { assignmentsForAgent, formatPercent } from "@/lib/partners/agents";
+import { assignmentsForAgent, formatCommission } from "@/lib/partners/agents";
 import { currentAgent } from "@/lib/partners/session";
 import { shortDate } from "@/lib/partners/view";
 
@@ -23,7 +23,7 @@ function TripRow({ assignment: a }) {
           </div>
           <p className="mt-2 truncate font-grotesk text-[16.5px] font-bold">{a.tripTitle ?? a.tripSlug}</p>
           <p className="mt-0.5 text-[13px] text-graphite-mute">
-            {ended ? `Ended ${shortDate(a.endedAt)}` : `${a.tripDestination ?? ""} · ${formatPercent(a.commissionBps)} commission`}
+            {ended ? `Ended ${shortDate(a.endedAt)}` : `${a.tripDestination ?? ""} · ${formatCommission(a)} commission`}
           </p>
         </div>
         <ChevronIcon size={18} className="shrink-0 text-graphite-faint" />

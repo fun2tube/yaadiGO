@@ -151,7 +151,8 @@ export default async function TicketPage({ params, searchParams }) {
           </div>
           <div className="flex justify-between">
             <dt className="text-paper-text-muted">
-              Balance{dueOn ? `, by ${dayMonth(dueOn)}` : ""}
+              Balance{agent ? `, to ${agent.businessName}` : ""}
+              {dueOn ? `, by ${dayMonth(dueOn)}` : ""}
             </dt>
             <dd className="font-semibold text-paper-text">
               {formatRupees(

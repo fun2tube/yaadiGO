@@ -12,6 +12,7 @@ const Body = z.discriminatedUnion("action", [
     agentId: z.string(),
     role: z.enum(["main", "backup"]),
     commissionBps: z.number().int().nullable().optional(),
+    commissionFixed: z.number().int().nullable().optional(),
     note: z.string().max(500).nullable().optional(),
   }),
   z.object({
@@ -21,6 +22,7 @@ const Body = z.discriminatedUnion("action", [
     toAgentId: z.string(),
     reason: z.string().max(500),
     commissionBps: z.number().int().nullable().optional(),
+    commissionFixed: z.number().int().nullable().optional(),
   }),
 ]);
 

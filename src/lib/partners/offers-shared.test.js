@@ -30,17 +30,17 @@ const offer = (patch = {}) => ({
 const check = (patch, ctx = {}) => checkOffer(offer(patch), { commissionBps: 1500, today: TODAY, ...ctx });
 
 describe("booking amount", () => {
-  it("is at least a quarter of the dearest price, rounded up to ₹100", () => {
-    expect(minBookingAmount({ triple: 8999, double: 10499 }, 1500)).toBe(2700);
+  it("covers YaadiGo's fee on the dearest price, rounded up to ₹100", () => {
+    expect(minBookingAmount({ triple: 8999, double: 10499 }, 1500)).toBe(1600);
+    expect(minBookingAmount({ triple: 10000 }, 2000)).toBe(2000);
   });
 
-  it("covers the commission when that is more than a quarter", () => {
-    // Commission is capped at 20%, so this only bites if the cap ever moves.
-    expect(minBookingAmount({ triple: 10000 }, 3000)).toBe(3000);
+  it("covers a fixed fee per booking", () => {
+    expect(minBookingAmount({ triple: 10000 }, { commissionBps: 1500, commissionFixed: 1250 })).toBe(1300);
   });
 
   it("refuses less than the minimum, and more than the cheapest price", () => {
-    expect(check({ bookingAmount: 2000 }).problems).toContain("The booking amount has to be at least ₹2,700 for these prices.");
+    expect(check({ bookingAmount: 1000 }).problems).toContain("The booking amount has to be at least ₹1,600, YaadiGo's fee on these prices.");
     expect(check({ bookingAmount: 9000 }).problems).toContain("The booking amount can't be more than the lowest price.");
   });
 });

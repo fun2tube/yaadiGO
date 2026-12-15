@@ -56,15 +56,17 @@ export const ACCEPTED_FILE_TYPES = "application/pdf,image/jpeg,image/png,image/w
  * the words that were on screen. A lawyer reviews the full text before the
  * first live trip; bump the version when it changes.
  */
-export const AGREEMENT_VERSION = "2026-12-draft-1";
+export const AGREEMENT_VERSION = "2026-12-draft-2";
 
-export function agreementTerms({ tripTitle, role, commissionBps }) {
-  const pct = formatPercent(commissionBps);
+export function agreementTerms({ tripTitle, role, commissionBps, commissionFixed }) {
+  const fee = commissionFixed
+    ? `${formatRupeesPlain(commissionFixed)} for every booking made through YaadiGo`
+    : `${formatPercent(commissionBps)} of the trip price for every seat sold through YaadiGo`;
   const terms = [
     `YaadiGo lists and sells "${tripTitle}" under the YaadiGo name. You run the trip on the ground.`,
-    `YaadiGo's commission is ${pct} of the trip price for every seat sold through YaadiGo.`,
+    `YaadiGo's commission is ${fee}.`,
     "Every place you give to YaadiGo is honoured. A confirmed traveller is never moved or dropped for a direct booking.",
-    "YaadiGo collects the booking amount and the balance. The balance reaches you before departure; the booking amount, less commission and any refunds, is paid after the trip is completed and the complaint window closes.",
+    "Travellers pay YaadiGo only the booking amount when they book, and pay you the balance directly. YaadiGo holds the booking amounts until the trip is completed and the complaint window closes, then pays them to you less its commission and any refunds. If the commission is more than the booking amounts held, you pay YaadiGo the difference.",
     "If you cancel a departure, every traveller gets a full refund or a new date, and the penalty in the full agreement applies.",
     "Prices, sharing types and cancellation policy are set by you from YaadiGo's templates and go live after YaadiGo approves them.",
     "Traveller contact details are used only to run this trip.",
@@ -73,6 +75,22 @@ export function agreementTerms({ tripTitle, role, commissionBps }) {
     terms.unshift("You are the backup agent: you step in and run the trip if the main agent cannot.");
   }
   return terms;
+}
+
+function formatRupeesPlain(rupees) {
+  return `₹${Number(rupees).toLocaleString("en-IN")}`;
+}
+
+/** A trip's commission in words: "15%" or "₹1,500 per booking". */
+export function formatCommission({ commissionBps, commissionFixed } = {}) {
+  return commissionFixed ? `${formatRupeesPlain(commissionFixed)} per booking` : formatPercent(commissionBps);
+}
+
+/** Fixed fee per booking for one trip: whole rupees, ₹1 to ₹1,00,000, or null. */
+export function checkFixedFee(value) {
+  if (value === undefined || value === null || value === "") return null;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= 100000 ? n : NaN;
 }
 
 export function formatPercent(bps) {

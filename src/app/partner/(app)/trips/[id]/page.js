@@ -4,7 +4,7 @@ import AcceptAgreement from "@/components/partner/accept-agreement";
 import DepartureManager from "@/components/partner/departure-manager";
 import { CheckIcon, ChevronIcon } from "@/components/icons";
 import { Badge, Card } from "@/components/pulse/ui";
-import { AGREEMENT_VERSION, agreementTerms, assignmentsForAgent, formatPercent } from "@/lib/partners/agents";
+import { AGREEMENT_VERSION, agreementTerms, assignmentsForAgent, formatCommission } from "@/lib/partners/agents";
 import { currentAgent } from "@/lib/partners/session";
 import { partnerDepartures } from "@/lib/partners/offers";
 import { shortDate } from "@/lib/partners/view";
@@ -18,7 +18,7 @@ export default async function PartnerTrip({ params }) {
   const a = all.find((row) => row.id === id);
   if (!a) notFound();
 
-  const terms = agreementTerms({ tripTitle: a.tripTitle ?? a.tripSlug, role: a.role, commissionBps: a.commissionBps });
+  const terms = agreementTerms({ tripTitle: a.tripTitle ?? a.tripSlug, role: a.role, commissionBps: a.commissionBps, commissionFixed: a.commissionFixed });
   const pending = a.status === "pending" && !a.endedAt;
   const live = a.status === "active" && !a.endedAt;
   const sales = live ? await partnerDepartures(agent.id, a.id).catch(() => null) : null;
@@ -45,7 +45,7 @@ export default async function PartnerTrip({ params }) {
         <dl className="mt-4 flex gap-8">
           <div>
             <dt className="text-[11.5px] text-paper-text-faint">Commission</dt>
-            <dd className="text-[17px] font-semibold text-paper-text">{formatPercent(a.commissionBps)}</dd>
+            <dd className="text-[17px] font-semibold text-paper-text">{formatCommission(a)}</dd>
           </div>
           <div>
             <dt className="text-[11.5px] text-paper-text-faint">Assigned till</dt>
@@ -60,6 +60,7 @@ export default async function PartnerTrip({ params }) {
           departures={sales.departures}
           newDates={sales.newDates}
           commissionBps={a.commissionBps}
+          commissionFixed={a.commissionFixed}
           canEdit={canEdit}
         />
       )}

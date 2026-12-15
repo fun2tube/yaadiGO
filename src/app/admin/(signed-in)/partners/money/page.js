@@ -45,9 +45,9 @@ export default async function PartnerMoneyPage() {
         </Link>
         <h1 className="mt-1 font-display text-[22px] font-bold text-paper-text lg:text-[26px]">Partner money</h1>
         <p className="mt-1 max-w-[62ch] text-[13.5px] text-paper-text-muted">
-          Balances go to the agent before the trip
-          {settings ? ` (${settings.balanceDaysBefore} days before it leaves)` : ""}; booking amounts stay with YaadiGo until it has run
-          {settings ? ` (${settings.heldDaysAfter} days after it ends)` : ""}. Make transfers in the bank, then record them here.
+          Travellers pay agents the balance directly. YaadiGo keeps its fee from the booking amounts and settles the rest after the trip
+          {settings ? ` (${settings.heldDaysAfter} days after it ends)` : ""}. Bookings paid in full go to the agent before the trip, once the
+          cancellation policy gives no refund. Make transfers in the bank, then record them here.
         </p>
       </header>
 
@@ -96,8 +96,14 @@ export default async function PartnerMoneyPage() {
                           {shortDate(departure.start)} · {statement.travellers} travelling
                         </p>
                         <p className="mt-2 text-[12.5px] tabular-nums text-paper-text-muted">
-                          {inr(statement.collected)} paid by travellers, {inr(statement.deductions)} to YaadiGo
+                          {inr(statement.collected)} paid to YaadiGo, {inr(statement.deductions)} YaadiGo&apos;s fee
+                          {statement.direct > 0 ? `, ${inr(statement.direct)} paid to the agent directly` : ""}
                         </p>
+                        {statement.owedByAgent > 0 && (
+                          <p className="mt-1.5 rounded-lg bg-warn-soft px-2.5 py-1.5 text-[12px] text-paper-text">
+                            The agent owes YaadiGo {inr(statement.owedByAgent)}: the fee is more than the booking amounts held.
+                          </p>
+                        )}
                         {statement.missing.map((m) => (
                           <p key={m} className="mt-1.5 rounded-lg bg-warn-soft px-2.5 py-1.5 text-[12px] text-paper-text">
                             {MISSING_LABELS[m]}
@@ -105,7 +111,7 @@ export default async function PartnerMoneyPage() {
                         ))}
                       </div>
                       <ul className="flex flex-col gap-2.5">
-                        {statement.tranches.map((t) => {
+                        {statement.tranches.filter((t) => t.paise > 0 || t.paid > 0).map((t) => {
                           const state = trancheState(t, today);
                           return (
                             <li key={t.kind} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_auto_auto]">

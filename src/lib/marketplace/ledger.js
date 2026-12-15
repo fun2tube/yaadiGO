@@ -21,10 +21,14 @@ import { departureStatement, inr, paise, releaseSettings } from "@/lib/marketpla
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** The commission each booking was sold at: the checkout's snapshot first. */
+/** The fee each booking was sold at: the checkout's snapshot first. */
 async function commissionByBooking() {
   const holds = (await listRecords(SEAT_HOLDS)) ?? [];
-  return new Map(holds.filter((h) => h.kind === "checkout" && h.commissionBps).map((h) => [h.bookingId, h.commissionBps]));
+  return new Map(
+    holds
+      .filter((h) => h.kind === "checkout" && (h.commissionBps || h.commissionFixed))
+      .map((h) => [h.bookingId, { commissionBps: h.commissionBps, commissionFixed: h.commissionFixed ?? null }])
+  );
 }
 
 async function payoutsFor(agentId) {
@@ -63,7 +67,10 @@ export async function agentLedger(agentId, { now = today() } = {}) {
     for (const departure of trip.departures.filter((d) => d.agentId === agentId)) {
       const here = bookings
         .filter((b) => b.tripSlug === slug && b.departureId === departure.id)
-        .map((b) => ({ ...b, commissionBps: commissions.get(b.id) ?? current?.commissionBps }));
+        .map((b) => ({
+          ...b,
+          ...(commissions.get(b.id) ?? { commissionBps: current?.commissionBps, commissionFixed: current?.commissionFixed ?? null }),
+        }));
       const statement = departureStatement({
         departure,
         bookings: here,
@@ -90,6 +97,7 @@ export async function agentLedger(agentId, { now = today() } = {}) {
       paid: sum((s) => s.tranches.reduce((t, x) => t + x.paid, 0)),
       dueNow: sum((s) => s.tranches.filter((t) => t.due).reduce((t, x) => t + x.owed, 0)),
       upcoming: sum((s) => s.tranches.filter((t) => !t.due).reduce((t, x) => t + x.owed, 0)),
+      owedByAgent: sum((s) => s.owedByAgent),
     },
   };
 }
@@ -114,7 +122,7 @@ export async function ledgerBoard({ now = today() } = {}) {
  */
 export async function recordPayout(input, { by }) {
   const tranche = input.tranche === "after" ? "after" : input.tranche === "before" ? "before" : null;
-  if (!tranche) throw new PartnerError("Say which part this pays: balances or booking amounts.");
+  if (!tranche) throw new PartnerError("Say which part this pays: paid in full or booking amounts.");
   const amount = paise(input.amount);
   if (!Number.isInteger(amount) || amount === 0) throw new PartnerError("Enter the amount sent.");
   const reference = String(input.reference ?? "").trim().slice(0, 80);
@@ -160,7 +168,7 @@ export async function recordPayout(input, { by }) {
   });
 
   if (amount > 0) {
-    const what = tranche === "before" ? "balances" : "booking amounts";
+    const what = tranche === "before" ? "full payments" : "booking amounts";
     await emit(
       "payout.recorded",
       {

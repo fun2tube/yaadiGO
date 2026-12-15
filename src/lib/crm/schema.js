@@ -588,6 +588,10 @@ export const NOTIFICATION_EVENTS = {
   "departure.approved": { audience: ["agent"], title: "Partner departure approved", agentTitle: "Your departure is live" },
   "departure.returned": { audience: ["agent"], title: "Partner departure sent back", agentTitle: "Your departure needs a change" },
   "payout.recorded": { audience: ["agent"], title: "Payout recorded", agentTitle: "Money sent to you" },
+  // Custom-trip leads sold to agents.
+  "lead.offered": { audience: ["agent"], title: "Lead offered to an agent first", agentTitle: "A new lead for you" },
+  "lead.bought": { audience: ["admin"], title: "An agent bought a lead" },
+  "lead.credited": { audience: ["admin"], title: "Lead credited back to an agent" },
 };
 
 export const NOTIFICATION_EVENT_VALUES = Object.keys(NOTIFICATION_EVENTS);

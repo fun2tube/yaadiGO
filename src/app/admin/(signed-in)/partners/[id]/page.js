@@ -10,6 +10,7 @@ import { userCan } from "@/lib/crm/schema";
 import {
   agentActivityLog,
   assignmentsForAgent,
+  formatCommission,
   formatPercent,
   getAgent,
   KYC_KINDS,
@@ -226,7 +227,7 @@ export default async function PartnerPage({ params }) {
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-graphite">{a.tripTitle ?? a.tripSlug}</p>
                       <p className="text-[12.5px] text-graphite-mute">
-                        {a.role === "main" ? "Main" : "Backup"} · {formatPercent(a.commissionBps)}
+                        {a.role === "main" ? "Main" : "Backup"} · {formatCommission(a)}
                         {a.endedAt ? ` · ended ${shortDate(a.endedAt)}` : ""}
                       </p>
                     </div>

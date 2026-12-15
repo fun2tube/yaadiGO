@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowIcon, ChevronIcon } from "@/components/icons";
 import { Avatar, Badge, ButtonLink, Card, EmptyState, ProgressRing, SectionTitle, Stat, Steps } from "@/components/pulse/ui";
-import { agentActivityLog, assignmentsForAgent, formatPercent, kycProgress, listDocuments } from "@/lib/partners/agents";
+import { agentActivityLog, assignmentsForAgent, formatCommission, formatPercent, kycProgress, listDocuments } from "@/lib/partners/agents";
 import { currentAgent } from "@/lib/partners/session";
 import { AGENT_NEWS, shortDate, statusMeta } from "@/lib/partners/view";
 
@@ -169,7 +169,7 @@ export default async function PartnerHome() {
               <p className="mt-1 text-[13px] text-graphite-mute">{a.tripDestination}</p>
               <div className="mt-3 flex items-center justify-between text-[13px]">
                 <span className="text-graphite-mute">
-                  Commission <span className="font-semibold text-graphite">{formatPercent(a.commissionBps)}</span>
+                  Commission <span className="font-semibold text-graphite">{formatCommission(a)}</span>
                 </span>
                 <ChevronIcon size={16} className="text-graphite-faint" />
               </div>

@@ -19,7 +19,11 @@ export default function OnlineCheckout({
   pickupId,
   travellers,
   advance,
+  total,
 }) {
+  // Pay just the booking amount now and the rest to the trip's operator, or
+  // the whole trip now. Either way the seats are confirmed the same.
+  const [payInFull, setPayInFull] = useState(false);
   const [problems, setProblems] = useState({});
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -42,6 +46,7 @@ export default function OnlineCheckout({
         name: form.get("name"),
         phone: form.get("phone"),
         email: form.get("email"),
+        payInFull,
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -63,8 +68,25 @@ export default function OnlineCheckout({
   const border = (name) =>
     problems[name] ? "border-danger" : "border-paper-line-strong";
 
+  const option = (full) =>
+    `tap flex flex-1 flex-col rounded-xl px-3 py-2.5 text-left ring-1 ${
+      payInFull === full ? "bg-accent-soft ring-accent" : "bg-paper ring-paper-line-strong"
+    }`;
+
   return (
     <form onSubmit={book} className="flex flex-col gap-2.5" noValidate>
+      {total > advance && (
+        <div className="flex gap-2" role="radiogroup" aria-label="How much to pay now">
+          <button type="button" role="radio" aria-checked={!payInFull} onClick={() => setPayInFull(false)} className={option(false)}>
+            <span className="text-[13px] font-bold text-paper-text">{money(advance)} now</span>
+            <span className="text-[11.5px] text-paper-text-muted">Rest to the trip team</span>
+          </button>
+          <button type="button" role="radio" aria-checked={payInFull} onClick={() => setPayInFull(true)} className={option(true)}>
+            <span className="text-[13px] font-bold text-paper-text">{money(total)} now</span>
+            <span className="text-[11.5px] text-paper-text-muted">Paid in full, done</span>
+          </button>
+        </div>
+      )}
       <input
         name="name"
         required
@@ -114,7 +136,7 @@ export default function OnlineCheckout({
         disabled={busy}
         className="mt-1 w-full rounded-xl bg-accent px-6 py-4 text-[15px] font-bold text-white transition-transform active:scale-[0.99] disabled:opacity-60"
       >
-        {busy ? "Keeping your seats…" : `Pay ${money(advance)} and book`}
+        {busy ? "Keeping your seats…" : `Pay ${money(payInFull ? total : advance)} and book`}
       </button>
       <p className="text-center text-[11.5px] leading-relaxed text-paper-text-faint">
         Your {travellers === 1 ? "seat is" : "seats are"} kept for{" "}

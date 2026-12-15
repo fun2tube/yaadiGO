@@ -1,19 +1,23 @@
 import { payoutBreakdown } from "@/lib/partners/payout-tax";
+import { noRefundFrom } from "@/lib/partners/offers-shared";
 
 /**
  * The money on one partner departure, worked out from its bookings and the
  * payments recorded against them. Nothing here is stored: like seats, the
  * statement is derived, so it can never drift from the payments ledger.
  *
- * The rules (agreed Dec 15, 2026):
- *   - travellers pay YaadiGo: the booking amount online, the balance later;
- *   - YaadiGo keeps its commission (and GST on it, and TCS if the CA says so);
- *   - the balances go to the agent before the trip leaves;
- *   - the booking amounts stay with YaadiGo until the trip has run, as the
- *     traveller's protection, and go to the agent after it.
- *
- * Deductions come out of the first release, and only what does not fit
- * there comes out of the second.
+ * The rules (Pankaj, Dec 15, 2026, on a call):
+ *   - YaadiGo's fee is set per trip with the agent: a percentage of the trip
+ *     price, or a fixed amount per booking;
+ *   - a traveller pays YaadiGo the booking amount, which is sized to cover
+ *     that fee, and pays the agent the balance directly;
+ *   - or the traveller pays the full price to YaadiGo. Then YaadiGo keeps its
+ *     fee and sends the rest to the agent before the trip, once the agent's
+ *     cancellation policy gives nothing back (no refund is owed after that);
+ *   - booking amounts stay with YaadiGo until the trip has run; YaadiGo keeps
+ *     its fee and settles any balance with the agent after the trip;
+ *   - if the fees come to more than YaadiGo holds, the agent owes the
+ *     difference, taken first from anything still to be sent to them.
  *
  * Money is integer paise; bookings and payments arrive in rupees, as the
  * record layer serves them, and are converted here once.
@@ -27,7 +31,8 @@ export const paise = (rupees) => Math.round((Number(rupees) || 0) * 100);
 /**
  * When each part is released. Settings, not facts: the release days are
  * YaadiGo's to choose, so they come from the environment with a default that
- * is stated on every screen that uses it.
+ * is stated on every screen that uses it. `balanceDaysBefore` is only used
+ * for a departure with no cancellation policy.
  */
 export function releaseSettings(source = {}) {
   const days = (value, fallback) => {
@@ -44,63 +49,84 @@ export function releaseSettings(source = {}) {
 const counts = (booking) =>
   (booking.collected ?? 0) !== 0 || (booking.status !== "cancelled" && booking.status !== "requested");
 
+/** The day money paid in full can go to the agent: the no-refund day, before the start. */
+export function fullPayReleaseOn(departure, settings = releaseSettings()) {
+  const start = toTime(departure.start);
+  const lastBefore = start - DAY;
+  const from = noRefundFrom(departure.start, departure.policy);
+  const at = from ? Math.min(toTime(from), lastBefore) : start - settings.balanceDaysBefore * DAY;
+  return isoDay(at);
+}
+
 /**
- * @param departure    the live batch (start, end)
- * @param bookings     bookings on this batch, each with `commissionBps`
+ * @param departure    the live batch (start, end, policy)
+ * @param bookings     bookings on this batch, each with `commissionBps` and
+ *                     `commissionFixed` (rupees per booking, or null)
  * @param rates        from taxRatesFrom
  * @param gstStatus    the agent's
  * @param paidOut      { before, after } paise already paid to the agent
  */
 export function departureStatement({ departure, bookings, rates = {}, gstStatus, paidOut = {}, settings = releaseSettings(), today }) {
+  const missing = new Set();
+  const byKind = new Map();
+  const add = (line) => {
+    const sum = byKind.get(line.kind) ?? { ...line, paise: 0 };
+    sum.paise += line.paise;
+    byKind.set(line.kind, sum);
+  };
+
   const rows = bookings.filter(counts).map((b) => {
     const collected = paise(b.collected);
-    // The booking amount part of what came in, never more than came in.
-    const held = Math.max(0, Math.min(collected, paise(b.advance)));
+    const total = paise(b.total);
+    const cancelled = b.status === "cancelled";
+    // The fee is on the trip sold. On a cancelled booking only what was kept
+    // counts, and a fixed fee is never more than that.
+    const value = cancelled ? collected : total;
+    const fixed = b.commissionFixed ? Math.min(paise(b.commissionFixed), cancelled ? collected : Infinity) : null;
+    const full = !cancelled && total > 0 && collected >= total;
+    let net = collected;
+    if (value > 0) {
+      const one = payoutBreakdown({ tripValuePaise: value, commissionBps: b.commissionBps, commissionPaise: fixed, rates, gstStatus });
+      one.missing.forEach((m) => missing.add(m));
+      for (const line of one.lines) if (line.kind !== "trip_value") add(line);
+      net = collected + one.lines.filter((l) => l.kind !== "trip_value").reduce((s, l) => s + l.paise, 0);
+    }
     return {
       id: b.id,
       reference: b.reference,
       name: b.name,
       travellers: Number(b.travellers) || 0,
       status: b.status,
-      total: paise(b.total),
+      total,
       collected,
-      held,
-      balance: collected - held,
+      direct: cancelled ? 0 : Math.max(0, total - collected),
+      full,
+      net,
       commissionBps: b.commissionBps,
+      commissionFixed: b.commissionFixed ?? null,
     };
   });
 
-  // One breakdown per booking, at that booking's commission, then summed
-  // line by line, so a commission changed mid-sale is honoured per seat.
-  const byKind = new Map();
-  const missing = new Set();
-  for (const row of rows) {
-    if (row.collected === 0) continue;
-    const one = payoutBreakdown({ tripValuePaise: row.collected, commissionBps: row.commissionBps, rates, gstStatus });
-    one.missing.forEach((m) => missing.add(m));
-    for (const line of one.lines) {
-      const sum = byKind.get(line.kind) ?? { ...line, paise: 0 };
-      sum.paise += line.paise;
-      byKind.set(line.kind, sum);
-    }
-  }
-  const lines = [...byKind.values()];
   const collected = rows.reduce((s, r) => s + r.collected, 0);
-  const heldTotal = rows.reduce((s, r) => s + r.held, 0);
-  const deductions = -lines.filter((l) => l.kind !== "trip_value").reduce((s, l) => s + l.paise, 0);
+  const direct = rows.reduce((s, r) => s + r.direct, 0);
+  const lines = [{ kind: "collected", label: "Paid to YaadiGo", paise: collected }, ...byKind.values()];
+  const deductions = -[...byKind.values()].reduce((s, l) => s + l.paise, 0);
   const payout = collected - deductions;
 
-  const balanceGross = collected - heldTotal;
-  const before = Math.max(0, balanceGross - deductions);
-  const after = payout - before;
+  // Paid in full: sent before the trip. Booking amounts: settled after it.
+  // A shortfall on the booking amounts is taken from the first part.
+  const fullNet = rows.filter((r) => r.full).reduce((s, r) => s + r.net, 0);
+  const heldNet = rows.filter((r) => !r.full).reduce((s, r) => s + r.net, 0);
+  const before = Math.max(0, fullNet + Math.min(0, heldNet));
+  const after = Math.max(0, heldNet);
+  const owedByAgent = Math.max(0, -(fullNet + heldNet));
 
-  const start = toTime(departure.start);
   const end = toTime(departure.end ?? departure.start);
   const tranches = [
     {
       kind: "before",
-      label: "Balances, before the trip",
-      dueOn: isoDay(start - settings.balanceDaysBefore * DAY),
+      label: "Paid in full, before the trip",
+      dueOn: fullPayReleaseOn(departure, settings),
       paise: before,
       paid: paidOut.before ?? 0,
     },
@@ -121,9 +147,11 @@ export function departureStatement({ departure, bookings, rates = {}, gstStatus,
     rows,
     lines,
     collected,
+    direct,
     deductions,
     payout,
-    held: heldTotal,
+    owedByAgent,
+    held: rows.filter((r) => !r.full).reduce((s, r) => s + r.collected, 0),
     tranches,
     missing: [...missing],
     travellers: rows.filter((r) => r.status !== "cancelled").reduce((s, r) => s + r.travellers, 0),

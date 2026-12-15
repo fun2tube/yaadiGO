@@ -4,7 +4,7 @@ import { useState } from "react";
 import EndAssignment from "@/components/partner/admin/end-assignment";
 import { useAction } from "@/components/pulse/use-action";
 import { Avatar, Badge, buttonClass, inputClass } from "@/components/pulse/ui";
-import { COMMISSION_PRESETS, formatPercent } from "@/lib/partners/agents-shared";
+import { COMMISSION_PRESETS, formatCommission, formatPercent } from "@/lib/partners/agents-shared";
 
 const ROLE = { main: "Main agent", backup: "Backup" };
 
@@ -16,6 +16,10 @@ export default function TripSlot({ tripSlug, role, holder, agents, canWrite }) {
   const [mode, setMode] = useState(null);
   const [agentId, setAgentId] = useState("");
   const [rate, setRate] = useState(null);
+  // YaadiGo's fee on this trip: a percentage, or a fixed amount per booking,
+  // agreed with the agent who runs it.
+  const [fixedOn, setFixedOn] = useState(false);
+  const [fixed, setFixed] = useState("");
   const [reason, setReason] = useState("");
   const { run, error, pending } = useAction();
 
@@ -27,15 +31,18 @@ export default function TripSlot({ tripSlug, role, holder, agents, canWrite }) {
     setMode(null);
     setAgentId("");
     setRate(null);
+    setFixedOn(false);
+    setFixed("");
     setReason("");
   }
 
   function submit(event) {
     event.preventDefault();
+    const commissionFixed = fixedOn ? Number(fixed) : null;
     const body =
       mode === "assign"
-        ? { action: "assign", tripSlug, role, agentId, commissionBps: effectiveRate }
-        : { action: "move", tripSlug, role, toAgentId: agentId, reason, commissionBps: effectiveRate };
+        ? { action: "assign", tripSlug, role, agentId, commissionBps: effectiveRate, commissionFixed }
+        : { action: "move", tripSlug, role, toAgentId: agentId, reason, commissionBps: effectiveRate, commissionFixed };
     run("/api/admin/partners/assignments", { body, then: reset });
   }
 
@@ -70,16 +77,45 @@ export default function TripSlot({ tripSlug, role, holder, agents, canWrite }) {
                 key={p.bps}
                 type="button"
                 role="radio"
-                aria-checked={effectiveRate === p.bps}
-                onClick={() => setRate(p.bps)}
+                aria-checked={!fixedOn && effectiveRate === p.bps}
+                onClick={() => {
+                  setRate(p.bps);
+                  setFixedOn(false);
+                }}
                 className={`tap flex-1 rounded-xl py-2 text-[13px] font-semibold ring-1 ${
-                  effectiveRate === p.bps ? "bg-night text-lime ring-night" : "bg-mist-card text-graphite ring-haze"
+                  !fixedOn && effectiveRate === p.bps ? "bg-accent text-white ring-accent" : "bg-mist-card text-graphite ring-haze"
                 }`}
               >
                 {formatPercent(p.bps)}
               </button>
             ))}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={fixedOn}
+              onClick={() => setFixedOn(true)}
+              className={`tap flex-1 rounded-xl py-2 text-[13px] font-semibold ring-1 ${
+                fixedOn ? "bg-accent text-white ring-accent" : "bg-mist-card text-graphite ring-haze"
+              }`}
+            >
+              ₹ fixed
+            </button>
           </div>
+        ) : null}
+        {chosen && fixedOn ? (
+          <label className="flex items-center gap-2 rounded-xl bg-mist-card px-3 ring-1 ring-haze">
+            <span className="text-[13px] font-semibold text-graphite">₹</span>
+            <input
+              value={fixed}
+              onChange={(e) => setFixed(e.target.value.replace(/\D/g, ""))}
+              inputMode="numeric"
+              placeholder="YaadiGo's fee"
+              aria-label="Fixed fee per booking, in rupees"
+              className="h-11 min-w-0 flex-1 bg-transparent text-[14px] text-graphite outline-none"
+              required
+            />
+            <span className="text-[12px] text-graphite-mute">per booking</span>
+          </label>
         ) : null}
         {mode === "move" ? (
           <input
@@ -128,7 +164,7 @@ export default function TripSlot({ tripSlug, role, holder, agents, canWrite }) {
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13.5px] font-semibold text-graphite">{holder.businessName}</p>
           <p className="text-[12px] text-graphite-mute">
-            {ROLE[role]} · {formatPercent(holder.commissionBps)}
+            {ROLE[role]} · {formatCommission(holder)}
           </p>
         </div>
         <Badge tone={holder.status === "active" ? "good" : "warn"}>{holder.status === "active" ? "Live" : "Not accepted"}</Badge>

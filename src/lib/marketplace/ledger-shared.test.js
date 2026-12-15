@@ -17,28 +17,54 @@ const booking = (over = {}) => ({
 });
 
 describe("departureStatement", () => {
-  it("keeps the booking amount until after the trip", () => {
+  it("keeps the fee from the booking amount and settles the rest after the trip", () => {
     const s = departureStatement({ departure, bookings: [booking()], rates, gstStatus: "registered", today: "2027-01-01" });
-    // ₹4,000 in; 15% = ₹600; 18% GST on it = ₹108.
+    // ₹4,000 paid to YaadiGo; fee 15% of the ₹20,000 trip = ₹3,000, GST ₹540.
     expect(s.collected).toBe(400000);
-    expect(s.deductions).toBe(70800);
-    expect(s.payout).toBe(329200);
+    expect(s.direct).toBe(1600000);
+    expect(s.deductions).toBe(354000);
     const [before, after] = s.tranches;
     expect(before.paise).toBe(0);
-    expect(after.paise).toBe(329200);
+    expect(after.paise).toBe(46000);
     expect(after.dueOn).toBe("2027-01-16");
     expect(after.due).toBe(false);
+    expect(s.owedByAgent).toBe(0);
   });
 
-  it("sends balances before the trip, less YaadiGo's share", () => {
+  it("sends a booking paid in full before the trip, less YaadiGo's fee", () => {
     const s = departureStatement({ departure, bookings: [booking({ collected: 20000, status: "paid" })], rates, gstStatus: "registered", today: "2027-01-08" });
-    // ₹20,000 in; commission ₹3,000 + GST ₹540; booking amount ₹4,000 held.
     const [before, after] = s.tranches;
-    expect(before.paise).toBe(1600000 - 354000);
-    expect(after.paise).toBe(400000);
+    expect(before.paise).toBe(2000000 - 354000);
+    expect(after.paise).toBe(0);
+    expect(s.direct).toBe(0);
+    // No cancellation policy on this departure: the default days before.
     expect(before.dueOn).toBe("2027-01-08");
     expect(before.due).toBe(true);
-    expect(before.paise + after.paise).toBe(s.payout);
+  });
+
+  it("releases full payments once the cancellation policy gives no refund", () => {
+    // Flexible: less than 7 days before the start, nothing comes back.
+    const s = departureStatement({ departure: { ...departure, policy: "flexible" }, bookings: [booking({ collected: 20000, status: "paid" })], rates, gstStatus: "registered" });
+    expect(s.tranches[0].dueOn).toBe("2027-01-04");
+    const firm = departureStatement({ departure: { ...departure, policy: "firm" }, bookings: [booking({ collected: 20000, status: "paid" })], rates, gstStatus: "registered" });
+    expect(firm.tranches[0].dueOn).toBe("2026-12-27");
+  });
+
+  it("charges a fixed fee per booking when the trip has one", () => {
+    const s = departureStatement({ departure, bookings: [booking({ commissionFixed: 1500 })], rates: { commissionGstBps: 0 }, gstStatus: "registered" });
+    expect(s.lines.find((l) => l.kind === "commission").paise).toBe(-150000);
+    expect(s.tranches[1].paise).toBe(250000);
+  });
+
+  it("says when the fee is more than the booking amounts held", () => {
+    const short = booking({ advance: 2000, collected: 2000 });
+    const s = departureStatement({ departure, bookings: [short], rates, gstStatus: "registered" });
+    expect(s.owedByAgent).toBe(354000 - 200000);
+    expect(s.tranches[1].paise).toBe(0);
+    // A full payment on the same date covers the shortfall first.
+    const both = departureStatement({ departure, bookings: [short, booking({ id: "b2", collected: 20000, status: "paid" })], rates, gstStatus: "registered" });
+    expect(both.owedByAgent).toBe(0);
+    expect(both.tranches[0].paise).toBe(1646000 - 154000);
   });
 
   it("takes what is already paid off what is owed", () => {
@@ -50,7 +76,7 @@ describe("departureStatement", () => {
       paidOut: { before: 1000000 },
       today: "2027-01-09",
     });
-    expect(s.tranches[0].owed).toBe(1246000 - 1000000);
+    expect(s.tranches[0].owed).toBe(1646000 - 1000000);
   });
 
   it("charges each booking at its own commission", () => {
@@ -60,7 +86,7 @@ describe("departureStatement", () => {
       rates: { commissionGstBps: 0 },
       gstStatus: "registered",
     });
-    expect(s.lines.find((l) => l.kind === "commission").paise).toBe(-(60000 + 80000));
+    expect(s.lines.find((l) => l.kind === "commission").paise).toBe(-(300000 + 400000));
   });
 
   it("leaves out requests and cancellations that never took money", () => {

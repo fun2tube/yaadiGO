@@ -99,6 +99,20 @@
       "when": 1797347674616,
       "tag": "0013_marketplace_agent_payouts",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797348640776,
+      "tag": "0014_marketplace_lead_sales",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797349080744,
+      "tag": "0015_marketplace_fee_options",
+      "breakpoints": true
     }
   ]
 }

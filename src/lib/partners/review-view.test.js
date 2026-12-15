@@ -34,7 +34,7 @@ describe("review view", () => {
     expect(changed).toEqual(["Quad sharing", "Triple sharing", "Booking amount"]);
     const checks = reviewChecks(change, { now: Date.parse("2027-01-01T00:00:00Z") });
     expect(checks.map((c) => c.text)).toEqual([
-      "Booking amount covers YaadiGo's 15% commission",
+      "Booking amount covers YaadiGo's 15% fee",
       "Lowest price up 11%",
       "4 already booked keep their old price and policy",
     ]);
@@ -43,7 +43,7 @@ describe("review view", () => {
   it("flags a booking amount below the minimum and a start that is close", () => {
     const checks = reviewChecks({ proposed: { ...offer, bookingAmount: 1000 }, commissionBps: 1500 }, { now: Date.parse("2027-03-01T00:00:00Z") });
     expect(checks).toEqual([
-      { tone: "warn", text: "Booking amount is under the ₹2,400 minimum" },
+      { tone: "warn", text: "Booking amount is under the ₹1,500 minimum" },
       { tone: "warn", text: "Starts in 9 days, little time to sell" },
     ]);
   });

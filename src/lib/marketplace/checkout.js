@@ -93,6 +93,10 @@ export async function startCheckout(input = {}) {
         "Online payment is not switched on yet. Send a seat request instead.",
     };
 
+  // The booking amount covers YaadiGo's fee; the rest normally goes to the
+  // agent directly. A traveller may pay it all here instead.
+  const payInFull = input.payInFull === true;
+
   // One person, two open checkouts at most: enough to fix a wrong date, not
   // enough to keep a trip off sale from one phone.
   const open = ((await listRecords(SEAT_HOLDS)) ?? []).filter(
@@ -145,6 +149,8 @@ export async function startCheckout(input = {}) {
       departureId: departure.id,
       agentId: departure.agentId,
       commissionBps: assignment.commissionBps,
+      commissionFixed: assignment.commissionFixed ?? null,
+      payInFull,
       seats: travellers,
       name: checked.contact.name,
       phone: checked.contact.phone,
@@ -169,9 +175,9 @@ export async function startCheckout(input = {}) {
 
   const made = await createPaymentLink({
     booking,
-    amount: booking.advance,
+    amount: payInFull ? booking.total : booking.advance,
     kind: "advance",
-    description: `${booking.tripTitle}, ${booking.departureLabel}: booking amount for ${travellers}`,
+    description: `${booking.tripTitle}, ${booking.departureLabel}: ${payInFull ? "full price" : "booking amount"} for ${travellers}`,
     expiresInMinutes: CHECKOUT_MINUTES + 1,
     callbackUrl: `${SITE_URL}${ticketPath}`,
     notes: { checkoutToken: hold.token },
@@ -327,12 +333,16 @@ export async function settleCheckout(bookingId) {
       customerMessage: [
         `Your seats are booked: ${booking.tripTitle}, ${when}. Booking ${booking.reference}.`,
         agent ? `${agent.businessName} runs this trip and will call you before it leaves.` : null,
-        balance > 0 ? `Balance ₹${balance.toLocaleString("en-IN")}, due before the trip.` : null,
+        balance > 0
+          ? `Balance ₹${balance.toLocaleString("en-IN")}, paid to ${agent ? agent.businessName : "the trip team"} before the trip.`
+          : `Paid in full.`,
         `Your ticket: ${SITE_URL}/trip/${hold.token}`,
       ]
         .filter(Boolean)
         .join(" "),
-      agentMessage: `New booking on ${booking.tripTitle}, ${when}: ${booking.name}, ${booking.travellers} travelling, booking ${booking.reference}. Please call them before the trip.`,
+      agentMessage: `New booking on ${booking.tripTitle}, ${when}: ${booking.name}, ${booking.travellers} travelling, booking ${booking.reference}. ${
+        balance > 0 ? `They pay you the balance of ₹${balance.toLocaleString("en-IN")} directly.` : "Paid in full to YaadiGo; your share comes before the trip."
+      } Please call them before the trip.`,
     },
     { bookingId, amount: booking.collected ?? null },
   );
@@ -349,7 +359,7 @@ export async function payForTest(value) {
   if ((booking.collected ?? 0) <= 0) {
     const paid = await recordPayment({
       bookingId: booking.id,
-      amount: booking.advance,
+      amount: hold.payInFull ? booking.total : booking.advance,
       kind: "advance",
       method: "UPI",
       reference: `test_${hold.token.slice(0, 8)}`,

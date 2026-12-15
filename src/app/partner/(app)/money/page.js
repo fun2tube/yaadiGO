@@ -39,8 +39,9 @@ export default async function PartnerMoney() {
         </div>
         {settings && (
           <p className="mt-4 text-[12.5px] leading-relaxed text-night-mute">
-            Balances reach you {settings.balanceDaysBefore} days before a trip leaves. Booking amounts follow {settings.heldDaysAfter} days after it
-            ends: YaadiGo holds them till then for the travellers.
+            Travellers pay you the balance directly. YaadiGo keeps its fee from the booking amount and sends you the rest{" "}
+            {settings.heldDaysAfter} days after the trip ends. When a traveller pays YaadiGo in full, your share comes before the trip, once your
+            cancellation policy gives no refund.
           </p>
         )}
       </section>
@@ -71,10 +72,21 @@ export default async function PartnerMoney() {
                     </div>
                   ))}
                   <div className="flex justify-between gap-3 border-t border-haze pt-1 font-semibold">
-                    <dt>Yours</dt>
-                    <dd className="tabular-nums">{inr(statement.payout)}</dd>
+                    <dt>From YaadiGo to you</dt>
+                    <dd className="tabular-nums">{inr(Math.max(0, statement.payout))}</dd>
                   </div>
+                  {statement.direct > 0 && (
+                    <div className="flex justify-between gap-3 text-graphite-mute">
+                      <dt>Balances travellers pay you directly</dt>
+                      <dd className="tabular-nums">{inr(statement.direct)}</dd>
+                    </div>
+                  )}
                 </dl>
+                {statement.owedByAgent > 0 && (
+                  <p className="mt-2 rounded-xl bg-sun-soft px-3 py-2 text-[12.5px]">
+                    YaadiGo&apos;s fee is {inr(statement.owedByAgent)} more than the booking amounts it holds. Please send that to YaadiGo after the trip.
+                  </p>
+                )}
 
                 {statement.missing.map((m) => (
                   <p key={m} className="mt-2 rounded-xl bg-sun-soft px-3 py-2 text-[12.5px]">

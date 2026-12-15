@@ -7,6 +7,7 @@ import {
   offerFromDeparture,
   policyById,
 } from "@/lib/partners/offers-shared";
+import { formatCommission } from "@/lib/partners/agents-shared";
 
 /**
  * How a departure offer reads on screen, for the agent's departure list and
@@ -93,11 +94,11 @@ export function changeRows(change) {
 export function reviewChecks(change, { now = Date.now() } = {}) {
   const offer = change.proposed ?? {};
   const checks = [];
-  const least = minBookingAmount(offer.prices, change.commissionBps);
+  const least = minBookingAmount(offer.prices, change);
   if (least != null && offer.bookingAmount != null) {
     checks.push(
       offer.bookingAmount >= least
-        ? { tone: "good", text: `Booking amount covers YaadiGo's ${Math.round((change.commissionBps ?? 0) / 100)}% commission` }
+        ? { tone: "good", text: `Booking amount covers YaadiGo's ${formatCommission(change)} fee` }
         : { tone: "warn", text: `Booking amount is under the ${formatRupees(least)} minimum` }
     );
   }

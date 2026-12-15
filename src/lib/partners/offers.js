@@ -66,6 +66,7 @@ async function mainAssignment(agentId, assignmentId) {
       role: tripAgents.role,
       status: tripAgents.status,
       commissionBps: tripAgents.commissionBps,
+      commissionFixed: tripAgents.commissionFixed,
       tripTitle: trips.title,
       agentStatus: agents.status,
       businessName: agents.businessName,
@@ -148,7 +149,7 @@ export async function partnerDepartures(agentId, assignmentId) {
 /** A new date goes to YaadiGo for review. */
 export async function proposeDeparture(agentId, assignmentId, input) {
   const assignment = await mainAssignment(agentId, assignmentId);
-  const checked = checkOffer(input, { commissionBps: assignment.commissionBps, today: today() });
+  const checked = checkOffer(input, { commissionBps: assignment.commissionBps, commissionFixed: assignment.commissionFixed, today: today() });
   if (checked.problems) throw new PartnerError(checked.problems[0]);
   const { offer } = checked;
 
@@ -169,6 +170,7 @@ export async function proposeDeparture(agentId, assignmentId, input) {
           kind: "add",
           proposed: offer,
           commissionBps: assignment.commissionBps,
+          commissionFixed: assignment.commissionFixed ?? null,
         })
         .returning();
       await logActivity(tx, agentId, "departure.proposed", { tripSlug: assignment.tripSlug, note: offer.start });
@@ -200,7 +202,7 @@ export async function updateDeparture(agentId, assignmentId, departureId, input)
       return { error: "That departure can't be changed any more." };
     }
     const committed = state.booked + state.held + state.blocked;
-    const checked = checkOffer(input, { commissionBps: assignment.commissionBps, today: today(), committed });
+    const checked = checkOffer(input, { commissionBps: assignment.commissionBps, commissionFixed: assignment.commissionFixed, today: today(), committed });
     if (checked.problems) return { error: checked.problems[0] };
     offer = checked.offer;
     before = departures[index];
@@ -236,6 +238,7 @@ export async function updateDeparture(agentId, assignmentId, departureId, input)
       proposed: offer,
       previous: offerFromDeparture(before),
       commissionBps: assignment.commissionBps,
+      commissionFixed: assignment.commissionFixed ?? null,
     });
     await logActivity(tx, agentId, "departure.proposed", { tripSlug: assignment.tripSlug, note: `${before.start}: ${review.join(", ")}` });
   });
@@ -348,7 +351,7 @@ export async function approveChange(changeId, { by }) {
       if (departures.some((d, i) => d.start === change.proposed.start && states[i].status !== "cancelled")) {
         return { error: `The trip already has a departure on ${change.proposed.start}.` };
       }
-      const checked = checkOffer(change.proposed, { commissionBps: change.commissionBps, today: today() });
+      const checked = checkOffer(change.proposed, { commissionBps: change.commissionBps, commissionFixed: change.commissionFixed, today: today() });
       if (checked.problems) return { error: checked.problems[0] };
       departureId = newDepartureId(change.tripSlug, checked.offer.start, new Set(departures.map((d) => d.id)));
       return { departures: [...departures, { id: departureId, agentId: change.agentId, ...departureFields(checked.offer) }] };
@@ -365,6 +368,7 @@ export async function approveChange(changeId, { by }) {
     const merged = { ...change.proposed, ...Object.fromEntries(INSTANT_FIELDS.map((f) => [f, current[f] ?? change.proposed[f]])) };
     const checked = checkOffer(merged, {
       commissionBps: change.commissionBps,
+      commissionFixed: change.commissionFixed,
       today: today(),
       committed: state.booked + state.held + state.blocked,
     });

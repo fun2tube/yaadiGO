@@ -50,15 +50,18 @@ export function taxRatesFrom(source = {}) {
  * @returns {{ lines, payoutPaise, missing }}  `missing` names anything that
  *          has to be settled before this payout can be made
  */
-export function payoutBreakdown({ tripValuePaise, commissionBps, rates = {}, gstStatus }) {
+export function payoutBreakdown({ tripValuePaise, commissionBps, commissionPaise = null, rates = {}, gstStatus }) {
   const missing = [];
   if (gstStatus !== "registered" && gstStatus !== "below_threshold") missing.push("agentGst");
   if (rates.commissionGstBps === null || rates.commissionGstBps === undefined) missing.push("commissionGstRate");
 
-  const commission = share(tripValuePaise, commissionBps);
+  // A fixed fee per booking comes in as `commissionPaise`; otherwise the fee
+  // is the trip's percentage of the trip value.
+  const fixed = commissionPaise != null;
+  const commission = fixed ? commissionPaise : share(tripValuePaise, commissionBps);
   const lines = [
     { kind: "trip_value", label: "Paid by travellers", paise: tripValuePaise },
-    { kind: "commission", label: "YaadiGo commission", paise: -commission, rateBps: commissionBps },
+    { kind: "commission", label: "YaadiGo commission", paise: -commission, rateBps: fixed ? null : commissionBps },
   ];
 
   if (rates.commissionGstBps != null) {

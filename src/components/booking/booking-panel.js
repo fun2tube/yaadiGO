@@ -360,7 +360,9 @@ function BookingPanelWithDates({ tour, shown }) {
               </dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-paper-text-faint">Balance before departure</dt>
+              <dt className="text-paper-text-faint">
+                {online ? "Balance, paid to the trip team" : "Balance before departure"}
+              </dt>
               <dd className="text-paper-text-muted">
                 <Money value={quote.balance} />
               </dd>
@@ -391,6 +393,7 @@ function BookingPanelWithDates({ tour, shown }) {
               pickupId={pickupId}
               travellers={travellers}
               advance={quote.advance}
+              total={quote.total}
             />
           ) : (
             <form action={formAction} className="flex flex-col gap-3">

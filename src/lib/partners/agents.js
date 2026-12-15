@@ -16,6 +16,8 @@ import {
   MIN_COMMISSION_BPS,
   REQUIRED_KYC,
   formatPercent,
+  formatCommission,
+  checkFixedFee,
   kycProgress,
   checkGstin,
 } from "@/lib/partners/agents-shared";
@@ -354,6 +356,13 @@ export async function reviewDocument(documentId, { status, note = null, by }) {
 // Approval and standing
 // ---------------------------------------------------------------------------
 
+/** A fixed fee per booking (rupees) for one trip, or null for the percentage. */
+function fixedFee(value) {
+  const fee = checkFixedFee(value);
+  if (Number.isNaN(fee)) throw new PartnerError("A fixed fee is whole rupees, between ₹1 and ₹1,00,000 per booking.");
+  return fee;
+}
+
 function checkCommission(bps) {
   const value = Number(bps);
   if (!Number.isInteger(value) || value < MIN_COMMISSION_BPS || value > MAX_COMMISSION_BPS) {
@@ -468,6 +477,7 @@ const assignmentColumns = {
   role: tripAgents.role,
   status: tripAgents.status,
   commissionBps: tripAgents.commissionBps,
+  commissionFixed: tripAgents.commissionFixed,
   startsOn: tripAgents.startsOn,
   endsOn: tripAgents.endsOn,
   note: tripAgents.note,
@@ -502,6 +512,7 @@ const AssignSchema = z.object({
   agentId: z.string().trim().min(1, "Pick an agent."),
   role: z.enum(["main", "backup"]).default("main"),
   commissionBps: z.number().int().nullable().optional(),
+  commissionFixed: z.number().int().nullable().optional(),
   startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   note: optionalText(500),
@@ -544,6 +555,7 @@ export async function assignAgent(input, { by } = {}) {
     throw new PartnerError("Only an approved partner can be given a trip. Check their papers first.", 409);
   }
   const rate = checkCommission(data.commissionBps ?? agent.commissionBps);
+  const fixed = fixedFee(data.commissionFixed);
 
   try {
     return await db.transaction(async (tx) => {
@@ -554,6 +566,7 @@ export async function assignAgent(input, { by } = {}) {
           agentId: agent.id,
           role: data.role,
           commissionBps: rate,
+          commissionFixed: fixed,
           startsOn: data.startsOn ?? null,
           endsOn: data.endsOn ?? null,
           note: data.note ?? null,
@@ -561,7 +574,7 @@ export async function assignAgent(input, { by } = {}) {
           assignedByName: by ?? null,
         })
         .returning();
-      await logActivity(tx, agent.id, `assigned.${data.role}`, { actorName: by, tripSlug: trip.slug, note: formatPercent(rate) });
+      await logActivity(tx, agent.id, `assigned.${data.role}`, { actorName: by, tripSlug: trip.slug, note: formatCommission({ commissionBps: rate, commissionFixed: fixed }) });
       return row;
     });
   } catch (error) {
@@ -595,12 +608,13 @@ export async function endAssignment(id, { by, reason }) {
  * trip is never without its agent in between. If the new agent was the
  * backup, the backup seat is freed in the same transaction.
  */
-export async function moveTrip({ tripSlug, role = "main", toAgentId, reason, commissionBps = null }, { by } = {}) {
+export async function moveTrip({ tripSlug, role = "main", toAgentId, reason, commissionBps = null, commissionFixed = null }, { by } = {}) {
   if (!String(reason ?? "").trim()) throw new PartnerError("Say why the trip is moving.");
   const db = requireDb();
   const agent = await getAgent(toAgentId);
   if (!agent || agent.status !== "approved") throw new PartnerError("Pick an approved partner to move it to.", 409);
   const rate = checkCommission(commissionBps ?? agent.commissionBps);
+  const fixed = fixedFee(commissionFixed);
 
   try {
     return await db.transaction(async (tx) => {
@@ -635,12 +649,13 @@ export async function moveTrip({ tripSlug, role = "main", toAgentId, reason, com
           agentId: toAgentId,
           role,
           commissionBps: rate,
+          commissionFixed: fixed,
           agreementVersion: AGREEMENT_VERSION,
           assignedByName: by ?? null,
           note: `Moved: ${String(reason).trim().slice(0, 400)}`,
         })
         .returning();
-      await logActivity(tx, toAgentId, `assigned.${role}`, { actorName: by, tripSlug, note: `moved, ${formatPercent(rate)}` });
+      await logActivity(tx, toAgentId, `assigned.${role}`, { actorName: by, tripSlug, note: `moved, ${formatCommission({ commissionBps: rate, commissionFixed: fixed })}` });
       return row;
     });
   } catch (error) {
