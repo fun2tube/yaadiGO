@@ -105,3 +105,61 @@ export function kycProgress(docs) {
     waiting: docs.filter((d) => d.status === "pending").length,
   };
 }
+
+/**
+ * GST registration, asked for at sign-up.
+ *
+ * The GSTIN is optional when they join — a small operator under the turnover
+ * threshold has none — but before the first payout every agent either gives
+ * one or says they are below the threshold (gstReadyForPayout). YaadiGo's
+ * commission invoice and any GST TCS on payouts both hang off this.
+ */
+export const GST_STATUSES = [
+  { value: "registered", label: "GST registered", tone: "good" },
+  { value: "below_threshold", label: "Below GST threshold", tone: "muted" },
+  { value: "unknown", label: "GST not given yet", tone: "warn" },
+];
+
+/** State codes in a GSTIN: 01–38 for states and UTs, 97 other territory, 99 centre. */
+const GST_STATE_CODES = new Set([
+  ...Array.from({ length: 38 }, (_, i) => String(i + 1).padStart(2, "0")),
+  "97",
+  "99",
+]);
+
+const GSTIN_SHAPE = /^(\d{2})([A-Z]{5}\d{4}[A-Z])([1-9A-Z])Z([0-9A-Z])$/;
+const GST_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+/** The 15th character: a base-36 check over the first 14 (GSTN's published scheme). */
+export function gstinCheckChar(first14) {
+  let sum = 0;
+  for (let i = 0; i < 14; i += 1) {
+    const value = GST_ALPHABET.indexOf(first14[i]);
+    const product = value * (i % 2 === 0 ? 1 : 2);
+    sum += Math.floor(product / 36) + (product % 36);
+  }
+  return GST_ALPHABET[(36 - (sum % 36)) % 36];
+}
+
+/**
+ * Tidy and check a GSTIN as typed. Returns { gstin, stateCode, pan } or
+ * { problem } with a sentence for the form. Spaces and lower case are fine;
+ * a wrong shape, an unknown state or a failed check digit (almost always a
+ * typo) are not.
+ */
+export function checkGstin(value) {
+  const gstin = String(value ?? "").replace(/[\s-]+/g, "").toUpperCase();
+  if (gstin.length !== 15) return { problem: "A GSTIN is 15 characters, like 05ABCDE1234F1Z6." };
+  const match = GSTIN_SHAPE.exec(gstin);
+  if (!match) return { problem: "That GSTIN isn't in the right format. Check it against your GST certificate." };
+  if (!GST_STATE_CODES.has(match[1])) return { problem: "The first two digits of that GSTIN aren't a state code." };
+  if (gstinCheckChar(gstin.slice(0, 14)) !== gstin[14]) {
+    return { problem: "That GSTIN doesn't add up — one character is probably mistyped." };
+  }
+  return { gstin, stateCode: match[1], pan: match[2] };
+}
+
+/** Can money be paid out to this agent yet, as far as GST is concerned? */
+export function gstReadyForPayout(agent) {
+  return agent?.gstStatus === "registered" ? Boolean(agent.gstin) : agent?.gstStatus === "below_threshold";
+}

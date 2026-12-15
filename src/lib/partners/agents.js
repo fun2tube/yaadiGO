@@ -17,6 +17,7 @@ import {
   REQUIRED_KYC,
   formatPercent,
   kycProgress,
+  checkGstin,
 } from "@/lib/partners/agents-shared";
 
 export * from "@/lib/partners/agents-shared";
@@ -119,8 +120,26 @@ export const ApplicationSchema = z.object({
   yearsInBusiness: z.number().int().min(0).max(80).nullable().optional(),
   website: optionalText(300),
   about: optionalText(1500),
+  // Optional at sign-up. A GSTIN, if typed, must pass checkGstin; ticking
+  // "below the threshold" instead records that they have none.
+  gstin: optionalText(30),
+  gstBelowThreshold: z.boolean().optional().default(false),
   password: z.string(),
 });
+
+/**
+ * The GST columns from what the agent typed. A GSTIN wins over the
+ * threshold box (they can't be both); neither leaves it "unknown", to be
+ * settled before the first payout.
+ */
+export function gstFields({ gstin, gstBelowThreshold }) {
+  if (gstin) {
+    const checked = checkGstin(gstin);
+    if (checked.problem) throw new PartnerError(checked.problem);
+    return { gstin: checked.gstin, gstStatus: "registered" };
+  }
+  return { gstin: null, gstStatus: gstBelowThreshold ? "below_threshold" : "unknown" };
+}
 
 export async function applyAsAgent(input) {
   const parsed = ApplicationSchema.safeParse(input);
@@ -140,6 +159,12 @@ export async function applyAsAgent(input) {
     throw new PartnerError("There's already a partner account with that email. Sign in instead.", 409);
   }
 
+  const gst = gstFields(data);
+  if (gst.gstin) {
+    const [taken] = await db.select({ id: agents.id }).from(agents).where(eq(agents.gstin, gst.gstin)).limit(1);
+    if (taken) throw new PartnerError("That GSTIN is already on a partner account. Sign in instead.", 409);
+  }
+
   const passwordHash = await hashPassword(data.password);
   return db.transaction(async (tx) => {
     const [agent] = await tx
@@ -154,6 +179,7 @@ export async function applyAsAgent(input) {
         yearsInBusiness: data.yearsInBusiness ?? null,
         website: data.website ?? null,
         about: data.about ?? null,
+        ...gst,
         passwordHash,
       })
       .returning();

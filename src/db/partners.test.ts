@@ -64,6 +64,30 @@ async function approved(over: Record<string, unknown> = {}) {
 }
 
 describe("applying", () => {
+  it("stores a GSTIN tidied up, or the agent's word that they are under the threshold", async () => {
+    const registered = await apply({ gstin: "27aapfu0939f1zv" });
+    expect(registered).toMatchObject({ gstin: "27AAPFU0939F1ZV", gstStatus: "registered" });
+
+    const small = await apply({ gstBelowThreshold: true });
+    expect(small).toMatchObject({ gstin: null, gstStatus: "below_threshold" });
+
+    const later = await apply();
+    expect(later).toMatchObject({ gstin: null, gstStatus: "unknown" });
+  });
+
+  it("refuses a mistyped GSTIN and one already on another account", async () => {
+    await expect(apply({ gstin: "27AAPFU0939F1ZW" })).rejects.toThrow(/mistyped/);
+    await apply({ gstin: "29AAACI1195H1ZI" });
+    await expect(apply({ gstin: "29AAACI1195H1ZI" })).rejects.toThrow(/already on a partner account/);
+  });
+
+  it("keeps the GST columns in step at the database too", async () => {
+    const agent = await apply();
+    await expect(
+      ctx.client.query("update agents set gst_status = 'registered' where id = $1", [agent.id])
+    ).rejects.toThrow();
+  });
+
   it("creates an applied partner with a hashed password and no duplicate regions", async () => {
     const agent = await apply();
     expect(agent.status).toBe("applied");

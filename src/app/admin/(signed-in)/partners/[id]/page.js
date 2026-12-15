@@ -17,6 +17,44 @@ import {
   listDocuments,
 } from "@/lib/partners/agents";
 import { DOC_LABEL, DOC_TONE, fileSize, shortDate, statusMeta } from "@/lib/partners/view";
+import { GST_STATUSES, checkGstin } from "@/lib/partners/agents-shared";
+
+/**
+ * GST at the top of the papers: the number, and the PAN inside it, so the
+ * person checking can hold it against the PAN card and the GST certificate
+ * below in one look.
+ */
+function GstCard({ agent, hasCertificate }) {
+  const status = GST_STATUSES.find((s) => s.value === agent.gstStatus) ?? GST_STATUSES[2];
+  const parsed = agent.gstin ? checkGstin(agent.gstin) : null;
+  return (
+    <Card className="p-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-semibold text-graphite">GST</p>
+        <Badge tone={status.tone}>{status.label}</Badge>
+      </div>
+      {parsed?.gstin ? (
+        <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
+          <dt className="text-graphite-faint">GSTIN</dt>
+          <dd className="font-mono tracking-wide text-graphite">{parsed.gstin}</dd>
+          <dt className="text-graphite-faint">PAN in it</dt>
+          <dd className="font-mono tracking-wide text-graphite">{parsed.pan}</dd>
+          <dt className="text-graphite-faint">State code</dt>
+          <dd className="font-mono text-graphite">{parsed.stateCode}</dd>
+        </dl>
+      ) : null}
+      <p className="mt-2 text-[12.5px] leading-snug text-graphite-mute">
+        {agent.gstStatus === "registered"
+          ? hasCertificate
+            ? "Check the PAN above matches their PAN card and GST certificate."
+            : "No GST certificate uploaded yet to check this against."
+          : agent.gstStatus === "below_threshold"
+            ? "They say their turnover is under the GST threshold."
+            : "Needed, or their word that they are under the threshold, before the first payout."}
+      </p>
+    </Card>
+  );
+}
 
 export const metadata = { title: "Partner" };
 export const dynamic = "force-dynamic";
@@ -109,6 +147,7 @@ export default async function PartnerPage({ params }) {
         <div className="mt-7">
           <SectionTitle>Papers</SectionTitle>
           <div className="space-y-2">
+            <GstCard agent={agent} hasCertificate={docs.some((d) => d.kind === "gst")} />
             {KYC_KINDS.map((kind) => {
               const mine = docs.filter((d) => d.kind === kind.value);
               const state = kyc.byKind[kind.value];

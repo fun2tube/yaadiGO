@@ -85,6 +85,13 @@
       "when": 1797315604368,
       "tag": "0011_marketplace_departure_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797344240812,
+      "tag": "0012_marketplace_agent_gstin",
+      "breakpoints": true
     }
   ]
 }

@@ -1167,6 +1167,10 @@ export const agents = pgTable(
     yearsInBusiness: integer("years_in_business"),
     website: text("website"),
     about: text("about"),
+    // GST: a GSTIN, or their word that they are under the threshold. Either
+    // is needed before the first payout (agents-shared gstReadyForPayout).
+    gstin: text("gstin"),
+    gstStatus: text("gst_status").notNull().default("unknown"),
 
     status: text("status").notNull().default("applied"),
     statusNote: text("status_note"),
@@ -1187,6 +1191,10 @@ export const agents = pgTable(
     index("agents_status_idx").on(t.status),
     check("agents_status", sql`${t.status} in ('applied', 'approved', 'suspended', 'removed')`),
     check("agents_commission_range", sql`${t.commissionBps} between 1500 and 2000`),
+    uniqueIndex("agents_gstin_unique").on(t.gstin).where(sql`${t.gstin} is not null`),
+    check("agents_gst_status", sql`${t.gstStatus} in ('registered', 'below_threshold', 'unknown')`),
+    // A GSTIN is exactly what "registered" means; the two cannot drift apart.
+    check("agents_gstin_matches_status", sql`(${t.gstStatus} = 'registered') = (${t.gstin} is not null)`),
   ]
 );
 

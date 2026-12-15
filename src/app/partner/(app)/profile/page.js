@@ -1,8 +1,10 @@
 import SignOutButton from "@/components/partner/sign-out-button";
 import { Avatar, Badge, Card } from "@/components/pulse/ui";
-import { formatPercent } from "@/lib/partners/agents";
+import { GST_STATUSES, formatPercent } from "@/lib/partners/agents";
 import { currentAgent } from "@/lib/partners/session";
 import { shortDate, statusMeta } from "@/lib/partners/view";
+
+const gstLabel = (status) => GST_STATUSES.find((s) => s.value === status)?.label ?? null;
 
 export const metadata = { title: "Profile" };
 
@@ -40,6 +42,7 @@ export default async function PartnerProfile() {
           <Row label="Regions">{agent.regions?.length ? agent.regions.join(", ") : null}</Row>
           <Row label="In business">{agent.yearsInBusiness != null ? `${agent.yearsInBusiness} years` : null}</Row>
           <Row label="Website">{agent.website}</Row>
+          <Row label="GST">{agent.gstin ?? gstLabel(agent.gstStatus)}</Row>
           <Row label="Partner since">{shortDate(agent.approvedAt ?? agent.createdAt)}</Row>
         </dl>
       </Card>

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAction } from "@/components/pulse/use-action";
 import { buttonClass, Field, inputClass } from "@/components/pulse/ui";
+import { checkGstin } from "@/lib/partners/agents-shared";
 
 const EMPTY = {
   businessName: "",
@@ -16,6 +17,8 @@ const EMPTY = {
   yearsInBusiness: "",
   website: "",
   about: "",
+  gstin: "",
+  gstBelowThreshold: false,
   password: "",
 };
 
@@ -37,6 +40,14 @@ export default function JoinForm() {
     if (form.businessName.trim().length < 2) {
       setError("What is your company called?");
       return;
+    }
+    // Checked here too, so a typo is caught on the step where it was typed.
+    if (form.gstin.trim()) {
+      const { problem } = checkGstin(form.gstin);
+      if (problem) {
+        setError(problem);
+        return;
+      }
     }
     setError(null);
     setStage(1);
@@ -86,6 +97,30 @@ export default function JoinForm() {
           <Field label="Website or Instagram" htmlFor="j-web">
             <input id="j-web" value={form.website} onChange={set("website")} className={inputClass} inputMode="url" />
           </Field>
+          <Field label="GSTIN" htmlFor="j-gstin" hint="Optional now. We need it, or the box below, before your first payout">
+            <input
+              id="j-gstin"
+              value={form.gstin}
+              onChange={(e) => setForm((f) => ({ ...f, gstin: e.target.value.toUpperCase(), gstBelowThreshold: false }))}
+              className={`${inputClass} font-mono tracking-wide`}
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={20}
+              placeholder="05ABCDE1234F1Z6"
+            />
+          </Field>
+          {!form.gstin.trim() && (
+            <label className="tap flex items-start gap-3 rounded-2xl bg-mist-card p-3.5 text-[13.5px] leading-snug ring-1 ring-haze">
+              <input
+                type="checkbox"
+                checked={form.gstBelowThreshold}
+                onChange={(e) => setForm((f) => ({ ...f, gstBelowThreshold: e.target.checked }))}
+                className="mt-0.5 h-4 w-4 accent-iris"
+              />
+              <span>We aren&apos;t GST registered. Our turnover is under the threshold.</span>
+            </label>
+          )}
           <Field label="Tell us about your trips" htmlFor="j-about" hint="Group size, the trips you're known for, anything we should know">
             <textarea id="j-about" value={form.about} onChange={set("about")} rows={3} className={`${inputClass} h-auto py-3`} maxLength={1500} />
           </Field>
