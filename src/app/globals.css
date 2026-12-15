@@ -2,57 +2,56 @@
 
 @theme {
   /* ---------------------------------------------------------------------
-   * Palette — research-lab
+   * Palette — Pulse (2026-12-15, replacing the clay "research-lab" set)
    *
-   * Taken from how AI labs present themselves: a warm bone ground rather
-   * than a blue-grey one, a warm near-black rather than #000, and exactly
-   * one accent — a clay/terracotta that reads as considered rather than
-   * "brand blue". No emerald, no slate, no violet, and no raw framework
-   * hexes, because those are what a template looks like.
+   * The owner asked for a fresher, younger look across the site, the
+   * partner app and the admin, and approved Pulse on the partner screens
+   * first. Rather than restyle every component, the semantic names below now
+   * carry Pulse values, so everything built on bg-ink, text-accent-deep,
+   * border-paper-line moves with them. Raw Pulse names (night, mist, lime,
+   * iris, flare) follow further down for screens built on it directly.
    *
-   * FLAT ONLY. There is not one gradient in this stylesheet or anywhere in
-   * the components. Depth comes from value steps and hairline borders.
-   *
-   * These are SEMANTIC names. Components use bg-ink, text-accent-deep,
-   * border-paper-line — so the whole site re-themes from this block.
+   * Ink is a blue-black, paper a cool mist, and the accent is iris: it holds
+   * 6.1:1 against white, so white button text on it passes AA. On ink, the
+   * mark colour is lime, which only ever carries dark text.
    * ------------------------------------------------------------------- */
 
   /* Ground */
-  --color-ink: #1a1917;           /* warm near-black — dark sections, footer */
-  --color-ink-soft: #262522;      /* raised surface on dark */
-  --color-ink-softer: #32302c;    /* hairline blocks, inset panels */
-  --color-paper: #f5f3ee;         /* warm bone */
-  --color-paper-dim: #edeae2;     /* alternating bands */
-  --color-card: #fdfcfa;
+  --color-ink: #0d0c12;           /* dark sections, footer */
+  --color-ink-soft: #18171f;      /* raised surface on dark */
+  --color-ink-softer: #23222c;    /* hairline blocks, inset panels */
+  --color-paper: #f3f3f6;         /* mist */
+  --color-paper-dim: #e9e9ef;     /* alternating bands */
+  --color-card: #ffffff;
 
-  /* Clay — the only accent.
-     `accent` is the fill: 5.0:1 against white, so bold 14px button text
-     passes AA. `bright` is for strokes and marks on dark ink, where the
-     fill colour goes muddy. `deep` is accent text on paper: 6.2:1. */
-  --color-accent: #b4512f;
-  --color-accent-bright: #d2724e;
-  --color-accent-deep: #93401f;
-  --color-accent-soft: #f2e4dd;
+  /* Iris — the accent.
+     `accent` is the fill (white text on it). `bright` is for marks and
+     text on ink, where iris goes dull: lime. `deep` is accent text on
+     paper, 8.4:1. */
+  --color-accent: #5b3df5;
+  --color-accent-bright: #cdfc41;
+  --color-accent-deep: #3f22c9;
+  --color-accent-soft: #ece8ff;
 
-  /* States. Muted on purpose — one loud colour per screen is the budget. */
-  --color-warn: #a87c2e;
-  --color-warn-soft: #f2e8d4;
-  --color-good: #4a7c59;
-  --color-danger: #a33a28;
+  /* States. Text-safe on white: each holds at least 4.5:1. */
+  --color-warn: #a46800;
+  --color-warn-soft: #fff1d1;
+  --color-good: #1f7a3a;
+  --color-danger: #c4351a;
 
   /* Type on dark */
-  --color-ink-text: #f5f3ee;
-  --color-ink-text-muted: #bdb8ae;
-  --color-ink-text-faint: #8b857b;
-  --color-ink-line: rgb(245 243 238 / 0.11);
-  --color-ink-line-strong: rgb(245 243 238 / 0.24);
+  --color-ink-text: #f6f5fa;
+  --color-ink-text-muted: #b4b2c0;
+  --color-ink-text-faint: #85839a;
+  --color-ink-line: rgb(255 255 255 / 0.09);
+  --color-ink-line-strong: rgb(255 255 255 / 0.2);
 
   /* Type on paper */
-  --color-paper-text: #1a1917;
-  --color-paper-text-muted: #55514a;
-  --color-paper-text-faint: #8b857b;
-  --color-paper-line: rgb(26 25 23 / 0.1);
-  --color-paper-line-strong: rgb(26 25 23 / 0.16);
+  --color-paper-text: #0d0c12;
+  --color-paper-text-muted: #55535f;
+  --color-paper-text-faint: #85839a;
+  --color-paper-line: rgb(13 12 18 / 0.09);
+  --color-paper-line-strong: rgb(13 12 18 / 0.16);
 
   /* ---------------------------------------------------------------------
    * Type
@@ -65,8 +64,12 @@
    * heading, so display is now a clear, friendly sans. Public Sans stays
    * last in the display stack: it carries the ₹ sign wherever the display
    * face does not.
+   *
+   * 2026-12-15: headings move to Bricolage Grotesque with Pulse. It stays
+   * open and readable at every size; Jakarta is kept behind it as the
+   * fallback while the webfont loads.
    * ------------------------------------------------------------------- */
-  --font-display: "Plus Jakarta Sans", "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -128,7 +131,7 @@ body {
 }
 
 ::selection {
-  background: rgb(180 81 47 / 0.2);
+  background: rgb(91 61 245 / 0.18);
 }
 
 /* --------------------------------------------------------------------------
@@ -257,7 +260,7 @@ body {
     background-color: var(--color-paper-dim);
   }
   50% {
-    background-color: rgb(26 25 23 / 0.09);
+    background-color: rgb(13 12 18 / 0.09);
   }
 }
 

@@ -29,8 +29,8 @@ export const viewport = {
   // bar and reel panels both depend on.
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f3ee" },
-    { media: "(prefers-color-scheme: dark)", color: "#1a1917" },
+    { media: "(prefers-color-scheme: light)", color: "#f3f3f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d0c12" },
   ],
 };
 
