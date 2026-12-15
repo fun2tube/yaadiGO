@@ -106,7 +106,7 @@ export default async function RootLayout({ children }) {
             rule targets the Pages Router's per-page _document.js; here it's
             in the App Router's ROOT layout, so it already applies site-wide */}
         <link
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&family=JetBrains+Mono:wght@400;500;600&family=Public+Sans:wght@400..800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..800&family=JetBrains+Mono:wght@400;500;600&family=Public+Sans:wght@400..800&display=swap"
           rel="stylesheet"
         />
         {/* Without JavaScript the Reveal observer never runs, and every
