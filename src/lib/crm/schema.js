@@ -71,6 +71,16 @@ export const MODULES = [
     write: "catalogue.write",
   },
   {
+    // Outside travel companies who run YaadiGo trips. Write covers checking
+    // their papers, approving them and giving them trips, so it sits with
+    // whoever owns the catalogue rather than with sales.
+    key: "partners",
+    label: "Partner agents",
+    blurb: "Check partner papers, approve partners, assign them to trips.",
+    read: "partners.read",
+    write: "partners.write",
+  },
+  {
     key: "content",
     label: "Website content",
     blurb: "Edit text, images and styling on the live site.",
@@ -135,7 +145,7 @@ export const ROLES = {
     // quotations.read added 2026-10-14: ops needs to see what the customer
     // was promised (the register and the quotation itself). Read-only; the
     // register hides cost and margin from anyone without team.read.
-    permissions: ["bookings.read", "services.write", "catalogue.read", "leads.read", "quotations.read"],
+    permissions: ["bookings.read", "services.write", "catalogue.read", "leads.read", "quotations.read", "partners.read"],
   },
   /**
    * Accounts.
@@ -167,6 +177,8 @@ export const ROLES = {
       "services.write",
       "catalogue.read",
       "catalogue.write",
+      "partners.read",
+      "partners.write",
       "reports.read",
       // Read, deliberately not write. A manager can see every invoice and
       // chase one that is missing; raising it stays with accounts, or the

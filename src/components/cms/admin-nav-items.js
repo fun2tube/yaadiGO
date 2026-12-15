@@ -37,6 +37,7 @@ export const TABS = [
   { href: "/admin/hotels", label: "Hotels", Icon: HotelIcon, permission: "catalogue.read", alsoPermission: ["quotations.read"] },
   // Every batch of every group trip: seats, holds, waitlist, traveller list.
   { href: "/admin/departures", label: "Departures", Icon: CalendarIcon, permission: "bookings.read" },
+  { href: "/admin/partners", label: "Partners", Icon: UsersIcon, permission: "partners.read" },
   // Secondary, not a primary tab: building pages is an occasional job, and the
   // five thumb-reachable slots belong to the work done every day.
   { href: "/admin/pages", label: "Pages", Icon: MapIcon, permission: "content.write" },
@@ -63,7 +64,7 @@ export const GROUPS = [
   { label: "Sales", hrefs: ["/admin/leads", "/admin/customers", "/admin/quotations", "/admin/bookings"] },
   {
     label: "Trips & operations",
-    hrefs: ["/admin/trips", "/admin/departures", "/admin/hotels", "/admin/operations", "/admin/invoices"],
+    hrefs: ["/admin/trips", "/admin/departures", "/admin/partners", "/admin/hotels", "/admin/operations", "/admin/invoices"],
   },
   { label: "Website", hrefs: ["/admin/pages", "/admin/media"] },
   { label: "Reports", hrefs: ["/admin/reports", "/admin/traffic"] },
