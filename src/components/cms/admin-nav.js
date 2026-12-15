@@ -178,7 +178,6 @@ export default function AdminNav({ user, unread = 0 }) {
           </button>
         </div>
       </header>
-      <div className="h-[52px] lg:hidden" aria-hidden="true" />
 
       {/* Mobile bottom tabs */}
       <nav

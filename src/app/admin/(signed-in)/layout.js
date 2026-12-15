@@ -58,7 +58,8 @@ export default async function AdminLayout({ children }) {
       <div className="mx-auto flex max-w-6xl gap-0 lg:gap-8 lg:px-6">
         <AdminNav user={user} unread={unread} />
 
-        <main className="min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 lg:px-0 lg:pb-12">
+        {/* The phone header is fixed, so the page starts below it (header height plus breathing room). */}
+        <main className="min-w-0 flex-1 px-4 pb-28 pt-[76px] sm:px-6 lg:px-0 lg:pb-12 lg:pt-5">
           {children}
         </main>
       </div>
