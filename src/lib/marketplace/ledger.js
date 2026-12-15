@@ -9,6 +9,8 @@ import { listRecords } from "@/lib/cms/records";
 import { SEAT_HOLDS } from "@/lib/cms/seats";
 import { PartnerError, assignmentsForAgent, getAgent, logActivity } from "@/lib/partners/agents";
 import { taxRatesFrom } from "@/lib/partners/payout-tax";
+import { emit } from "@/lib/crm/events";
+import { shortDate } from "@/lib/partners/view";
 import { departureStatement, inr, paise, releaseSettings } from "@/lib/marketplace/ledger-shared";
 
 /**
@@ -134,7 +136,7 @@ export async function recordPayout(input, { by }) {
   if (amount < 0 && -amount > part.paid) throw new PartnerError("That reverses more than was paid on this part.");
 
   const db = requireDb();
-  return db.transaction(async (tx) => {
+  const saved = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(agentPayouts)
       .values({
@@ -156,6 +158,21 @@ export async function recordPayout(input, { by }) {
     });
     return { ...row, amountPaise: Number(row.amountPaise) };
   });
+
+  if (amount > 0) {
+    const what = tranche === "before" ? "balances" : "booking amounts";
+    await emit(
+      "payout.recorded",
+      {
+        agentId: input.agentId,
+        summary: `${inr(amount)} to ${ledger.agent.businessName} for ${entry.tripTitle}`,
+        agentMessage: `YaadiGo sent you ${inr(amount)} for ${entry.tripTitle}, ${shortDate(entry.departure.start)} (${what}). Bank reference ${reference}, sent ${shortDate(paidOn)}.`,
+        href: "/admin/partners/money",
+      },
+      { amount: amount / 100, actorName: by },
+    ).catch((error) => console.error("[ledger] payout not announced", error));
+  }
+  return saved;
 }
 
 /** One agent's payouts for one departure, newest first. */

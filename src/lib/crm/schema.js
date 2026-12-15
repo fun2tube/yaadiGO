@@ -554,9 +554,10 @@ export const NOTIFICATION_EVENTS = {
   // money changed, no new booking was made (convert.js, one booking per lead).
   "booking.updated": { audience: ["owner"], title: "Booking updated from an approved quotation" },
   "booking.confirmed": {
-    audience: ["ops", "customer"],
+    audience: ["ops", "customer", "agent"],
     title: "Booking confirmed",
     customerTitle: "Your booking is confirmed",
+    agentTitle: "New booking on your trip",
   },
   "booking.paid": { audience: ["ops", "admin"], title: "Booking paid in full" },
   // Money from an online checkout that arrived after its 15-minute window,
@@ -581,6 +582,12 @@ export const NOTIFICATION_EVENTS = {
   },
   "service.confirmed": { audience: ["owner"], title: "A service was confirmed" },
   "departure.soon": { audience: ["ops"], title: "Departure approaching" },
+  // Partner departures. "agent" is the agent named in the payload: they hear
+  // by WhatsApp and email (outbox) and see it on their own home screen.
+  "departure.submitted": { audience: ["admin"], title: "An agent sent a departure for review" },
+  "departure.approved": { audience: ["agent"], title: "Partner departure approved", agentTitle: "Your departure is live" },
+  "departure.returned": { audience: ["agent"], title: "Partner departure sent back", agentTitle: "Your departure needs a change" },
+  "payout.recorded": { audience: ["agent"], title: "Payout recorded", agentTitle: "Money sent to you" },
 };
 
 export const NOTIFICATION_EVENT_VALUES = Object.keys(NOTIFICATION_EVENTS);

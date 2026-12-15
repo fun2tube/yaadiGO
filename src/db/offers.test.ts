@@ -335,3 +335,20 @@ describe("the agent's money", () => {
     await expect(ledger.recordPayout({ ...base, amount: 100, reference: "UTR1234" }, { by: "Pankaj" })).rejects.toThrow(/missing/);
   });
 });
+
+describe("telling people", () => {
+  it("tells staff about a new date and the agent when it goes live or comes back", async () => {
+    const { emit } = await import("@/lib/crm/events");
+    const calls = vi.mocked(emit).mock.calls;
+    calls.length = 0;
+    await approvedDeparture();
+    const change = await o.proposeDeparture("a1", "main", offer({ start: "2027-02-06", end: "2027-02-09" }));
+    await o.returnChange(change.id, { by: "Pankaj", note: "Price looks high" });
+
+    expect(calls.map(([type]) => type)).toEqual(["departure.submitted", "departure.approved", "departure.submitted", "departure.returned"]);
+    const [, approved] = calls[1] as [string, { agentId: string; agentMessage: string }];
+    expect(approved.agentId).toBe("a1");
+    expect(approved.agentMessage).toMatch(/Chopta Tungnath trek, 16 Jan 2027 is live/);
+    expect((calls[3][1] as { agentMessage: string }).agentMessage).toMatch(/Price looks high/);
+  });
+});

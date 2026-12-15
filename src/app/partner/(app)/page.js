@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ArrowIcon, ChevronIcon } from "@/components/icons";
 import { Avatar, Badge, ButtonLink, Card, EmptyState, ProgressRing, SectionTitle, Stat, Steps } from "@/components/pulse/ui";
-import { assignmentsForAgent, formatPercent, kycProgress, listDocuments } from "@/lib/partners/agents";
+import { agentActivityLog, assignmentsForAgent, formatPercent, kycProgress, listDocuments } from "@/lib/partners/agents";
 import { currentAgent } from "@/lib/partners/session";
-import { statusMeta } from "@/lib/partners/view";
+import { AGENT_NEWS, shortDate, statusMeta } from "@/lib/partners/view";
 
 export const metadata = { title: "Home" };
 
@@ -58,7 +58,12 @@ function nextMove(agent, kyc, pending, live) {
 
 export default async function PartnerHome() {
   const agent = await currentAgent();
-  const [docs, assignments] = await Promise.all([listDocuments(agent.id), assignmentsForAgent(agent.id)]);
+  const [docs, assignments, activity] = await Promise.all([
+    listDocuments(agent.id),
+    assignmentsForAgent(agent.id),
+    agentActivityLog(agent.id, { limit: 40 }),
+  ]);
+  const news = activity.filter((a) => AGENT_NEWS[a.type]).slice(0, 5);
   const kyc = kycProgress(docs);
   const pending = assignments.filter((a) => a.status === "pending");
   const live = assignments.filter((a) => a.status === "active");
@@ -171,6 +176,35 @@ export default async function PartnerHome() {
             </Link>
           ))}
         </div>
+      )}
+
+      {news.length > 0 && (
+        <>
+          <SectionTitle>Latest</SectionTitle>
+          <ul className="divide-y divide-haze overflow-hidden rounded-3xl bg-mist-card ring-1 ring-haze">
+            {news.map((n) => (
+              <li key={n.id} className="flex gap-3 px-4 py-3">
+                <span
+                  aria-hidden="true"
+                  className={`mt-[7px] size-2 shrink-0 rounded-full ${
+                    AGENT_NEWS[n.type].tone === "warn" ? "bg-flare" : AGENT_NEWS[n.type].tone === "good" ? "bg-good" : "bg-iris"
+                  }`}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-baseline justify-between gap-2 text-[14px] font-semibold">
+                    {AGENT_NEWS[n.type].title}
+                    <span className="shrink-0 text-[12px] font-normal text-graphite-faint">{shortDate(n.at)}</span>
+                  </p>
+                  {n.note ? (
+                    <p className="mt-0.5 line-clamp-2 text-[13px] text-graphite-mute">
+                      {n.type.startsWith("assigned.") ? `Commission ${n.note}` : n.note}
+                    </p>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
       <SectionTitle>Your path to live trips</SectionTitle>

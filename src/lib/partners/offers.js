@@ -6,7 +6,9 @@ import { requireDb } from "@/db";
 import { agents, departureChanges, tripAgents, trips } from "@/db/schema";
 import { getTrip } from "@/lib/cms/catalogue";
 import { withTripLock } from "@/lib/cms/seats";
+import { emit } from "@/lib/crm/events";
 import { PartnerError, logActivity } from "@/lib/partners/agents";
+import { shortDate } from "@/lib/partners/view";
 import {
   INSTANT_FIELDS,
   checkOffer,
@@ -17,6 +19,22 @@ import {
 } from "@/lib/partners/offers-shared";
 
 export * from "@/lib/partners/offers-shared";
+
+/** Tell the team and the agent; never lets a message failure undo the change. */
+async function announce(type, change, { agentMessage, summary } = {}) {
+  try {
+    const tour = await getTrip(change.tripSlug, { includeUnpublished: true });
+    const title = tour?.title ?? change.tripSlug;
+    await emit(type, {
+      agentId: change.agentId,
+      summary: summary?.(title) ?? null,
+      agentMessage: agentMessage?.(title) ?? null,
+      href: "/admin/partners/review",
+    });
+  } catch (error) {
+    console.error(`[offers] ${type} not announced`, error);
+  }
+}
 
 /**
  * Departures a partner agent sells, and YaadiGo's review of them
@@ -50,6 +68,7 @@ async function mainAssignment(agentId, assignmentId) {
       commissionBps: tripAgents.commissionBps,
       tripTitle: trips.title,
       agentStatus: agents.status,
+      businessName: agents.businessName,
     })
     .from(tripAgents)
     .innerJoin(agents, eq(agents.id, tripAgents.agentId))
@@ -139,8 +158,9 @@ export async function proposeDeparture(agentId, assignmentId, input) {
   }
 
   const db = requireDb();
+  let created;
   try {
-    return await db.transaction(async (tx) => {
+    created = await db.transaction(async (tx) => {
       const [row] = await tx
         .insert(departureChanges)
         .values({
@@ -157,6 +177,10 @@ export async function proposeDeparture(agentId, assignmentId, input) {
   } catch (error) {
     throw explainChangeConflict(error, offer.start);
   }
+  await announce("departure.submitted", created, {
+    summary: (title) => `${assignment.businessName ?? "An agent"} added ${shortDate(offer.start)} on ${title}`,
+  });
+  return created;
 }
 
 /**
@@ -214,6 +238,9 @@ export async function updateDeparture(agentId, assignmentId, departureId, input)
       commissionBps: assignment.commissionBps,
     });
     await logActivity(tx, agentId, "departure.proposed", { tripSlug: assignment.tripSlug, note: `${before.start}: ${review.join(", ")}` });
+  });
+  await announce("departure.submitted", { tripSlug: assignment.tripSlug, agentId }, {
+    summary: (title) => `${assignment.businessName ?? "An agent"} changed ${review.join(", ")} on ${title}, ${shortDate(before.start)}`,
   });
   return { applied, review };
 }
@@ -349,7 +376,7 @@ export async function approveChange(changeId, { by }) {
   });
   if (!outcome.ok) throw new PartnerError(outcome.message, 409);
 
-  return db.transaction(async (tx) => {
+  const approved = await db.transaction(async (tx) => {
     const [row] = await tx
       .update(departureChanges)
       .set({ status: "approved", departureId, reviewedByName: by ?? null, reviewedAt: new Date(), updatedAt: new Date() })
@@ -358,10 +385,17 @@ export async function approveChange(changeId, { by }) {
     await logActivity(tx, change.agentId, "departure.approved", {
       actorName: by,
       tripSlug: change.tripSlug,
-      note: `${change.proposed.start} · from ${formatRupees(departureFields(change.proposed).price)}`,
+      note: `${shortDate(change.proposed.start)} · from ${formatRupees(departureFields(change.proposed).price)}`,
     });
     return row;
   });
+  await announce("departure.approved", change, {
+    agentMessage: (title) =>
+      change.kind === "add"
+        ? `${title}, ${shortDate(change.proposed.start)} is live on YaadiGo and open for booking.`
+        : `Your changes to ${title}, ${shortDate(change.proposed.start)} are live on YaadiGo.`,
+  });
+  return approved;
 }
 
 /** Send a change back to the agent with the reason. */
@@ -369,7 +403,7 @@ export async function returnChange(changeId, { by, note }) {
   const reason = String(note ?? "").trim();
   if (reason.length < 3) throw new PartnerError("Tell the agent what to change.");
   const db = requireDb();
-  return db.transaction(async (tx) => {
+  const returned = await db.transaction(async (tx) => {
     const [row] = await tx
       .update(departureChanges)
       .set({ status: "returned", note: reason.slice(0, 500), reviewedByName: by ?? null, reviewedAt: new Date(), updatedAt: new Date() })
@@ -379,6 +413,11 @@ export async function returnChange(changeId, { by, note }) {
     await logActivity(tx, row.agentId, "departure.returned", { actorName: by, tripSlug: row.tripSlug, note: reason.slice(0, 500) });
     return row;
   });
+  await announce("departure.returned", returned, {
+    agentMessage: (title) =>
+      `YaadiGo sent back ${title}, ${shortDate(returned.proposed?.start)}: ${reason.slice(0, 300)} Change it in your partner app and send it again.`,
+  });
+  return returned;
 }
 
 /** Changes for these trips, newest first: the history under a departure. */

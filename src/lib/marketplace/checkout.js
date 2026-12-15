@@ -14,7 +14,8 @@ import {
   setBookingStatus,
 } from "@/lib/cms/bookings";
 import { SEAT_HOLDS, ensureDepartureRows, withTripLock } from "@/lib/cms/seats";
-import { assignmentsForTrip } from "@/lib/partners/agents";
+import { assignmentsForTrip, getAgent, logActivity } from "@/lib/partners/agents";
+import { requireDb } from "@/db";
 import { refusal } from "@/lib/inventory";
 import { emit } from "@/lib/crm/events";
 import { createPaymentLink, razorpayConfigured } from "@/lib/crm/razorpay";
@@ -305,19 +306,36 @@ export async function settleCheckout(bookingId) {
     });
   }
 
-  await emit("booking.confirmed", {
-    bookingId,
-    reference: booking.reference,
-    tripTitle: booking.tripTitle,
-    departureLabel: booking.departureLabel,
-    travellers: booking.travellers,
-    customer: {
-      name: booking.name,
-      phone: booking.phone,
-      email: booking.email,
+  const agent = await getAgent(hold.agentId);
+  const when = booking.departureLabel ?? booking.departureStart ?? "";
+  if (agent) {
+    await logActivity(requireDb(), agent.id, "booking.new", {
+      tripSlug: hold.tripSlug,
+      note: `${booking.tripTitle}, ${when}: ${booking.name}, ${booking.travellers} travelling (${booking.reference})`,
+    }).catch((error) => console.error("[checkout] activity not logged", error));
+  }
+  const balance = Math.max(0, (booking.total ?? 0) - (booking.collected ?? 0));
+  await emit(
+    "booking.confirmed",
+    {
+      agentId: hold.agentId,
+      customerName: booking.name,
+      customerPhone: booking.phone,
+      customerEmail: booking.email,
+      reference: booking.reference,
+      summary: `${booking.tripTitle} · ${when} · ${booking.travellers} travelling · paid online`,
+      customerMessage: [
+        `Your seats are booked: ${booking.tripTitle}, ${when}. Booking ${booking.reference}.`,
+        agent ? `${agent.businessName} runs this trip and will call you before it leaves.` : null,
+        balance > 0 ? `Balance ₹${balance.toLocaleString("en-IN")}, due before the trip.` : null,
+        `Your ticket: ${SITE_URL}/trip/${hold.token}`,
+      ]
+        .filter(Boolean)
+        .join(" "),
+      agentMessage: `New booking on ${booking.tripTitle}, ${when}: ${booking.name}, ${booking.travellers} travelling, booking ${booking.reference}. Please call them before the trip.`,
     },
-    online: true,
-  });
+    { bookingId, amount: booking.collected ?? null },
+  );
   return { ok: true };
 }
 

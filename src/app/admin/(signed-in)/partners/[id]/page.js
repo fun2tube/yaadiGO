@@ -74,6 +74,13 @@ const ACTIVITY = {
   "ended.main": "Main agent role ended",
   "ended.backup": "Backup role ended",
   "agreement.accepted": "Accepted the trip agreement",
+  "departure.proposed": "Sent a departure for review",
+  "departure.approved": "Departure approved",
+  "departure.returned": "Departure sent back",
+  "departure.withdrawn": "Withdrew a departure change",
+  "booking.new": "Booking paid online",
+  "payout.recorded": "Payout recorded",
+  "payout.reversed": "Payout reversed",
 };
 
 /** Indian mobiles are stored as typed; wa.me wants country code and digits only. */
