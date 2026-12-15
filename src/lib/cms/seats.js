@@ -24,8 +24,8 @@ import {
  * lock. Two people confirming the last seat therefore queue: the second one
  * recounts after the first has written, and is refused.
  *
- * Holds and the waitlist are document collections, so none of this needed a
- * database migration.
+ * Holds live in the seat_holds table (since 2026-12-15); the waitlist is
+ * still a document collection.
  */
 
 // Same collection catalogue.js reads; the name is repeated rather than

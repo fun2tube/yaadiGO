@@ -1583,3 +1583,59 @@ export const seatHolds = pgTable(
     check("seat_holds_status", sql`${t.status} in ('active', 'released', 'converted')`),
   ]
 );
+
+/**
+ * The money journal: every rupee that moves, as balanced lines that can only
+ * be added, never changed. Each posting is a set of lines sharing
+ * `posting_key` whose amounts sum to zero (a deferred trigger checks this at
+ * commit). Positive is a debit, negative a credit: a payment is +X on
+ * gateway and -X on traveller_held (held for the traveller).
+ *
+ * Payments and agent payouts post themselves through database triggers
+ * (drizzle/0017), so no code path can record money and forget the journal.
+ * A mistake is fixed with a reversing posting, never an edit.
+ */
+export const LEDGER_ACCOUNTS = [
+  "gateway", // money sitting with Razorpay
+  "bank", // YaadiGo's bank account
+  "cash", // cash in hand
+  "traveller_held", // travellers' money YaadiGo holds until it is earned or paid on
+  "agent_payable", // owed to agents
+  "agent_receivable", // owed by agents
+  "platform_fee", // YaadiGo's earnings
+  "lead_wallet", // agents' prepaid lead money
+] as const;
+
+export const ledgerEntries = pgTable(
+  "ledger_entries",
+  {
+    id: text("id").primaryKey().default(sql`gen_random_uuid()::text`),
+    postingKey: text("posting_key").notNull(),
+    line: integer("line").notNull(),
+    kind: text("kind").notNull(), // payment | payment_removed | payout | adjustment | reversal | ...
+    account: text("account").notNull(),
+    amountPaise: bigint("amount_paise", { mode: "bigint" }).notNull(),
+    bookingId: text("booking_id"),
+    paymentId: text("payment_id"),
+    payoutId: text("payout_id"),
+    agentId: text("agent_id"),
+    tripSlug: text("trip_slug"),
+    departureId: text("departure_id"),
+    reversalOf: text("reversal_of"),
+    memo: text("memo"),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("ledger_entries_posting_line").on(t.postingKey, t.line),
+    index("ledger_entries_account_idx").on(t.account, t.createdAt),
+    index("ledger_entries_booking_idx").on(t.bookingId),
+    index("ledger_entries_agent_idx").on(t.agentId, t.departureId),
+    check("ledger_entries_not_zero", sql`${t.amountPaise} <> 0`),
+    check(
+      "ledger_entries_account",
+      sql`${t.account} in ('gateway', 'bank', 'cash', 'traveller_held', 'agent_payable', 'agent_receivable', 'platform_fee', 'lead_wallet')`
+    ),
+  ]
+);
+
