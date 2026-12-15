@@ -33,6 +33,8 @@ export default function PublicChrome({ whatsappHref }) {
   // Everything under /admin is the CRM, including the sign-in and invite pages
   // — a customer bottom bar on a staff login screen is just as odd.
   if (pathname?.startsWith("/admin")) return null;
+  // The partner app has its own tab bar; customer furniture would sit on top of it.
+  if (pathname?.startsWith("/partner")) return null;
   // PDF render targets (/pdf/*) are documents printed by the server's
   // headless browser; a WhatsApp button has no business in the file.
   if (pathname?.startsWith("/pdf/")) return null;
