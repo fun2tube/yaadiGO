@@ -25,7 +25,8 @@ async function rows(db, query) {
   return Array.isArray(result) ? result : (result.rows ?? []);
 }
 
-const n = (value) => (value === null || value === undefined ? 0 : Number(value));
+const n = (value) =>
+  value === null || value === undefined ? 0 : Number(value);
 
 async function headline(db, since, until) {
   const [row] = await rows(
@@ -51,29 +52,55 @@ async function headline(db, since, until) {
         (select percentile_cont(0.5) within group (order by ms) from engaged) as engaged_ms,
         (select count(*) from leads l join v on v.id = l.visit_id) as enquiries,
         (select count(*) from enquiring) as converting_visits
-    `
+    `,
   );
   const visits = n(row?.visits);
   return {
     visitors: n(row?.visitors),
     visits,
     pageviews: n(row?.pageviews),
-    pagesPerVisit: visits ? Math.round((n(row?.pageviews) / visits) * 10) / 10 : null,
+    pagesPerVisit: visits
+      ? Math.round((n(row?.pageviews) / visits) * 10) / 10
+      : null,
     onePagePct: visits ? Math.round((n(row?.one_page) / visits) * 100) : null,
-    engagedSeconds: row?.engaged_ms === null || row?.engaged_ms === undefined ? null : Math.round(n(row.engaged_ms) / 1000),
+    engagedSeconds:
+      row?.engaged_ms === null || row?.engaged_ms === undefined
+        ? null
+        : Math.round(n(row.engaged_ms) / 1000),
     enquiries: n(row?.enquiries),
-    conversionPct: visits ? Math.round((n(row?.converting_visits) / visits) * 1000) / 10 : null,
+    conversionPct: visits
+      ? Math.round((n(row?.converting_visits) / visits) * 1000) / 10
+      : null,
   };
 }
 
 export async function buildTrafficReport(period) {
   const db = getDb();
   if (!db) return { available: false };
-  const { since, until } = period;
+  // postgres-js won't bind a Date in a raw sql`` template, so pass ISO text.
+  const iso = (value) => (value instanceof Date ? value.toISOString() : value);
+  const since = iso(period.since);
+  const until = iso(period.until);
+  const previous = {
+    since: iso(period.previous.since),
+    until: iso(period.previous.until),
+  };
 
-  const [now, before, daily, channels, sources, landing, pages, devices, events, campaigns, live] = await Promise.all([
+  const [
+    now,
+    before,
+    daily,
+    channels,
+    sources,
+    landing,
+    pages,
+    devices,
+    events,
+    campaigns,
+    live,
+  ] = await Promise.all([
     headline(db, since, until),
-    headline(db, period.previous.since, period.previous.until),
+    headline(db, previous.since, previous.until),
     rows(
       db,
       sql`
@@ -84,7 +111,7 @@ export async function buildTrafficReport(period) {
         from visits v left join leads l on l.visit_id = v.id
         where v.started_at >= ${since} and v.started_at < ${until}
         group by 1 order by 1
-      `
+      `,
     ),
     rows(
       db,
@@ -112,7 +139,7 @@ export async function buildTrafficReport(period) {
         where v.started_at >= ${since} and v.started_at < ${until}
         group by v.channel
         order by visits desc
-      `
+      `,
     ),
     rows(
       db,
@@ -122,7 +149,7 @@ export async function buildTrafficReport(period) {
         where v.started_at >= ${since} and v.started_at < ${until}
         group by v.source, v.channel
         order by visits desc limit 15
-      `
+      `,
     ),
     rows(
       db,
@@ -133,7 +160,7 @@ export async function buildTrafficReport(period) {
         where v.started_at >= ${since} and v.started_at < ${until}
         group by v.landing_path
         order by visits desc limit 15
-      `
+      `,
     ),
     rows(
       db,
@@ -145,7 +172,7 @@ export async function buildTrafficReport(period) {
         where p.at >= ${since} and p.at < ${until}
         group by p.path
         order by views desc limit 20
-      `
+      `,
     ),
     rows(
       db,
@@ -153,7 +180,7 @@ export async function buildTrafficReport(period) {
         select device, count(*) as visits from visits
         where started_at >= ${since} and started_at < ${until}
         group by device order by visits desc
-      `
+      `,
     ),
     rows(
       db,
@@ -161,7 +188,7 @@ export async function buildTrafficReport(period) {
         select name, count(*) as count from site_events
         where at >= ${since} and at < ${until}
         group by name order by count desc
-      `
+      `,
     ),
     rows(
       db,
@@ -171,9 +198,12 @@ export async function buildTrafficReport(period) {
         where v.started_at >= ${since} and v.started_at < ${until} and v.utm_campaign is not null
         group by v.utm_campaign, v.source
         order by visits desc limit 10
-      `
+      `,
     ),
-    rows(db, sql`select count(*) as visits from visits where last_seen_at > now() - interval '5 minutes'`),
+    rows(
+      db,
+      sql`select count(*) as visits from visits where last_seen_at > now() - interval '5 minutes'`,
+    ),
   ]);
 
   return {
@@ -187,7 +217,12 @@ export async function buildTrafficReport(period) {
       conversionPct: change(now.conversionPct, before.conversionPct),
       engagedSeconds: change(now.engagedSeconds, before.engagedSeconds),
     },
-    daily: daily.map((r) => ({ day: r.day, visits: n(r.visits), visitors: n(r.visitors), enquiries: n(r.enquiries) })),
+    daily: daily.map((r) => ({
+      day: r.day,
+      visits: n(r.visits),
+      visitors: n(r.visitors),
+      enquiries: n(r.enquiries),
+    })),
     channels: channels.map((r) => ({
       channel: r.channel,
       visits: n(r.visits),
@@ -196,8 +231,18 @@ export async function buildTrafficReport(period) {
       bookings: n(r.bookings),
       bookedPaise: n(r.booked_paise),
     })),
-    sources: sources.map((r) => ({ source: r.source, channel: r.channel, visits: n(r.visits), enquiries: n(r.enquiries) })),
-    landing: landing.map((r) => ({ path: r.path, visits: n(r.visits), enquiries: n(r.enquiries), onePagePct: n(r.one_page_pct) })),
+    sources: sources.map((r) => ({
+      source: r.source,
+      channel: r.channel,
+      visits: n(r.visits),
+      enquiries: n(r.enquiries),
+    })),
+    landing: landing.map((r) => ({
+      path: r.path,
+      visits: n(r.visits),
+      enquiries: n(r.enquiries),
+      onePagePct: n(r.one_page_pct),
+    })),
     pages: pages.map((r) => ({
       path: r.path,
       views: n(r.views),
@@ -207,7 +252,12 @@ export async function buildTrafficReport(period) {
     })),
     devices: devices.map((r) => ({ device: r.device, visits: n(r.visits) })),
     events: events.map((r) => ({ name: r.name, count: n(r.count) })),
-    campaigns: campaigns.map((r) => ({ campaign: r.campaign, source: r.source, visits: n(r.visits), enquiries: n(r.enquiries) })),
+    campaigns: campaigns.map((r) => ({
+      campaign: r.campaign,
+      source: r.source,
+      visits: n(r.visits),
+      enquiries: n(r.enquiries),
+    })),
     liveNow: n(live[0]?.visits),
   };
 }
