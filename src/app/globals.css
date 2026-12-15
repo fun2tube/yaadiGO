@@ -17,41 +17,45 @@
    * ------------------------------------------------------------------- */
 
   /* Ground */
-  --color-ink: #0d0c12;           /* dark sections, footer */
-  --color-ink-soft: #18171f;      /* raised surface on dark */
-  --color-ink-softer: #23222c;    /* hairline blocks, inset panels */
-  --color-paper: #f3f3f6;         /* mist */
-  --color-paper-dim: #e9e9ef;     /* alternating bands */
+  --color-ink: #06290f;           /* dark sections, footer */
+  --color-ink-soft: #0c3818;      /* raised surface on dark */
+  --color-ink-softer: #144522;    /* hairline blocks, inset panels */
+  --color-paper: #f7f5ef;         /* warm sand */
+  --color-paper-dim: #eeebe2;     /* alternating bands */
   --color-card: #ffffff;
 
-  /* Iris — the accent.
-     `accent` is the fill (white text on it). `bright` is for marks and
-     text on ink, where iris goes dull: lime. `deep` is accent text on
-     paper, 8.4:1. */
-  --color-accent: #5b3df5;
-  --color-accent-bright: #cdfc41;
-  --color-accent-deep: #3f22c9;
-  --color-accent-soft: #ece8ff;
+  /* The accent is the logo's forest green (#00390a, measured from
+     public/brand/yaadigo-logo.png); its red (#a40e00) becomes flare.
+     `accent` is the fill (white text on it, 6.7:1). `bright` and lime are
+     marigold (#ffb21f): the one warm spark per screen, always with dark
+     green text on it (7.3:1), and a light mark on the dark green ground. `deep` is the logo
+     green itself, for accent text on paper. Pankaj, Dec 15: "Look at your
+     logo and color" — no purple. Ink and night are the logo green taken
+     dark, so no surface is black. */
+  --color-accent: #0b6b25;
+  --color-accent-bright: #ffb21f;
+  --color-accent-deep: #00390a;
+  --color-accent-soft: #e3f3e6;
 
   /* States. Text-safe on white: each holds at least 4.5:1. */
-  --color-warn: #a46800;
+  --color-warn: #8a5800;
   --color-warn-soft: #fff1d1;
   --color-good: #1f7a3a;
-  --color-danger: #c4351a;
+  --color-danger: #b3160b;
 
   /* Type on dark */
-  --color-ink-text: #f6f5fa;
-  --color-ink-text-muted: #b4b2c0;
-  --color-ink-text-faint: #85839a;
+  --color-ink-text: #f7f5ef;
+  --color-ink-text-muted: #b9c6bb;
+  --color-ink-text-faint: #8e9c90;
   --color-ink-line: rgb(255 255 255 / 0.09);
   --color-ink-line-strong: rgb(255 255 255 / 0.2);
 
   /* Type on paper */
-  --color-paper-text: #0d0c12;
-  --color-paper-text-muted: #55535f;
-  --color-paper-text-faint: #85839a;
-  --color-paper-line: rgb(13 12 18 / 0.09);
-  --color-paper-line-strong: rgb(13 12 18 / 0.16);
+  --color-paper-text: #13221a;
+  --color-paper-text-muted: #4d5a51;
+  --color-paper-text-faint: #677169;
+  --color-paper-line: rgb(19 34 26 / 0.09);
+  --color-paper-line-strong: rgb(19 34 26 / 0.16);
 
   /* ---------------------------------------------------------------------
    * Type
@@ -81,27 +85,27 @@
    * needs a person now. Lime is a FILL with night text on it; as text on
    * mist use lime-ink, which keeps AA contrast.
    * ------------------------------------------------------------------- */
-  --color-night: #0d0c12;
-  --color-night-soft: #18171f;
-  --color-night-raised: #23222c;
+  --color-night: #06290f;
+  --color-night-soft: #0c3818;
+  --color-night-raised: #144522;
   --color-night-line: rgb(255 255 255 / 0.09);
   --color-night-text: #f6f5fa;
   --color-night-mute: #a9a7b5;
-  --color-mist: #f3f3f6;
+  --color-mist: #f7f5ef;
   --color-mist-card: #ffffff;
-  --color-haze: rgb(13 12 18 / 0.08);
-  --color-haze-strong: rgb(13 12 18 / 0.15);
-  --color-graphite: #0d0c12;
-  --color-graphite-mute: #5f5d6b;
-  --color-graphite-faint: #8f8d9b;
-  --color-lime: #cdfc41;
-  --color-lime-soft: #effccb;
-  --color-lime-ink: #3a4f00;
-  --color-iris: #5b3df5;
-  --color-iris-soft: #ece8ff;
-  --color-flare: #e8461f;
-  --color-flare-soft: #ffe8e1;
-  --color-sun: #b77400;
+  --color-haze: rgb(19 34 26 / 0.08);
+  --color-haze-strong: rgb(19 34 26 / 0.15);
+  --color-graphite: #13221a;
+  --color-graphite-mute: #56635a;
+  --color-graphite-faint: #879188;
+  --color-lime: #ffb21f;
+  --color-lime-soft: #e3f3e6;
+  --color-lime-ink: #00390a;
+  --color-iris: #0b6b25;
+  --color-iris-soft: #e3f3e6;
+  --color-flare: #b3160b;
+  --color-flare-soft: #fde7e4;
+  --color-sun: #a86a00;
   --color-sun-soft: #fff1d1;
 
   --font-grotesk: "Bricolage Grotesque", "Plus Jakarta Sans", "Public Sans", system-ui, sans-serif;
@@ -260,7 +264,7 @@ body {
     background-color: var(--color-paper-dim);
   }
   50% {
-    background-color: rgb(13 12 18 / 0.09);
+    background-color: rgb(19 34 26 / 0.09);
   }
 }
 
@@ -463,7 +467,7 @@ html[data-reel] {
   -webkit-backdrop-filter: saturate(1.6) blur(18px);
 }
 .glass-night {
-  background: rgb(13 12 18 / 0.96);
+  background: rgb(6 41 15 / 0.96);
   backdrop-filter: saturate(1.4) blur(18px);
   -webkit-backdrop-filter: saturate(1.4) blur(18px);
 }

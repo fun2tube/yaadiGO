@@ -19,6 +19,9 @@ export const HOLD_WARNING_HOURS = 12;
 /** A seat request older than this is in red: the customer is likely shopping elsewhere. */
 export const STALE_REQUEST_HOURS = 24;
 
+/** A departure this close and under half full gets an early warning. */
+export const SLOW_FILL_DAYS = 21;
+
 /** Most urgent first. Equal tones keep the order they were written in. */
 const TONE_ORDER = { danger: 0, warn: 1, info: 2, good: 3, muted: 4 };
 
@@ -58,6 +61,13 @@ function oldestFirst(rows, ...fields) {
  *          checks that came back empty (shown as "all clear", so a quiet board
  *          reads as checked, not broken)
  */
+/** "28 Dec" from an ISO date, read as a calendar day. */
+function shortDate(value) {
+  const day = String(value ?? "").slice(0, 10);
+  const date = new Date(`${day}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) ? day : date.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
 export function attentionItems(data, { now = Date.now() } = {}) {
   const can = data.can ?? {};
   const items = [];
@@ -178,6 +188,31 @@ export function attentionItems(data, { now = Date.now() } = {}) {
       href: "/admin/departures",
       action: "Push or merge",
       clearLabel: "Minimum groups",
+    });
+
+    // Early warning: leaving within three weeks and under half full, while
+    // there is still time to push it. Short-of-minimum ones are above already.
+    const slow = upcoming.filter(({ d }) => {
+      const start = timeOf(`${String(d.start).slice(0, 10)}T00:00:00Z`);
+      const capacity = d.capacity ?? 0;
+      const taken = (d.booked ?? 0) + (d.held ?? 0) + (d.blocked ?? 0);
+      return (
+        start !== null && start > now && start - now <= SLOW_FILL_DAYS * DAY &&
+        capacity > 0 && taken / capacity < 0.5 && !d.atRisk &&
+        !["cancelled", "completed", "closed", "soldout"].includes(d.status)
+      );
+    });
+    add({
+      key: "slow",
+      tone: "warn",
+      count: slow.length,
+      title: plural(slow.length, "departure filling slowly", "departures filling slowly"),
+      hint: slow[0]
+        ? `${slow[0].trip.title}: ${(slow[0].d.booked ?? 0) + (slow[0].d.held ?? 0)} of ${slow[0].d.capacity} seats, leaves ${shortDate(slow[0].d.start)}`
+        : null,
+      href: "/admin/departures",
+      action: "Push it",
+      clearLabel: "Departure pace",
     });
 
     const filling = upcoming.filter(({ d }) => d.status === "filling");

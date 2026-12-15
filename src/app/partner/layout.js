@@ -4,7 +4,7 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: "#0d0c12",
+  themeColor: "#06290f",
 };
 
 export default function PartnerRoot({ children }) {
