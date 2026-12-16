@@ -22,7 +22,7 @@ const info = (m) => console.log(`  \x1b[2m${m}\x1b[0m`);
 
 function loadEnvLocal() {
   if (!existsSync(".env.local")) return;
-  for (const line of readFileSync(".env.local", "utf8").split("\n")) {
+  for (const line of readFileSync(".env.local", "utf8").split(/\r?\n/)) {
     const match = line.match(/^([A-Z_][A-Z0-9_]*)=(.*)$/);
     if (!match) continue;
     const [, key, raw] = match;

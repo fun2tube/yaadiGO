@@ -23,7 +23,7 @@ import { readFileSync } from "node:fs";
 function env() {
   const vars = {};
   try {
-    for (const line of readFileSync(".env.local", "utf8").split("\n")) {
+    for (const line of readFileSync(".env.local", "utf8").split(/\r?\n/)) {
       const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)$/);
       if (!match) continue;
       vars[match[1]] = match[2].trim().replace(/^["']|["']$/g, "");

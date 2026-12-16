@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import postgres from "postgres";
 
 const vars = {};
-for (const line of readFileSync(".env.local", "utf8").split("\n")) {
+for (const line of readFileSync(".env.local", "utf8").split(/\r?\n/)) {
   const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)$/);
   if (m) vars[m[1]] = m[2].trim().replace(/^["']|["']$/g, "");
 }
