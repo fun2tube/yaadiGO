@@ -10,6 +10,7 @@ import {
   policyLines,
 } from "@/lib/partners/offers-shared";
 import TicketLive from "@/components/booking/ticket-live";
+import PaidPing from "@/components/booking/paid-ping";
 import ReviewForm from "@/components/reviews/review-form";
 import { reviewForBooking } from "@/lib/reviews";
 import { tripEnded } from "@/lib/reviews/shared";
@@ -76,6 +77,14 @@ export default async function TicketPage({ params, searchParams }) {
 
   return (
     <main className="mx-auto w-full max-w-md px-4 pb-32 pt-6 sm:pt-10">
+      {paid && hold.convertedAt && (
+        <PaidPing
+          bookingId={booking.id}
+          trip={hold.tripSlug}
+          value={(booking.collected ?? 0) - (hold.offerRecordedAt ? hold.discount ?? 0 : 0)}
+          paidAt={hold.convertedAt}
+        />
+      )}
       <div className="flex items-center justify-between">
         <span
           className={`rounded-full px-3 py-1 text-[12px] font-bold ${head.tone}`}
