@@ -18,8 +18,22 @@ import LeadActions from "@/components/cms/lead-actions";
 import TripBrief from "@/components/cms/trip-brief";
 import SellLead from "@/components/partner/admin/sell-lead";
 import { databaseConfigured } from "@/db";
-import { firstLookCandidates, lastListingPrice, listingForLead } from "@/lib/marketplace/lead-sales";
-import { firstLookHours, listingDraft } from "@/lib/marketplace/leads-shared";
+import { firstLookCandidates, listingForLead } from "@/lib/marketplace/lead-sales";
+import {
+  BUDGET_FILTERS,
+  TRIP_TYPES,
+  VERIFY_METHODS,
+  VERIFY_OUTCOMES,
+  firstLookHours,
+  isVerified,
+  listingDraft,
+  listingFacts,
+  sourceLabel,
+  verifyMessage,
+} from "@/lib/marketplace/leads-shared";
+import { getLeadSettings } from "@/lib/marketplace/lead-settings";
+import { parseAsk } from "@/lib/site/trip-chat";
+import VerifyLead from "@/components/cms/verify-lead";
 import { WhatsAppIcon, ChevronIcon, SparkleIcon } from "@/components/icons";
 
 export const metadata = { title: "Lead" };
@@ -74,8 +88,8 @@ export default async function LeadPage({ params }) {
   const canSell = userCan(user, "partners.write");
   const market =
     databaseConfigured() && (canSell || userCan(user, "partners.read"))
-      ? await Promise.all([listingForLead(id), lastListingPrice(), firstLookCandidates(lead.destination)])
-          .then(([current, lastPrice, candidates]) => ({ current, lastPrice, candidates }))
+      ? await Promise.all([listingForLead(id), getLeadSettings(), firstLookCandidates(lead.destination)])
+          .then(([current, settings, candidates]) => ({ current, settings, candidates }))
           .catch((error) => {
             console.error("[lead] lead market not loaded", error);
             return null;
@@ -108,7 +122,7 @@ export default async function LeadPage({ params }) {
           {lead.company ? ` · ${lead.company}` : ""}
         </p>
         <p className="mt-0.5 font-mono text-[10.5px] text-paper-text-faint">
-          {lead.source} · owner {byId.get(lead.ownerId)?.name ?? "unassigned"}
+          {sourceLabel(lead.source)} · owner {byId.get(lead.ownerId)?.name ?? "unassigned"}
         </p>
         {lead.customerId ? (
           <Link
@@ -166,12 +180,29 @@ export default async function LeadPage({ params }) {
         </div>
       )}
 
+      {/* Checked before it can be sold: WhatsApp or call, who, when. */}
+      <div className="mt-5">
+        <VerifyLead
+          leadId={id}
+          verification={lead.verification ?? null}
+          phone={lead.phone ?? null}
+          whatsappHref={lead.phone ? whatsappTo(lead.phone, verifyMessage(lead)) : null}
+          methods={VERIFY_METHODS}
+          outcomes={VERIFY_OUTCOMES}
+          canWrite={canWrite}
+        />
+      </div>
+
       {market && (market.current || canSell) && (
-        <div className="mt-5">
+        <div className="mt-3">
           <SellLead
             leadId={id}
             draft={listingDraft(lead)}
-            lastPrice={market.lastPrice}
+            facts={listingFacts(lead, { parseMonth: (text) => parseAsk(text ?? "").month })}
+            settings={market.settings}
+            verified={isVerified(lead)}
+            budgetBands={BUDGET_FILTERS.map(({ value, label }) => ({ value, label }))}
+            tripTypes={TRIP_TYPES}
             candidates={market.candidates}
             listing={market.current?.listing ?? null}
             buyers={market.current?.buyers ?? []}

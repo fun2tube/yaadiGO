@@ -28,13 +28,30 @@ async function send(url, method, body) {
  * set the price in credits and how many may buy, and can give the agent who
  * runs that destination the first look.
  */
-export default function SellLead({ leadId, draft, lastPrice, candidates, listing, buyers, firstLookHours, canWrite }) {
+export default function SellLead({
+  leadId,
+  draft,
+  facts = {},
+  settings,
+  verified,
+  budgetBands = [],
+  tripTypes = [],
+  candidates,
+  listing,
+  buyers,
+  firstLookHours,
+  canWrite,
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [destination, setDestination] = useState(draft.destination);
   const [request, setRequest] = useState(draft.request);
-  const [price, setPrice] = useState(lastPrice ? String(lastPrice) : "");
-  const [maxBuyers, setMaxBuyers] = useState("3");
+  const [price, setPrice] = useState(String(settings?.creditsPerLead ?? 1));
+  const [maxBuyers, setMaxBuyers] = useState(String(settings?.maxBuyers ?? 3));
+  const [month, setMonth] = useState(facts.travelMonth ?? "");
+  const [people, setPeople] = useState(facts.groupSize ? String(facts.groupSize) : "");
+  const [budgetBand, setBudgetBand] = useState(facts.budgetBand ?? "");
+  const [tripType, setTripType] = useState(facts.tripType ?? "");
   const [firstLook, setFirstLook] = useState(candidates[0]?.agentId ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -100,6 +117,14 @@ export default function SellLead({ leadId, draft, lastPrice, candidates, listing
   }
 
   if (!canWrite) return null;
+  if (!verified && settings?.verifyRequired !== false) {
+    return (
+      <p className="mt-2 rounded-2xl border border-dashed border-paper-line-strong px-4 py-3 text-[12.5px] text-paper-text-muted">
+        <span className="block text-[13.5px] font-semibold text-paper-text">Sell to agents</span>
+        Check this enquiry by WhatsApp or call above first. Only checked leads go to agents.
+      </p>
+    );
+  }
   if (!open) {
     return (
       <button
@@ -130,6 +155,10 @@ export default function SellLead({ leadId, draft, lastPrice, candidates, listing
             request,
             priceCredits: Number(price),
             maxBuyers: Number(maxBuyers),
+            travelMonth: month || null,
+            groupSize: people || null,
+            budgetBand: budgetBand || null,
+            tripType: tripType || null,
             firstLookAgentId: firstLook || null,
           })
         );
@@ -148,15 +177,48 @@ export default function SellLead({ leadId, draft, lastPrice, candidates, listing
       </label>
       <div className="grid grid-cols-2 gap-2">
         <label className={label}>
+          Travel month
+          <input type="month" className={`${field} h-9`} value={month} onChange={(e) => setMonth(e.target.value)} />
+        </label>
+        <label className={label}>
+          People
+          <input className={`${field} h-9`} inputMode="numeric" value={people} onChange={(e) => setPeople(e.target.value.replace(/\D/g, ""))} />
+        </label>
+        <label className={label}>
+          Budget per person
+          <select className={`${field} h-9`} value={budgetBand} onChange={(e) => setBudgetBand(e.target.value)}>
+            <option value="">Not known</option>
+            {budgetBands.map((b) => (
+              <option key={b.value} value={b.value}>
+                {b.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={label}>
+          Trip type
+          <select className={`${field} h-9`} value={tripType} onChange={(e) => setTripType(e.target.value)}>
+            <option value="">Not known</option>
+            {tripTypes.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="-mt-1 text-[11px] text-paper-text-faint">Agents filter the market by these.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <label className={label}>
           Price in credits
-          <input className={`${field} h-9`} inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} required placeholder="1 credit = ₹1" />
+          <input className={`${field} h-9`} inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} required placeholder="1 credit = 1 lead" />
         </label>
         <label className={label}>
           Agents who can buy
           <select className={`${field} h-9`} value={maxBuyers} onChange={(e) => setMaxBuyers(e.target.value)}>
             {[1, 2, 3, 4, 5].map((n) => (
               <option key={n} value={n}>
-                {n}
+                {n === 1 ? "1 (exclusive)" : n}
               </option>
             ))}
           </select>

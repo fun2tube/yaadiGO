@@ -8,12 +8,14 @@ import { readJson, respond } from "@/lib/partners/http";
 export const dynamic = "force-dynamic";
 
 const Body = z.object({
-  paid: z.union([z.number(), z.string()]),
+  pack: z.union([z.number(), z.string()]).optional(),
+  credits: z.union([z.number(), z.string()]).optional(),
+  paid: z.union([z.number(), z.string()]).optional(),
   bonus: z.union([z.number(), z.string()]).optional(),
   reference: z.string().max(80),
 });
 
-/** Record lead credits an agent paid for outside the app (bank or UPI). */
+/** Record a lead pack (or credits) an agent paid for outside the app (bank or UPI). */
 export async function POST(request, { params }) {
   return respond(async () => {
     const { user, denied } = await authorise("partners.write");

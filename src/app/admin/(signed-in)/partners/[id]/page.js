@@ -4,6 +4,7 @@ import DocumentReview from "@/components/partner/admin/document-review";
 import EndAssignment from "@/components/partner/admin/end-assignment";
 import LeadCredits from "@/components/partner/admin/lead-credits";
 import { walletBalance, walletEntries } from "@/lib/marketplace/lead-sales";
+import { getLeadSettings } from "@/lib/marketplace/lead-settings";
 import PartnerStanding from "@/components/partner/admin/partner-standing";
 import { ChevronIcon } from "@/components/icons";
 import { Avatar, Badge, Card, ProgressRing, SectionTitle } from "@/components/pulse/ui";
@@ -255,6 +256,7 @@ export default async function PartnerPage({ params }) {
             agentId={agent.id}
             balance={credits}
             entries={JSON.parse(JSON.stringify(creditEntries))}
+            packs={(await getLeadSettings()).packs}
             canWrite={canWrite && agent.status !== "removed"}
           />
 

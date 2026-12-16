@@ -7,23 +7,30 @@ import { getLead, addNote } from "@/lib/crm/leads";
 import { emit } from "@/lib/crm/events";
 import { PartnerError, logActivity } from "@/lib/partners/agents";
 import {
+  BUDGET_FILTERS,
   CREDIT_REASONS,
-  DEFAULT_MAX_BUYERS,
   PROGRESS,
+  TRIP_TYPES,
   buyState,
   canClaimCredit,
   firstLookHours,
+  isVerified,
   maskContacts,
+  matchesFilters,
+  spendValuePaise,
 } from "@/lib/marketplace/leads-shared";
+import { getLeadSettings } from "@/lib/marketplace/lead-settings";
 
 /**
  * Selling custom-trip enquiries to agents (plan, "Custom-trip leads").
  *
- * Staff choose "Sell as lead" on an enquiry no YaadiGo trip fits. Agents see
- * the request with a first name only and how many have bought it; buying
- * spends wallet credits and unlocks the contact. Up to `maxBuyers` agents buy
- * each lead. A bad lead reported within 48 hours is credited back at once.
- * There is no commission on custom trips: the lead price is the whole fee.
+ * Every enquiry lands in admin Leads (website, Yaadi chat, Meta ads, staff).
+ * A person checks it by WhatsApp or call (lib/crm/lead-verify.js); only a
+ * checked lead can be listed. Agents filter the market, and buy with credits
+ * from a pack (50, 100 or 200 leads, priced in admin). Up to `maxBuyers`
+ * agents buy each lead. A bad lead reported in the window is credited back
+ * at once, so the agent can pick another in its place. Settings:
+ * lib/marketplace/lead-settings.js. See docs/lead-market.md.
  */
 
 const toInt = (value) => {
@@ -43,6 +50,18 @@ export async function walletBalance(agentId, db = requireDb()) {
   return row?.total ?? 0;
 }
 
+/** Credits held and what they are worth, in paise (older rows: ₹1 a credit). */
+async function walletValue(agentId, db) {
+  const [row] = await db
+    .select({
+      credits: sql`coalesce(sum(${agentWallet.credits}), 0)`.mapWith(Number),
+      value: sql`coalesce(sum(coalesce(${agentWallet.valuePaise}, ${agentWallet.credits}::bigint * 100)), 0)`.mapWith(Number),
+    })
+    .from(agentWallet)
+    .where(eq(agentWallet.agentId, agentId));
+  return { balanceCredits: row?.credits ?? 0, valuePaise: row?.value ?? 0 };
+}
+
 export async function walletEntries(agentId, { limit = 30 } = {}) {
   const db = requireDb();
   const rows = await db
@@ -51,20 +70,43 @@ export async function walletEntries(agentId, { limit = 30 } = {}) {
     .where(eq(agentWallet.agentId, agentId))
     .orderBy(desc(agentWallet.createdAt))
     .limit(limit);
-  return rows.map((r) => ({ ...r, paidPaise: r.paidPaise == null ? null : Number(r.paidPaise) }));
+  return rows.map((r) => ({
+    ...r,
+    paidPaise: r.paidPaise == null ? null : Number(r.paidPaise),
+    valuePaise: r.valuePaise == null ? null : Number(r.valuePaise),
+  }));
 }
 
 /**
- * Credits bought by an agent who paid YaadiGo outside the app (bank or UPI).
- * Staff record it with the reference; a bonus, when YaadiGo gives one, is a
- * separate entry so the paid amount always matches the credits paid for.
+ * A lead pack bought by an agent who paid YaadiGo outside the app (bank or
+ * UPI). Staff pick the pack (50, 100 or 200 leads, priced in Lead settings)
+ * and record the payment reference. `credits` with `paid` records anything
+ * else, such as a pack sold at a different price. A bonus is a separate
+ * entry worth nothing to the books, so paid always matches what was paid.
  */
 export async function addCredits(agentId, input, { by }) {
-  const paid = toInt(input.paid);
+  const settings = await getLeadSettings();
+  let credits;
+  let paid;
+  let label;
+  if (input.pack !== undefined && input.pack !== "") {
+    const pack = settings.packs.find((p) => p.leads === toInt(input.pack));
+    if (!pack) throw new PartnerError("Pick a pack of 50, 100 or 200 leads.");
+    if (!pack.price) throw new PartnerError(`Set the price of the ${pack.leads}-lead pack in Lead settings first.`);
+    credits = pack.leads * settings.creditsPerLead;
+    paid = input.paid === undefined || input.paid === "" ? pack.price : toInt(input.paid);
+    label = `${pack.leads}-lead pack`;
+  } else {
+    paid = toInt(input.paid);
+    // Without a pack or a credit count, a credit is a rupee, as before packs.
+    credits = input.credits === undefined || input.credits === "" ? paid : toInt(input.credits);
+    label = `${credits} credits`;
+  }
   const bonus = input.bonus === undefined || input.bonus === "" ? 0 : toInt(input.bonus);
   if (!(paid > 0)) throw new PartnerError("Enter the rupees the agent paid.");
+  if (!(credits > 0)) throw new PartnerError("Enter how many credits this buys.");
   if (!(bonus >= 0)) throw new PartnerError("Bonus credits must be a whole number, or empty.");
-  if (bonus > paid) throw new PartnerError("A bonus bigger than the payment looks like a typing slip.");
+  if (bonus > credits) throw new PartnerError("A bonus bigger than what was bought looks like a typing slip.");
   const reference = String(input.reference ?? "").trim().slice(0, 80);
   if (reference.length < 4) throw new PartnerError("Add the payment reference (UTR) so it can be traced.");
 
@@ -75,16 +117,18 @@ export async function addCredits(agentId, input, { by }) {
     if (agent.status === "removed") throw new PartnerError("This agent has been removed.");
     await tx.insert(agentWallet).values({
       agentId,
-      credits: paid,
+      credits,
       kind: "topup",
       paidPaise: BigInt(paid * 100),
+      valuePaise: BigInt(paid * 100),
       reference,
+      note: label,
       recordedByName: by,
     });
     if (bonus > 0) {
-      await tx.insert(agentWallet).values({ agentId, credits: bonus, kind: "bonus", reference, recordedByName: by });
+      await tx.insert(agentWallet).values({ agentId, credits: bonus, kind: "bonus", valuePaise: 0n, reference, recordedByName: by });
     }
-    await logActivity(tx, agentId, "credits.added", { actorName: by, note: `${paid + bonus} credits · ${reference}` });
+    await logActivity(tx, agentId, "credits.added", { actorName: by, note: `${label}${bonus ? ` + ${bonus} bonus` : ""} · ${reference}` });
     return { balance: await walletBalance(agentId, tx) };
   });
 }
@@ -161,10 +205,14 @@ export async function listLead(leadId, input, { by, now = Date.now() }) {
   if (!lead) throw new PartnerError("No such enquiry.", 404);
   if (lead.bookingId || lead.status === "won") throw new PartnerError("This enquiry already booked with YaadiGo.");
   if (!lead.phone && !lead.email) throw new PartnerError("This enquiry has no phone or email, so there is nothing for an agent to buy.");
+  const settings = await getLeadSettings();
+  if (settings.verifyRequired && !isVerified(lead)) {
+    throw new PartnerError("Check this enquiry by WhatsApp or call first. Only checked leads go to agents.");
+  }
 
-  const priceCredits = toInt(input.priceCredits);
+  const priceCredits = input.priceCredits === undefined || input.priceCredits === "" ? settings.creditsPerLead : toInt(input.priceCredits);
   if (!(priceCredits > 0)) throw new PartnerError("Set a price in credits.");
-  const maxBuyers = input.maxBuyers === undefined ? DEFAULT_MAX_BUYERS : toInt(input.maxBuyers);
+  const maxBuyers = input.maxBuyers === undefined || input.maxBuyers === "" ? settings.maxBuyers : toInt(input.maxBuyers);
   if (!(maxBuyers >= 1 && maxBuyers <= 10)) throw new PartnerError("Sell to between 1 and 10 agents.");
   const destination = String(input.destination ?? "").trim().slice(0, 120);
   if (destination.length < 2) throw new PartnerError("Say where the trip is to.");
@@ -173,6 +221,11 @@ export async function listLead(leadId, input, { by, now = Date.now() }) {
   const request = maskContacts(input.request).slice(0, 1200);
   if (request.length < 10) throw new PartnerError("Describe the trip so agents know what they are buying.");
   const firstName = String(input.firstName ?? "").trim().split(/\s+/)[0].slice(0, 40) || "Traveller";
+  const travelMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(input.travelMonth ?? "")) ? input.travelMonth : null;
+  const groupSize = toInt(input.groupSize) > 0 && toInt(input.groupSize) <= 500 ? toInt(input.groupSize) : null;
+  const budgetBand = BUDGET_FILTERS.some((b) => b.value === input.budgetBand) ? input.budgetBand : null;
+  const tripType = TRIP_TYPES.some((t) => t.value === input.tripType) ? input.tripType : null;
+  const verifiedAt = isVerified(lead) && lead.verification.at ? new Date(lead.verification.at) : null;
 
   let firstLookAgentId = input.firstLookAgentId || null;
   if (firstLookAgentId) {
@@ -187,7 +240,23 @@ export async function listLead(leadId, input, { by, now = Date.now() }) {
   try {
     [listing] = await db
       .insert(leadListings)
-      .values({ leadId, priceCredits, maxBuyers, firstName, destination, request, firstLookAgentId, firstLookUntil, listedByName: by })
+      .values({
+        leadId,
+        priceCredits,
+        maxBuyers,
+        firstName,
+        destination,
+        request,
+        travelMonth,
+        groupSize,
+        budgetBand,
+        tripType,
+        source: lead.source ?? null,
+        verifiedAt,
+        firstLookAgentId,
+        firstLookUntil,
+        listedByName: by,
+      })
       .returning();
   } catch (error) {
     if (String(error?.cause?.code ?? error?.code) === "23505") throw new PartnerError("This enquiry is already for sale.", 409);
@@ -231,10 +300,10 @@ async function buyerCounts(db, ids) {
 }
 
 /** What an agent sees on their Leads tab: for sale, and theirs. */
-export async function leadMarket(agent, { now = Date.now() } = {}) {
+export async function leadMarket(agent, { now = Date.now(), filters = {} } = {}) {
   const db = requireDb();
-  const [listed, mine, balance] = await Promise.all([
-    db.select().from(leadListings).where(eq(leadListings.status, "listed")).orderBy(desc(leadListings.createdAt)).limit(60),
+  const [listed, mine, balance, settings] = await Promise.all([
+    db.select().from(leadListings).where(eq(leadListings.status, "listed")).orderBy(desc(leadListings.createdAt)).limit(300),
     db
       .select({ purchase: leadPurchases, listing: leadListings })
       .from(leadPurchases)
@@ -242,6 +311,7 @@ export async function leadMarket(agent, { now = Date.now() } = {}) {
       .where(eq(leadPurchases.agentId, agent.id))
       .orderBy(desc(leadPurchases.createdAt)),
     walletBalance(agent.id, db),
+    getLeadSettings(),
   ]);
   const counts = await buyerCounts(db, listed.map((l) => l.id));
   const ownedIds = new Set(mine.map((m) => m.listing.id));
@@ -255,6 +325,8 @@ export async function leadMarket(agent, { now = Date.now() } = {}) {
     // A lead someone else has first look at is not shown until it opens.
     .filter((x) => !(x.state.opensAt && x.state.opensAt > now))
     .filter((x) => x.state.reason !== "Sold out");
+  const total = forSale.length;
+  const shown = forSale.filter((x) => matchesFilters(x.listing, filters, now));
 
   const bought = await Promise.all(
     mine.map(async ({ purchase, listing }) => {
@@ -263,11 +335,11 @@ export async function leadMarket(agent, { now = Date.now() } = {}) {
         purchase,
         listing,
         contact: purchase.creditedAt ? null : { name: lead?.name, phone: lead?.phone, email: lead?.email },
-        canClaim: canClaimCredit(purchase, now),
+        canClaim: canClaimCredit(purchase, now, settings.badLeadHours),
       };
     })
   );
-  return { forSale, bought, balance };
+  return { forSale: shown, totalForSale: total, bought, balance, badLeadHours: settings.badLeadHours };
 }
 
 export async function buyLead(agentId, listingId, { now = Date.now() } = {}) {
@@ -293,9 +365,13 @@ export async function buyLead(agentId, listingId, { now = Date.now() } = {}) {
       .insert(leadPurchases)
       .values({ listingId: listing.id, agentId, priceCredits: listing.priceCredits })
       .returning();
+    // Booked at the average value of the credits held: a pack bought cheaper
+    // per lead makes each lead it buys worth less to the books.
+    const spent = spendValuePaise(await walletValue(agentId, tx), listing.priceCredits);
     await tx.insert(agentWallet).values({
       agentId,
       credits: -listing.priceCredits,
+      valuePaise: BigInt(-spent),
       kind: "purchase",
       purchaseId: purchase.id,
       note: `${listing.destination} lead`,
@@ -331,6 +407,7 @@ export async function setProgress(agentId, purchaseId, progress) {
 /** A bad lead reported in time: credited back at once, as the plan says. */
 export async function claimCredit(agentId, purchaseId, reason, { now = Date.now() } = {}) {
   if (!CREDIT_REASONS.some((r) => r.value === reason)) throw new PartnerError("Pick what was wrong with the lead.");
+  const { badLeadHours } = await getLeadSettings();
   const db = requireDb();
   const done = await db.transaction(async (tx) => {
     const [purchase] = await tx
@@ -339,7 +416,14 @@ export async function claimCredit(agentId, purchaseId, reason, { now = Date.now(
       .where(and(eq(leadPurchases.id, String(purchaseId ?? "")), eq(leadPurchases.agentId, agentId)))
       .for("update");
     if (!purchase) throw new PartnerError("That lead isn't yours.", 404);
-    if (!canClaimCredit(purchase, now)) throw new PartnerError("Credit back is only for the first 48 hours, once per lead.", 409);
+    if (!canClaimCredit(purchase, now, badLeadHours)) {
+      throw new PartnerError(`Credit back is only for the first ${badLeadHours} hours, once per lead.`, 409);
+    }
+    // The credit goes back at the value it was spent at.
+    const [spentRow] = await tx
+      .select({ valuePaise: agentWallet.valuePaise })
+      .from(agentWallet)
+      .where(and(eq(agentWallet.purchaseId, purchase.id), eq(agentWallet.kind, "purchase")));
     const at = new Date(now);
     const [row] = await tx
       .update(leadPurchases)
@@ -349,6 +433,7 @@ export async function claimCredit(agentId, purchaseId, reason, { now = Date.now(
     await tx.insert(agentWallet).values({
       agentId,
       credits: purchase.priceCredits,
+      valuePaise: spentRow?.valuePaise == null ? null : -spentRow.valuePaise,
       kind: "creditback",
       purchaseId: purchase.id,
       note: CREDIT_REASONS.find((r) => r.value === reason).label,

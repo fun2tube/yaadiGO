@@ -7,6 +7,8 @@ import { userCan } from "@/lib/crm/schema";
 import LeadFilters from "@/components/cms/lead-filters";
 import LeadList from "@/components/cms/lead-list";
 import LeadBoard from "@/components/cms/lead-board";
+import AddLead from "@/components/cms/add-lead";
+import { MANUAL_SOURCES } from "@/lib/marketplace/leads-shared";
 
 export const metadata = { title: "Leads" };
 export const dynamic = "force-dynamic";
@@ -55,6 +57,7 @@ export default async function LeadsPage({ searchParams }) {
           {canSeeEveryone ? "Every enquiry on the desk." : "Your pipeline."} Filter by when it is
           due, what stage it is at, or whether money is outstanding.
         </p>
+        {userCan(user, "leads.write") && <AddLead sources={MANUAL_SOURCES} />}
       </header>
 
       <LeadFilters

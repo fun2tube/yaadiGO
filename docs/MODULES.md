@@ -28,6 +28,8 @@ exists, nothing calls it. No session list / revoke. No MFA.
 
 ## 2. Leads — **Partial**
 
+The lead market (checking, packs, agent filters, Meta lead ads) is described in `docs/lead-market.md`.
+
 Capture from six sources, auto-assign, stages, notes, timeline.
 
 **Built:** `captureLead` with least-loaded assignment, seven stages, lost

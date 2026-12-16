@@ -301,6 +301,10 @@ export const leads = pgTable(
     itinerary: jsonb("itinerary"),
 
     source: text("source").notNull().default("unknown"),
+    // A person's check that the enquiry is real before it can be sold to
+    // agents: { status, method, byName, at, note, history[] }. See
+    // lib/crm/lead-verify.js.
+    verification: jsonb("verification"),
     // The website visit the enquiry came from (lib/analytics), which is what
     // ties a booking's money back to the channel that brought the customer.
     // Null for leads from the phone, walk-ins and anything before tracking.
@@ -1477,6 +1481,14 @@ export const leadListings = pgTable(
     firstName: text("first_name").notNull(),
     destination: text("destination").notNull(),
     request: text("request").notNull(),
+    // What agents filter the market by. Set from the lead when listed and
+    // checked by staff; any may be empty.
+    travelMonth: text("travel_month"), // YYYY-MM
+    groupSize: integer("group_size"),
+    budgetBand: text("budget_band"), // lib/planner BUDGET_BANDS values
+    tripType: text("trip_type"), // family | couple | friends | solo | corporate | other
+    source: text("source"),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
     // The agent tied up for this destination sees it alone until then.
     firstLookAgentId: text("first_look_agent_id").references(() => agents.id, { onDelete: "set null" }),
     firstLookUntil: timestamp("first_look_until", { withTimezone: true }),
@@ -1520,7 +1532,8 @@ export const leadPurchases = pgTable(
 
 /**
  * An agent's lead credits, as entries. The balance is their sum, so it can
- * never drift from what happened. One credit is one rupee.
+ * never drift from what happened. Credits come in packs (50, 100 or 200
+ * leads); `value_paise` carries what they are worth to the books.
  */
 export const agentWallet = pgTable(
   "agent_wallet",
@@ -1533,6 +1546,10 @@ export const agentWallet = pgTable(
     kind: text("kind").notNull(), // topup | bonus | purchase | creditback | adjustment
     purchaseId: text("purchase_id").references(() => leadPurchases.id, { onDelete: "restrict" }),
     paidPaise: bigint("paid_paise", { mode: "bigint" }),
+    // What these credits are worth to the books, signed like `credits`. A
+    // pack is worth what was paid for it, a bonus nothing, and a spent credit
+    // the average of what the agent holds. Null on older rows: ₹1 a credit.
+    valuePaise: bigint("value_paise", { mode: "bigint" }),
     reference: text("reference"),
     note: text("note"),
     recordedByName: text("recorded_by_name"),
@@ -1544,6 +1561,10 @@ export const agentWallet = pgTable(
     check("agent_wallet_not_zero", sql`${t.credits} <> 0`),
     check("agent_wallet_sign", sql`(${t.kind} = 'purchase') = (${t.credits} < 0) or ${t.kind} = 'adjustment'`),
     check("agent_wallet_purchase_link", sql`${t.kind} not in ('purchase', 'creditback') or ${t.purchaseId} is not null`),
+    check(
+      "agent_wallet_value_sign",
+      sql`${t.valuePaise} is null or ${t.valuePaise} = 0 or (${t.valuePaise} > 0) = (${t.credits} > 0)`
+    ),
   ]
 );
 

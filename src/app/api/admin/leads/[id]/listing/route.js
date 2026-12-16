@@ -10,8 +10,12 @@ const Body = z.object({
   firstName: z.string().max(60).optional(),
   destination: z.string().max(120),
   request: z.string().max(1500),
-  priceCredits: z.number().int(),
+  priceCredits: z.number().int().optional(),
   maxBuyers: z.number().int().optional(),
+  travelMonth: z.string().max(7).nullable().optional(),
+  groupSize: z.union([z.number(), z.string()]).nullable().optional(),
+  budgetBand: z.string().max(20).nullable().optional(),
+  tripType: z.string().max(20).nullable().optional(),
   firstLookAgentId: z.string().nullable().optional(),
 });
 

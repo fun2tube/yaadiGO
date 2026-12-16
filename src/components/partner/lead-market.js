@@ -22,6 +22,32 @@ const ago = (iso) => {
   return `${Math.floor(h / 24)}d ago`;
 };
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const BUDGET = { shoestring: "Under ₹25k pp", comfortable: "₹25k–50k pp", premium: "₹50k–1L pp", luxury: "₹1L+ pp" };
+
+/** The few facts agents choose by, as chips: checked, when, people, budget, type. */
+function Facts({ listing }) {
+  const chips = [];
+  if (listing.verifiedAt) chips.push("✓ Checked");
+  if (listing.travelMonth) {
+    const [y, m] = listing.travelMonth.split("-");
+    chips.push(`${MONTHS[Number(m) - 1] ?? ""} ${y}`);
+  }
+  if (listing.groupSize) chips.push(`${listing.groupSize} people`);
+  if (listing.budgetBand && BUDGET[listing.budgetBand]) chips.push(BUDGET[listing.budgetBand]);
+  if (listing.tripType) chips.push(listing.tripType[0].toUpperCase() + listing.tripType.slice(1));
+  if (!chips.length) return null;
+  return (
+    <div className="mt-2 flex flex-wrap gap-1.5">
+      {chips.map((c) => (
+        <span key={c} className="rounded-full bg-card px-2.5 py-1 text-[11.5px] font-semibold text-graphite ring-1 ring-haze">
+          {c}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** The two lists on the Leads tab: for sale, and the ones you bought. */
 export default function LeadMarket({ forSale, bought, progress, creditReasons }) {
   const router = useRouter();
@@ -72,7 +98,7 @@ export default function LeadMarket({ forSale, bought, progress, creditReasons })
       {tab === "sale" &&
         (forSale.length === 0 ? (
           <div className="mt-4">
-            <EmptyState title="No leads right now">New enquiries show here as soon as YaadiGo lists them.</EmptyState>
+            <EmptyState title="No leads match">New checked enquiries show here as soon as YaadiGo lists them. Try fewer filters.</EmptyState>
           </div>
         ) : (
           <ul className="mt-4 space-y-3">
@@ -90,6 +116,7 @@ export default function LeadMarket({ forSale, bought, progress, creditReasons })
                     {listing.priceCredits} credits
                   </p>
                 </div>
+                <Facts listing={listing} />
                 <p className="mt-2.5 whitespace-pre-line text-[13.5px] leading-relaxed text-graphite">{listing.request}</p>
                 <button
                   disabled={!state.ok || busy !== null}

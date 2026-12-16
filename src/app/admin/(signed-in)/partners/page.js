@@ -53,6 +53,12 @@ export default async function PartnersPage({ searchParams }) {
           >
             Money
           </Link>
+          <Link
+            href="/admin/partners/lead-settings"
+            className="inline-flex h-9 items-center rounded-full border border-paper-line px-3.5 text-[12.5px] font-semibold text-accent hover:border-accent"
+          >
+            Lead settings
+          </Link>
           <ButtonLink href="/admin/partners/assign" variant="primary" size="sm">
             Trip assignments
           </ButtonLink>

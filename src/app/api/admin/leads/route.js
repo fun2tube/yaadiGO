@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import "@/lib/crm";
-import { addNote, logCall, setFollowUp, setStage, transfer } from "@/lib/crm/leads";
+import { addNote, captureLead, logCall, setFollowUp, setStage, transfer } from "@/lib/crm/leads";
+import { MANUAL_SOURCES } from "@/lib/marketplace/leads-shared";
 import { filterLeads } from "@/lib/crm/workspace";
 import {
   CALL_OUTCOME_VALUES,
@@ -128,4 +129,47 @@ export async function PUT(request) {
   if (result.error) return Response.json({ message: result.error }, { status: 400 });
 
   return Response.json({ lead: result.lead });
+}
+
+const AddSchema = z
+  .object({
+    name: z.string().trim().min(2, "Add their name.").max(120),
+    phone: z.string().trim().max(30).optional().default(""),
+    email: z.string().trim().max(160).optional().default(""),
+    destination: z.string().trim().max(120).optional().default(""),
+    dates: z.string().trim().max(120).optional().default(""),
+    groupSize: z.union([z.number(), z.string()]).optional(),
+    message: z.string().trim().max(2000).optional().default(""),
+    source: z.enum(MANUAL_SOURCES.map((s) => s.value)),
+  })
+  .refine((v) => v.phone.replace(/\D/g, "").length >= 10 || v.email.includes("@"), {
+    message: "Add a phone number or an email.",
+  });
+
+/**
+ * A lead staff add by hand: a phone call, a walk-in, an Instagram DM, a
+ * referral or a Meta lead sheet. It goes through the same capture as the
+ * website, so a repeat merges into the lead already there.
+ */
+export async function POST(request) {
+  const { user, denied } = await authorise("leads.write");
+  if (denied) return denied;
+  const parsed = AddSchema.safeParse(await request.json().catch(() => ({})));
+  if (!parsed.success) {
+    return Response.json({ message: parsed.error.issues[0]?.message ?? "Check the details." }, { status: 400 });
+  }
+  const v = parsed.data;
+  const size = Number.parseInt(String(v.groupSize ?? ""), 10);
+  const lead = await captureLead({
+    name: v.name,
+    phone: v.phone || null,
+    email: v.email || null,
+    destination: v.destination || null,
+    dates: v.dates || null,
+    groupSize: Number.isInteger(size) && size > 0 && size <= 500 ? size : null,
+    message: [v.message, `Added by ${user.name ?? user.email}`].filter(Boolean).join("\n"),
+    source: v.source,
+    visitId: null,
+  });
+  return Response.json({ lead });
 }

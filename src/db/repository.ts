@@ -129,6 +129,8 @@ const TABLES = {
   destinationOverrides: { table: schema.documents, money: {}, dates: [], document: true, keyField: "slug" },
   pages: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },
   navigation: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },
+  // Lead market settings: pack prices, buyers per lead, bad-lead window.
+  leadSettings: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },
   interests: { table: schema.documents, money: {}, dates: [], document: true, keyField: "conversationId" },
   contentOverrides: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },
   // Reusable quotations. A document rather than a table because the payload
