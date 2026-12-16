@@ -25,6 +25,7 @@ export default async function ChatPage({ searchParams }) {
       <SiteNav />
       <main className="flex h-[100dvh] flex-col bg-[#f7f5ef] px-2 pb-2 pt-[4.5rem] sm:px-6 sm:pb-6">
         <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col">
+          <h1 className="sr-only">Ask Yaadi: find a group trip or plan your own</h1>
           <TripChat
             trips={trips}
             destinations={destinations.map(slimDestination)}

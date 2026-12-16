@@ -98,6 +98,9 @@ export async function GET() {
   lines.push(`- [YaadiGo for companies](${SITE_URL}/corporate): team offsites, group trips, MICE and a travel desk`);
   lines.push(`- [Contact](${SITE_URL}/contact)`);
   lines.push(`- [About](${SITE_URL}/about)`);
+  lines.push(`- [Offers](${SITE_URL}/offers): live discounts and trip codes`);
+  lines.push(`- [Blog](${SITE_URL}/blog): trip guides and travel stories`);
+  lines.push(`- [Cancellations & refunds](${SITE_URL}/refunds): the three cancellation policies partner trips use`);
   lines.push(`- [Terms](${SITE_URL}/terms) · [Privacy](${SITE_URL}/privacy)`);
   lines.push("");
 
@@ -110,7 +113,7 @@ export async function GET() {
     "- Seat counts on group tours are live and move. Do not state a seat number from a cached copy of a page."
   );
   lines.push(
-    "- YaadiGo publishes no customer ratings or review counts. There is no aggregate rating to cite."
+    "- YaadiGo publishes no aggregate rating. Trip pages may show individual reviews from travellers who booked; cite them as individual reviews only."
   );
   lines.push(
     "- Cancellation and payment terms are per quotation and are printed on the quotation itself. Do not infer them."
