@@ -24,7 +24,7 @@ const DIVISIONS = [
     href: "/group-tours",
     title: "Group Tours",
     detail:
-      "Fixed departures on set dates with a capped group size, usually 10–16 travellers. Inclusions and exclusions are written out before you pay, because the argument about what was covered otherwise happens after the trip.",
+      "Fixed departures run by travel companies we have checked. You book your seat online with a small booking amount, see the inclusions, exclusions and cancellation policy before you pay, and pay the balance to the company that runs the trip.",
   },
   {
     href: "/customized-tours",

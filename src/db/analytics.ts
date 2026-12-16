@@ -26,6 +26,7 @@ export type VisitInfo = {
   utmTerm: string | null;
   utmContent: string | null;
   clickIds?: Record<string, string> | null;
+  adConsent?: boolean;
   device: string;
   browser: string | null;
   os: string | null;
@@ -46,7 +47,11 @@ export async function recordPageview(
     await tx
       .insert(visits)
       .values({ id: input.visitId, ...input.visit, pageviews: 0 })
-      .onConflictDoUpdate({ target: visits.id, set: { lastSeenAt: sql`now()` } });
+      // Consent follows the visitor's latest answer to the cookie banner.
+      .onConflictDoUpdate({
+        target: visits.id,
+        set: { lastSeenAt: sql`now()`, adConsent: input.visit.adConsent ?? false },
+      });
 
     const inserted = await tx
       .insert(pageviews)

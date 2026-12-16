@@ -3,9 +3,9 @@ import Reveal from "./reveal";
 import SiteFooter from "./site-footer";
 import { LEGAL_LAST_UPDATED } from "@/lib/site";
 
-// Shared shell for /privacy and /terms — both are the same long-form
+// Shared shell for the legal pages (privacy, terms, refunds, cookies) — all are the same long-form
 // document, so the layout lives in one place and each page supplies content.
-export default function LegalDoc({ eyebrow, title, intro, sections }) {
+export default function LegalDoc({ eyebrow, title, intro, sections, children }) {
   return (
     <>
       <Reveal />
@@ -50,6 +50,7 @@ export default function LegalDoc({ eyebrow, title, intro, sections }) {
               </section>
             ))}
           </div>
+          {children}
         </article>
       </main>
       <SiteFooter />

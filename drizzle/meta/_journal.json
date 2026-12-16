@@ -183,6 +183,13 @@
       "when": 1797440003000,
       "tag": "0025_ad_click_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797440004000,
+      "tag": "0026_visit_ad_consent",
+      "breakpoints": true
     }
   ]
 }

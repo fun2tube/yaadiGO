@@ -73,7 +73,7 @@ export const VIDEOS = [
   // { url: "https://www.youtube.com/watch?v=XXXX", title: "Ladakh high passes" },
 ];
 // Shown on /privacy and /terms. Bump when the policy text actually changes.
-export const LEGAL_LAST_UPDATED = "25 September 2026";
+export const LEGAL_LAST_UPDATED = "16 December 2026";
 
 /** Address as an array of display lines, or null if nothing is filled in yet. */
 export function formattedAddress() {

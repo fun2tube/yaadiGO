@@ -20,6 +20,27 @@ function subscribe(fn) {
   return () => listeners.delete(fn);
 }
 
+// The server reads the same answer from a cookie, so a lead or booking is
+// reported to the ad platforms only for a visitor who said "Sure".
+function writeConsentCookie(value) {
+  const secure = location.protocol === "https:" ? "; secure" : "";
+  document.cookie = value
+    ? `${KEY}=${value}; path=/; max-age=31536000; samesite=lax${secure}`
+    : `${KEY}=; path=/; max-age=0; samesite=lax${secure}`;
+}
+
+/** Forget the visitor's cookie answer so the banner asks again (the Cookies page). */
+export function resetCookieChoice() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+  writeConsentCookie("");
+  // Tags already loaded stay until the page reloads.
+  location.reload();
+}
+
 function inject(id, src, inline) {
   if (document.getElementById(id)) return;
   const el = document.createElement("script");
@@ -82,6 +103,7 @@ export default function TrackingTags({ gtmId, ga4Id, metaPixelId, clarityId }) {
     } catch {
       // Storage blocked: the choice lasts for this page.
     }
+    writeConsentCookie(value);
     listeners.forEach((fn) => fn());
   }
 

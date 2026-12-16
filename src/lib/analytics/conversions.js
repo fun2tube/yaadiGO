@@ -7,7 +7,7 @@ import { visits } from "@/db/schema";
 import { listRecords, updateRecord, upsertBy } from "@/lib/cms/records";
 import { getSiteSettings, readSecret } from "@/lib/cms/site-settings";
 import { sendMetaEvent } from "@/lib/analytics/meta-capi";
-import { googleClickConversion, normaliseEmail, normalisePhone, refusedIndexes } from "@/lib/analytics/conversions-shared";
+import { adConsentGiven, googleClickConversion, normaliseEmail, normalisePhone, refusedIndexes } from "@/lib/analytics/conversions-shared";
 
 /**
  * Report leads and paid bookings back to the ad platforms, from the server,
@@ -21,7 +21,8 @@ import { googleClickConversion, normaliseEmail, normalisePhone, refusedIndexes }
  * and uploaded by the cron (runAdConversions), so a Google outage never slows
  * a form or a payment, and a refused upload is visible and retried.
  *
- * Nothing is sent from a laptop or test server: both senders run only when
+ * Nothing is sent for a visitor who didn't accept cookies, and nothing is
+ * sent from a laptop or test server: both senders run only when
  * NODE_ENV is production and the IDs and keys are saved in Site settings.
  */
 export const AD_CONVERSIONS = "adConversions";
@@ -34,7 +35,7 @@ async function visitClicks(visitId) {
   if (!db || !visitId) return null;
   try {
     const [row] = await db
-      .select({ clickIds: visits.clickIds, startedAt: visits.startedAt })
+      .select({ clickIds: visits.clickIds, startedAt: visits.startedAt, adConsent: visits.adConsent })
       .from(visits)
       .where(eq(visits.id, visitId))
       .limit(1);
@@ -51,6 +52,7 @@ async function browserDetails() {
     const jar = await cookies();
     const h = await headers();
     return {
+      consent: jar.get("yg_consent")?.value || undefined,
       fbp: jar.get("_fbp")?.value || undefined,
       fbc: jar.get("_fbc")?.value || undefined,
       ip: (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || undefined,
@@ -74,11 +76,12 @@ export function browserUserData({ email, phone } = {}) {
 export async function recordConversion({ kind, ref, visitId, phone, email, value = 0, path = "/", fromVisitor = false }) {
   try {
     const visit = await visitClicks(visitId);
+    const { consent, ...browser } = fromVisitor ? await browserDetails() : {};
+    if (!adConsentGiven({ cookie: consent, visitConsent: visit?.adConsent })) return;
     const clicks = visit?.clickIds ?? {};
     const clickAt = visit?.startedAt ? new Date(visit.startedAt).toISOString() : null;
 
     if (kind === "lead" || kind === "purchase") {
-      const browser = fromVisitor ? await browserDetails() : {};
       // Without the Pixel's own _fbc cookie, build it from the ad click.
       if (!browser.fbc && clicks.fbclid && clickAt) browser.fbc = `fb.1.${Date.parse(clickAt)}.${clicks.fbclid}`;
       await sendMetaEvent({

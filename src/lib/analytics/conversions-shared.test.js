@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { googleClickConversion, googleDateTime, normaliseEmail, normalisePhone, refusedIndexes } from "./conversions-shared";
+import { adConsentGiven, googleClickConversion, googleDateTime, normaliseEmail, normalisePhone, refusedIndexes } from "./conversions-shared";
 
 const settings = { googleAdsCustomerId: "1234567890", googleAdsLeadActionId: "111111", googleAdsPurchaseActionId: "222222" };
 
@@ -39,5 +39,15 @@ describe("conversion helpers", () => {
     const error = { details: [{ errors: [{ message: "Too old", location: { fieldPathElements: [{ fieldName: "conversions", index: 1 }, { fieldName: "gclid" }] } }] }] };
     expect([...refusedIndexes(error)]).toEqual([[1, "Too old"]]);
     expect(refusedIndexes(undefined).size).toBe(0);
+  });
+});
+
+describe("adConsentGiven", () => {
+  it("goes by the visitor's own answer first, then the visit's", () => {
+    expect(adConsentGiven({ cookie: "all" })).toBe(true);
+    expect(adConsentGiven({ cookie: "essential", visitConsent: true })).toBe(false);
+    expect(adConsentGiven({ visitConsent: true })).toBe(true);
+    expect(adConsentGiven({ visitConsent: false })).toBe(false);
+    expect(adConsentGiven()).toBe(false);
   });
 });

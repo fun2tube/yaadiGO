@@ -1031,6 +1031,9 @@ export const visits = pgTable(
     // kept so a lead or booking from this visit can be reported back to the
     // ad platform that paid for the click.
     clickIds: jsonb("click_ids").$type<Record<string, string>>(),
+    // The visitor said "Sure" to the cookie banner on this visit. Leads and
+    // bookings are reported to the ad platforms only when this is true.
+    adConsent: boolean("ad_consent").notNull().default(false),
 
     device: text("device").notNull(), // mobile | tablet | desktop
     browser: text("browser"),

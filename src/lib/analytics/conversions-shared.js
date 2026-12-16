@@ -22,6 +22,17 @@ export function normalisePhone(phone) {
   return "";
 }
 
+/**
+ * Leads and bookings go to the ad platforms only for a visitor who accepted
+ * cookies: from their own browser's answer when the request is theirs, or
+ * from the visit it came from (a payment confirmed by Razorpay later).
+ */
+export function adConsentGiven({ cookie, visitConsent } = {}) {
+  if (cookie === "all") return true;
+  if (cookie === "essential") return false;
+  return visitConsent === true;
+}
+
 /** Clicks older than this can't be uploaded to Google Ads. */
 export const GOOGLE_CLICK_DAYS = 90;
 

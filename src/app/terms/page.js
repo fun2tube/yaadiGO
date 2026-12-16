@@ -12,6 +12,11 @@ import { ORG_LEGAL_NAME, CONTACT } from "@/lib/site";
 //   - balance does not expire
 //   - refund to original source on closure, within 30 working days
 //   - cancellation refunds return to the wallet by default
+//
+// DRAFT, Dec 2026: the partner-trip, offers, invite and review sections were
+// added for the marketplace build. The lawyer and CA should confirm the
+// agent-of-the-operator wording and the GST treatment of offer discounts.
+//
 // These are the reasonable defaults for a prepaid wallet, not a policy anyone
 // has confirmed. Change them here if the real policy differs.
 
@@ -29,6 +34,14 @@ const sections = [
     heading: "Who you are contracting with",
     paragraphs: [
       `${ORG_LEGAL_NAME} arranges travel. For most of what we sell we act as an agent between you and the airline, hotel, transport operator or activity provider who actually delivers the service. Their own terms apply alongside these, and we will tell you the material ones before you pay.`,
+    ],
+  },
+  {
+    heading: "Trips run by partner travel companies",
+    paragraphs: [
+      "Many trips on this website are run by independent travel companies that we have checked and work with. Your ticket names the company that runs your trip. YaadiGo lists the trip, takes your booking and the booking amount, and stays your point of contact; the travel company runs the trip itself, including stays, transport, guides and activities.",
+      "When you book one of these trips, you pay a booking amount to YaadiGo online. The balance is paid to the travel company directly, by the date shown on your ticket. If you choose to pay the full price online, we pass the balance on to the travel company for you.",
+      "Each of these trips follows one of three cancellation policies, shown with the date before you pay. Our Cancellations & refunds page sets them out in full.",
     ],
   },
   {
@@ -94,6 +107,22 @@ const sections = [
     heading: "Travel insurance",
     paragraphs: [
       "We strongly recommend it and can arrange it through our partners. Uninsured cancellation, medical and baggage costs stay with you.",
+    ],
+  },
+  {
+    heading: "Offers, codes and invite rewards",
+    list: [
+      "An offer or code applies only to the trips, dates and limits shown with it, and only while it is live. One discount applies per booking: if more than one fits, you get the biggest.",
+      "Discounts come off the amount you pay online and are paid for by YaadiGo, so the travel company's share of the price does not change.",
+      "A discount is not cash. If a booking is cancelled, refunds are worked out on what you actually paid, and the discount itself is not paid out.",
+      "Invite codes from past travellers are for friends booking their own trip. A code can't be used on the same phone number as the person who shared it, and we may cancel a reward that was claimed unfairly.",
+      "We may change or end an offer at any time, but never for a booking already made with it.",
+    ],
+  },
+  {
+    heading: "Reviews",
+    paragraphs: [
+      "Only travellers with a confirmed booking can review a trip, and only after it ends. Our team reads every review before it appears. We publish honest reviews, good or bad, and remove only those that contain personal details, abuse, links or anything unrelated to the trip.",
     ],
   },
   {

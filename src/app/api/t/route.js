@@ -114,6 +114,7 @@ export async function POST(request) {
           landingPath: path,
           ...source,
           clickIds: clickIdsFrom(params),
+          adConsent: request.cookies.get("yg_consent")?.value === "all",
           ...parseUserAgent(ua),
           timezone: beacon.tz ? (ZONE_ALIASES[beacon.tz] ?? beacon.tz) : null,
           language: beacon.lang ?? null,
