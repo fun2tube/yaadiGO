@@ -36,6 +36,9 @@ export function requestIp(request) {
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
 }
 
+/**
+ * @param {{ action: string, actor?: { id?: string, name?: string | null, email?: string | null } | null, target?: { type: string, id: string | null } | null, detail?: Record<string, unknown>, request?: Request | null }} entry
+ */
 export async function audit({ action, actor = null, target = null, detail = {}, request = null }) {
   const db = getDb();
   if (!db) return null;
@@ -60,6 +63,7 @@ export async function audit({ action, actor = null, target = null, detail = {}, 
 }
 
 /** Newest first. `before` is the `at` of the last row shown, for paging. */
+/** @param {{ limit?: number, actorId?: string, action?: string, before?: string | Date }} [filter] */
 export async function listAudit({ limit = 100, actorId, action, before } = {}) {
   const db = getDb();
   if (!db) return [];

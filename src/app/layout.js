@@ -2,6 +2,7 @@ import "./globals.css";
 import ConciergeProvider from "@/components/concierge/concierge-provider";
 import PublicChrome from "@/components/public-chrome";
 import AdminShell from "@/components/cms/admin-shell";
+import ServiceWorkerRegister from "@/components/sw-register";
 import { isAdmin } from "@/lib/cms/auth";
 import { describeStorage } from "@/lib/cms/store";
 import {
@@ -137,6 +138,7 @@ export default async function RootLayout({ children }) {
             )}
           />
           {admin && <AdminShell storage={describeStorage()} />}
+          <ServiceWorkerRegister />
         </ConciergeProvider>
       </body>
     </html>

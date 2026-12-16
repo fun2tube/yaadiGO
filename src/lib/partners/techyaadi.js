@@ -187,6 +187,10 @@ async function refusePrivate(hostname, resolve) {
 }
 
 /** One outbox row out to the agent's address. Throws on anything but a 2xx. */
+/**
+ * @param {any} row
+ * @param {{ fetchImpl?: (url: URL, init: any) => Promise<Response>, resolve?: (host: string, opts?: any) => Promise<any>, now?: number }} [options]
+ */
 export async function deliverWebhook(row, { fetchImpl = fetch, resolve = lookup, now = Date.now() } = {}) {
   const db = requireDb();
   const [hook] = await db.select().from(agentWebhooks).where(eq(agentWebhooks.agentId, row.to));

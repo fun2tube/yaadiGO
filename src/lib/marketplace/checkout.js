@@ -385,6 +385,7 @@ export async function payForTest(value) {
  * the desk instead of refunding them. On by default, as agreed in the
  * technical plan (15 Dec 2026).
  */
+/** @param {Record<string, string | undefined>} [source] */
 export function autoRefundOn(source = process.env) {
   return String(source.MARKETPLACE_AUTO_REFUND ?? "1") !== "0";
 }
@@ -393,6 +394,11 @@ export function autoRefundOn(source = process.env) {
  * Refund a gateway payment that arrived after its seats were gone, record the
  * refund against the booking (which posts it to the journal), and cancel the
  * booking. Returns { ok } or { reason } for the desk's note.
+ */
+/**
+ * @param {any} booking
+ * @param {{ paymentId?: string, amountPaise: number, why?: string }} late
+ * @param {{ refund?: (...args: any[]) => Promise<any>, source?: Record<string, string | undefined> }} [deps]
  */
 export async function refundLatePayment(booking, { paymentId, amountPaise, why }, { refund = refundPayment, source = process.env } = {}) {
   if (!autoRefundOn(source)) return { reason: "Automatic refunds are off." };

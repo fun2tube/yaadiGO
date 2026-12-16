@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: { default: "Admin", template: "%s · YaadiGo Admin" },
   robots: { index: false, follow: false },
+  manifest: "/admin/manifest.webmanifest",
 };
 
 /**

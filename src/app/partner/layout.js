@@ -3,6 +3,7 @@ import AdminFont from "@/components/cms/admin-font";
 export const metadata = {
   title: { default: "Partner", template: "%s · YaadiGo Partner" },
   robots: { index: false, follow: false },
+  manifest: "/partner/manifest.webmanifest",
 };
 
 export const viewport = {
