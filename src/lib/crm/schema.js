@@ -595,6 +595,15 @@ export const NOTIFICATION_EVENTS = {
   "lead.offered": { audience: ["agent"], title: "Lead offered to an agent first", agentTitle: "A new lead for you" },
   "lead.bought": { audience: ["admin"], title: "An agent bought a lead" },
   "lead.credited": { audience: ["admin"], title: "Lead credited back to an agent" },
+  // Marketplace automations (lib/marketplace/trip-reminders.js).
+  "trip.upcoming": {
+    audience: ["customer", "agent"],
+    title: "Trip starting soon",
+    customerTitle: "Your trip is coming up",
+    agentTitle: "A traveller leaves soon",
+  },
+  "trip.review_ask": { audience: ["customer"], title: "Asked a traveller how the trip went", customerTitle: "How was your trip?" },
+  "payout.due": { audience: ["admin"], title: "A payout to an agent is due" },
 };
 
 export const NOTIFICATION_EVENT_VALUES = Object.keys(NOTIFICATION_EVENTS);
