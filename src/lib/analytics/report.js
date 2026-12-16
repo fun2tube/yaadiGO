@@ -1,4 +1,5 @@
 import "server-only";
+import { FUNNEL_STEPS } from "@/lib/analytics/funnel";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { change } from "@/lib/crm/periods";
@@ -19,6 +20,30 @@ import { change } from "@/lib/crm/periods";
  * Attribution is the visit's channel: where the visitor came from on the
  * visit they enquired in. Days are IST.
  */
+
+/**
+ * Visits reaching each booking step, overall and per channel, from the
+ * site's own events. Channels with no step reached are left out.
+ */
+function funnelTable(stepRows, channelRows) {
+  const byChannel = new Map();
+  for (const r of stepRows) {
+    const row = byChannel.get(r.channel) ?? {};
+    row[r.name] = n(r.visits);
+    byChannel.set(r.channel, row);
+  }
+  const visitsBy = new Map(channelRows.map((c) => [c.channel, n(c.visits)]));
+  const total = Object.fromEntries(FUNNEL_STEPS.map((s) => [s.name, 0]));
+  const channels = [...byChannel.entries()].map(([channel, counts]) => {
+    for (const s of FUNNEL_STEPS) total[s.name] += counts[s.name] ?? 0;
+    return { channel, visits: visitsBy.get(channel) ?? 0, steps: FUNNEL_STEPS.map((s) => counts[s.name] ?? 0) };
+  });
+  channels.sort((a, b) => b.steps[0] - a.steps[0]);
+  return {
+    steps: FUNNEL_STEPS.map((s) => ({ name: s.name, label: s.label, visits: total[s.name] })),
+    channels,
+  };
+}
 
 async function rows(db, query) {
   const result = await db.execute(query);
@@ -98,6 +123,7 @@ export async function buildTrafficReport(period) {
     events,
     campaigns,
     live,
+    funnel,
   ] = await Promise.all([
     headline(db, since, until),
     headline(db, previous.since, previous.until),
@@ -204,6 +230,16 @@ export async function buildTrafficReport(period) {
       db,
       sql`select count(*) as visits from visits where last_seen_at > now() - interval '5 minutes'`,
     ),
+    rows(
+      db,
+      sql`
+        select v.channel as channel, e.name as name, count(distinct e.visit_id) as visits
+        from site_events e join visits v on v.id = e.visit_id
+        where e.at >= ${since} and e.at < ${until}
+          and e.name in (${sql.join(FUNNEL_STEPS.map((step) => sql`${step.name}`), sql`, `)})
+        group by v.channel, e.name
+      `,
+    ),
   ]);
 
   return {
@@ -259,5 +295,6 @@ export async function buildTrafficReport(period) {
       enquiries: n(r.enquiries),
     })),
     liveNow: n(live[0]?.visits),
+    funnel: funnelTable(funnel, channels),
   };
 }

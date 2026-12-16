@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
 import { submitEnquiry } from "@/app/actions/enquiry";
+import { useEnquiryAction } from "@/lib/analytics/track";
 
 const INTERESTS = ["Adventure", "Relaxation", "Culture & heritage", "Pilgrimage", "Wildlife"];
 const BUDGET_BANDS = [
@@ -28,7 +28,7 @@ export default function TripBuilderForm({
   source = "trip-builder",
   heading = "Tell us about the trip",
 }) {
-  const [state, formAction, pending] = useActionState(submitEnquiry, { status: "idle" });
+  const [state, formAction, pending] = useEnquiryAction(submitEnquiry);
 
   if (state.status === "success") {
     return (

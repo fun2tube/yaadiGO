@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { EVENT_NAMES } from "@/lib/analytics/funnel";
 import { getDb } from "@/db";
 import { recordLeave, recordPageview, recordSiteEvent } from "@/db/analytics";
-import { classifySource, isBot, isTrackedPath, normalisePath, parseUserAgent } from "@/lib/analytics/classify";
+import { classifySource, clickIdsFrom, isBot, isTrackedPath, normalisePath, parseUserAgent } from "@/lib/analytics/classify";
 import { SITE_URL } from "@/lib/site";
 import { SESSION_COOKIE } from "@/lib/cms/auth";
 import { enforceRateLimit } from "@/lib/ai";
@@ -46,7 +47,7 @@ const Leave = z.object({
 
 // Only names the tracker sends. A free-form name would let anyone fill the
 // table with whatever they like.
-const EVENT_NAMES = ["whatsapp_clicked", "call_clicked", "email_clicked", "outbound_clicked"];
+// The list lives in lib/analytics/funnel.js.
 const Event = z.object({
   t: z.literal("ev"),
   sid: ID,
@@ -112,6 +113,7 @@ export async function POST(request) {
           newVisitor: beacon.newVisitor ?? true,
           landingPath: path,
           ...source,
+          clickIds: clickIdsFrom(params),
           ...parseUserAgent(ua),
           timezone: beacon.tz ? (ZONE_ALIASES[beacon.tz] ?? beacon.tz) : null,
           language: beacon.lang ?? null,

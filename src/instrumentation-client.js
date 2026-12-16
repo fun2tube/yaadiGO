@@ -14,6 +14,8 @@
  * analytics must never break the page it is measuring.
  */
 
+import { PLATFORM_NAMES as PLATFORM } from "@/lib/analytics/funnel";
+
 const ENDPOINT = "/api/t";
 const VISIT_GAP_MS = 30 * 60 * 1000;
 const SKIP = /^\/(admin|api|pdf)(\/|$)/;
@@ -185,7 +187,46 @@ function onClick(event) {
   send({ t: "ev", sid: memoryVisit?.id, name, path: location.pathname, props });
 }
 
+/**
+ * An event from a page (a date picked, a trip shared). Goes to our own
+ * beacon, and to GA4, Meta and Clarity under their own names when those are
+ * loaded, which only happens after the visitor accepts cookies.
+ */
+// `conversion` ({ eventId, userData }) marks an event the server already
+// counted and sent to Meta: our own beacon is skipped, the tags get the same
+// event id so Meta counts it once, and the hashed contact details go to
+// Google for enhanced conversions.
+function track(name, props = {}, { conversion } = {}) {
+  try {
+    if (!page || SKIP.test(location.pathname)) return;
+    visit();
+    if (!conversion) send({ t: "ev", sid: memoryVisit?.id, name, path: location.pathname, props });
+    const eventId = conversion?.eventId;
+    const userData = conversion?.userData && Object.keys(conversion.userData).length ? conversion.userData : null;
+    // With Tag Manager, it gets every event and passes them on; loading the
+    // tags directly as well would count each one twice.
+    if (window.ygGtm && Array.isArray(window.dataLayer)) {
+      window.dataLayer.push({ event: name, ...props, ...(eventId ? { event_id: eventId } : {}), ...(userData ? { user_data: userData } : {}) });
+      return;
+    }
+    const platform = PLATFORM[name] ?? {};
+    if (typeof window.gtag === "function") {
+      if (userData) window.gtag("set", "user_data", userData);
+      window.gtag("event", platform.ga ?? name, props);
+    }
+    if (typeof window.fbq === "function") {
+      const options = eventId ? { eventID: eventId } : undefined;
+      if (platform.meta) window.fbq("track", platform.meta, props, options);
+      else window.fbq("trackCustom", name, props, options);
+    }
+    if (typeof window.clarity === "function") window.clarity("event", name);
+  } catch {
+    // Analytics must never break the page.
+  }
+}
+
 try {
+  window.ygTrack = track;
   window.addEventListener("scroll", onScroll, { passive: true });
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("pagehide", flush);

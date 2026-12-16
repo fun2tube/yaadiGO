@@ -21,6 +21,8 @@ import { emit } from "@/lib/crm/events";
 import { createPaymentLink, razorpayConfigured, refundPayment } from "@/lib/crm/razorpay";
 import { recordPayment } from "@/lib/crm/payments";
 import { SITE_URL } from "@/lib/site";
+import { currentVisitId, trackServerEvent, visitForBooking } from "@/lib/analytics/visit";
+import { recordConversion } from "@/lib/analytics/conversions";
 import {
   CHECKOUT_MINUTES,
   checkContact,
@@ -165,6 +167,12 @@ export async function startCheckout(input = {}) {
 
   const { booking, hold } = result.value;
   const ticketPath = `/trip/${hold.token}`;
+  // Ties the booking to the visit (and its ad or search source) for the funnel.
+  await trackServerEvent(await currentVisitId(), "checkout_started", {
+    bookingId: booking.id,
+    trip: tour.slug,
+    travellers,
+  });
 
   if (testPaymentsOn()) {
     await updateRecord(SEAT_HOLDS, hold.id, {
@@ -318,6 +326,24 @@ export async function settleCheckout(bookingId, { paymentId = null, amountPaise 
       late: true,
     });
   }
+
+  const paidVisit = await visitForBooking(bookingId);
+  await trackServerEvent(paidVisit, "booking_paid", {
+    bookingId,
+    trip: hold.tripSlug,
+    value: Math.round((amountPaise ?? 0) / 100) || booking.collected || 0,
+    currency: "INR",
+  });
+  await recordConversion({
+    kind: "purchase",
+    ref: bookingId,
+    visitId: paidVisit,
+    path: `/group-tours/${hold.tripSlug}`,
+    phone: booking.phone,
+    email: booking.email,
+    value: Math.round((amountPaise ?? 0) / 100) || booking.collected || 0,
+  });
+
 
   const agent = await getAgent(hold.agentId);
   const when = booking.departureLabel ?? booking.departureStart ?? "";

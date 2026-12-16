@@ -6,6 +6,7 @@ import { joinWaitlist } from "@/lib/cms/seats";
 // the first event is emitted — see lib/crm/index.js.
 import "@/lib/crm";
 import { captureLead, updateBrief } from "@/lib/crm/leads";
+import { browserUserData } from "@/lib/analytics/conversions";
 
 // Handles every enquiry the public site collects (trip builder + contact
 // page). Runs on the server, so it is also the only place that needs to know
@@ -232,7 +233,7 @@ async function deliver(enquiry, selection) {
   );
 
   // 3. Forward to a CRM / Zapier / n8n endpoint if one is configured.
-  if (!url) return;
+  if (!url) return lead;
 
   const res = await fetch(url, {
     method: "POST",
@@ -249,6 +250,7 @@ async function deliver(enquiry, selection) {
   if (!res.ok) {
     throw new Error(`Enquiry webhook responded ${res.status}`);
   }
+  return lead;
 }
 
 export async function submitEnquiry(_prevState, formData) {
@@ -264,8 +266,9 @@ export async function submitEnquiry(_prevState, formData) {
     return { status: "error", errors, values: enquiry };
   }
 
+  let lead;
   try {
-    await deliver(enquiry, selection);
+    lead = await deliver(enquiry, selection);
   } catch (error) {
     console.error("[enquiry] delivery failed", error);
     return {
@@ -276,5 +279,11 @@ export async function submitEnquiry(_prevState, formData) {
     };
   }
 
-  return { status: "success" };
+  // For the browser's tags: the same event id the server sends Meta, so the
+  // two copies count once, and hashed contact details for Google's enhanced
+  // conversions. The person's own details, hashed, back to their own browser.
+  return {
+    status: "success",
+    conversion: lead?.id ? { eventId: `lead-${lead.id}`, userData: browserUserData(enquiry) } : null,
+  };
 }

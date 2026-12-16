@@ -132,6 +132,7 @@ const TABLES = {
   // Lead market settings: pack prices, buyers per lead, bad-lead window.
   posts: { table: schema.documents, money: {}, dates: [], document: true, keyField: "slug" },
   siteSettings: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },
+  adConversions: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },
   leadSettings: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },
   interests: { table: schema.documents, money: {}, dates: [], document: true, keyField: "conversationId" },
   contentOverrides: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },

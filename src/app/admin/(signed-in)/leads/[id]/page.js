@@ -35,6 +35,7 @@ import {
 import { getLeadSettings } from "@/lib/marketplace/lead-settings";
 import { parseAsk } from "@/lib/site/trip-chat";
 import VerifyLead from "@/components/cms/verify-lead";
+import LeadJourney from "@/components/cms/lead-journey";
 import { WhatsAppIcon, ChevronIcon, SparkleIcon } from "@/components/icons";
 
 export const metadata = { title: "Lead" };
@@ -193,6 +194,12 @@ export default async function LeadPage({ params }) {
           canWrite={canWrite}
         />
       </div>
+
+      {lead.visitId && (
+        <div className="mt-3">
+          <LeadJourney visitId={lead.visitId} />
+        </div>
+      )}
 
       {market && (market.current || canSell) && (
         <div className="mt-3">

@@ -1,5 +1,7 @@
 "use client";
 
+import { track } from "@/lib/analytics/track";
+
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
@@ -133,6 +135,7 @@ export default function ConciergeProvider({ children }) {
       const controller = new AbortController();
       abortRef.current = controller;
 
+      if (messages.length === 0) track("chat_started", {});
       const history = [...messages, { role: "user", content: trimmed }];
       setMessages([...history, { role: "assistant", content: "", cards: [] }]);
       setStreaming(true);

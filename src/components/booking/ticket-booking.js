@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, useActionState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { submitEnquiry } from "@/app/actions/enquiry";
+import { useEnquiryAction } from "@/lib/analytics/track";
 import WaitlistForm from "@/components/booking/waitlist-form";
 import OnlineCheckout from "@/components/booking/online-checkout";
 import { sellsOnline } from "@/lib/marketplace/checkout-shared";
@@ -109,7 +110,7 @@ function Flow({ tour, shown }) {
   const [sharingId, setSharingId] = useState(tour.sharing[0].id);
   const [pickupId, setPickupId] = useState(tour.pickups[0].id);
   const [shareNote, setShareNote] = useState("");
-  const [state, formAction, pending] = useActionState(submitEnquiry, { status: "idle" });
+  const [state, formAction, pending] = useEnquiryAction(submitEnquiry);
 
   // A ticket from the chat or the home board arrives as ?d=<departure id>.
   useEffect(() => {

@@ -246,6 +246,22 @@ export default async function TrafficPage({ searchParams }) {
         />
       </Section>
 
+      {report.funnel?.steps?.length ? (
+        <Section
+          title="Booking funnel"
+          hint="Visits that reached each step, from looking at a trip to paying. The drop between two steps is where people leave."
+        >
+          <Table
+            head={["From", ...report.funnel.steps.map((st) => st.label)]}
+            rows={[
+              ["All visits", ...report.funnel.steps.map((st) => num(st.visits))],
+              ...report.funnel.channels.map((c) => [CHANNEL[c.channel]?.split(" (")[0] ?? c.channel, ...c.steps.map((v) => num(v))]),
+            ]}
+            empty="Nobody has looked at a trip in this period yet."
+          />
+        </Section>
+      ) : null}
+
       <Section title="Top sources">
         <Table
           head={["Source", "Channel", "Visits", "Enquiries"]}

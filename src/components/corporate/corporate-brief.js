@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { track, useEnquiryAction } from "@/lib/analytics/track";
+
+import { useEffect, useRef, useState } from "react";
 import { submitEnquiry } from "@/app/actions/enquiry";
 import { CheckIcon } from "@/components/icons";
 import { CORPORATE_MODES as MODES } from "@/lib/site/corporate";
@@ -29,12 +31,19 @@ const label = "mb-1.5 block text-[11.5px] font-bold uppercase tracking-wider tex
  * fields, send. Everything else the team asks on the call.
  */
 export default function CorporateBrief({ initialMode = "offsite" }) {
-  const [state, formAction, pending] = useActionState(submitEnquiry, { status: "idle" });
+  const [state, formAction, pending] = useEnquiryAction(submitEnquiry);
   const [mode, setMode] = useState(MODES.find((m) => m.key === initialMode) ?? MODES[0]);
   const [people, setPeople] = useState(25);
   const [picked, setPicked] = useState([]);
   const errors = state.errors ?? {};
   const desk = mode.key === "desk";
+  const sentTracked = useRef(false);
+  useEffect(() => {
+    if (state.status === "success" && !sentTracked.current) {
+      sentTracked.current = true;
+      track("corporate_brief_sent", { mode: mode.key });
+    }
+  }, [state.status, mode.key]);
 
   if (state.status === "success") {
     return (

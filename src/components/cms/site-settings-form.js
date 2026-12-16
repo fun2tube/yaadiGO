@@ -29,6 +29,33 @@ function Input({ label, value, onChange, ...rest }) {
   );
 }
 
+/** A write-only key: shows whether one is saved, takes a new one, or clears it. */
+function SecretInput({ name, label, s, putSecret, clearSecret }) {
+  const saved = s.secretsSet?.[name] && !(s.clearSecrets ?? []).includes(name);
+  return (
+    <label className="block">
+      <span className={lbl}>
+        {label} {saved ? <span className="font-semibold text-accent-deep">· saved</span> : (s.clearSecrets ?? []).includes(name) ? "· clears on save" : ""}
+      </span>
+      <div className="flex gap-2">
+        <input
+          type="password"
+          autoComplete="off"
+          className={field}
+          placeholder={saved ? "Saved. Type to replace it." : ""}
+          value={s.secrets?.[name] ?? ""}
+          onChange={(e) => putSecret(name, e.target.value)}
+        />
+        {saved && (
+          <button type="button" onClick={() => clearSecret(name)} className="shrink-0 text-[12px] font-semibold text-paper-text-faint hover:text-danger">
+            Clear
+          </button>
+        )}
+      </div>
+    </label>
+  );
+}
+
 function Toggle({ label, checked, onChange }) {
   return (
     <label className="flex items-center gap-2 text-[13px] text-paper-text">
@@ -67,6 +94,14 @@ export default function SiteSettingsForm({ initial, trips, canWrite }) {
     setMsg(null);
     setS((prev) => ({ ...prev, [list]: prev[list].map((row, j) => (j === i ? { ...row, ...patch } : row)) }));
   };
+  const putSecret = (field, value) => {
+    setMsg(null);
+    setS((prev) => ({ ...prev, secrets: { ...prev.secrets, [field]: value } }));
+  };
+  const clearSecret = (field) => {
+    setMsg(null);
+    setS((prev) => ({ ...prev, clearSecrets: [...new Set([...(prev.clearSecrets ?? []), field])], secrets: { ...prev.secrets, [field]: "" } }));
+  };
   const addRow = (list, row) => setS((prev) => ({ ...prev, [list]: [...prev[list], row] }));
   const dropRow = (list, i) => setS((prev) => ({ ...prev, [list]: prev[list].filter((_, j) => j !== i) }));
 
@@ -78,7 +113,7 @@ export default function SiteSettingsForm({ initial, trips, canWrite }) {
       const res = await fetch("/api/admin/site-settings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(s) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message ?? "That didn't save. Try again.");
-      setS((prev) => ({ ...prev, ...data.settings }));
+      setS((prev) => ({ ...prev, ...data.settings, secrets: {}, clearSecrets: [] }));
       setMsg({ ok: true, text: "Saved. The site shows it now." });
       router.refresh();
     } catch (e) {
@@ -107,17 +142,44 @@ export default function SiteSettingsForm({ initial, trips, canWrite }) {
           </div>
         </Section>
 
-        <Section title="Google, Bing and Meta" hint="Codes from Search Console, Bing Webmaster Tools, Google Analytics and Meta Events Manager.">
+        <Section title="Google, Bing and Meta" hint="Codes from Search Console and Bing Webmaster Tools, and the default line Google shows under the site's name.">
           <div className="grid gap-3 sm:grid-cols-2">
             <Input label="Google Search Console code" value={s.seo.googleVerification} onChange={put("seo", "googleVerification")} />
             <Input label="Bing verification code" value={s.seo.bingVerification} onChange={put("seo", "bingVerification")} />
-            <Input label="Google Analytics 4 ID" placeholder="G-…" value={s.seo.ga4Id} onChange={put("seo", "ga4Id")} />
-            <Input label="Meta Pixel ID" value={s.seo.metaPixelId} onChange={put("seo", "metaPixelId")} />
           </div>
           <label className="mt-3 block">
             <span className={lbl}>Default search description ({(s.seo.defaultDescription ?? "").length}/170)</span>
             <textarea rows={2} className={`${field} h-auto py-2`} value={s.seo.defaultDescription ?? ""} onChange={(e) => put("seo", "defaultDescription")(e.target.value)} />
           </label>
+        </Section>
+
+        <Section
+          title="Tracking: Google, Meta, Clarity"
+          hint="Tags load only after a visitor accepts cookies, and not for signed-in staff. With a Tag Manager ID, only Tag Manager loads and every site event goes to it; set up Analytics, Pixel and Clarity inside it. Without one, the three below load directly."
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input label="Google Tag Manager ID" placeholder="GTM-…" value={s.seo.gtmId} onChange={put("seo", "gtmId")} />
+            <Input label="Google Analytics 4 ID" placeholder="G-…" value={s.seo.ga4Id} onChange={put("seo", "ga4Id")} />
+            <Input label="Meta Pixel ID" value={s.seo.metaPixelId} onChange={put("seo", "metaPixelId")} />
+            <Input label="Microsoft Clarity project ID" value={s.seo.clarityId} onChange={put("seo", "clarityId")} />
+          </div>
+          <p className={`${lbl} mt-4`}>Server-side conversions (sent only from the live site)</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SecretInput name="metaCapiToken" label="Meta Conversions API token" s={s} putSecret={putSecret} clearSecret={clearSecret} />
+          </div>
+          <p className={`${lbl} mt-4`}>Google Ads offline conversions (checked leads and paid bookings from ad clicks)</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input label="Google Ads customer ID" placeholder="123-456-7890" value={s.seo.googleAdsCustomerId} onChange={put("seo", "googleAdsCustomerId")} />
+            <Input label="Manager account ID (if any)" placeholder="123-456-7890" value={s.seo.googleAdsLoginCustomerId} onChange={put("seo", "googleAdsLoginCustomerId")} />
+            <Input label="Conversion action ID: checked lead" value={s.seo.googleAdsLeadActionId} onChange={put("seo", "googleAdsLeadActionId")} />
+            <Input label="Conversion action ID: paid booking" value={s.seo.googleAdsPurchaseActionId} onChange={put("seo", "googleAdsPurchaseActionId")} />
+            <SecretInput name="googleAdsDeveloperToken" label="Developer token" s={s} putSecret={putSecret} clearSecret={clearSecret} />
+            <SecretInput name="googleAdsClientId" label="OAuth client ID" s={s} putSecret={putSecret} clearSecret={clearSecret} />
+            <SecretInput name="googleAdsClientSecret" label="OAuth client secret" s={s} putSecret={putSecret} clearSecret={clearSecret} />
+            <SecretInput name="googleAdsRefreshToken" label="OAuth refresh token" s={s} putSecret={putSecret} clearSecret={clearSecret} />
+            <Input label="Google Ads API version" value={s.seo.googleAdsApiVersion} onChange={put("seo", "googleAdsApiVersion")} />
+          </div>
+          <p className="mt-2 text-[12px] text-paper-text-faint">Keys are stored encrypted, never shown again, and only an admin can change them.</p>
         </Section>
 
         <Section title="Reels" hint="Instagram reel or YouTube links. Without a trip they show on the home page; with one, on that trip's page. Nothing loads until a visitor taps play.">

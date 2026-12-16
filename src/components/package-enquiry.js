@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
 import Link from "next/link";
 import { submitEnquiry } from "@/app/actions/enquiry";
+import { useEnquiryAction } from "@/lib/analytics/track";
 import { encodeTrip } from "@/lib/trip-link";
 import { quickEnquiryHref, whatsappLink } from "@/lib/site";
 import { CheckIcon, SparkleIcon, WhatsAppIcon, ChatIcon } from "@/components/icons";
@@ -21,7 +21,7 @@ import { CheckIcon, SparkleIcon, WhatsAppIcon, ChatIcon } from "@/components/ico
  *   3. WhatsApp                  (lowest friction, no form at all)
  */
 export default function PackageEnquiry({ pkg }) {
-  const [state, formAction, pending] = useActionState(submitEnquiry, { status: "idle" });
+  const [state, formAction, pending] = useEnquiryAction(submitEnquiry);
 
   // Pre-fill the AI planner from this package, so "draft it myself" starts
   // somewhere real rather than on an empty form.

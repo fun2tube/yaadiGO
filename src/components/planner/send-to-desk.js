@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
 import { submitEnquiry } from "@/app/actions/enquiry";
+import { useEnquiryAction } from "@/lib/analytics/track";
 import { TRAVEL_WITH, BUDGET_BANDS, PACES } from "@/lib/planner";
 import { CheckIcon } from "@/components/icons";
 
@@ -18,7 +18,7 @@ function label(list, value) {
  * saw rather than starting the conversation from scratch.
  */
 export default function SendToDesk({ input, itinerary }) {
-  const [state, formAction, pending] = useActionState(submitEnquiry, { status: "idle" });
+  const [state, formAction, pending] = useEnquiryAction(submitEnquiry);
 
   if (state.status === "success") {
     return (

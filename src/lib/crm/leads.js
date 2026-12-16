@@ -10,6 +10,7 @@ import {
 } from "@/lib/crm/schema";
 import { emit, timelineFor } from "@/lib/crm/events";
 import { currentVisitId, trackServerEvent } from "@/lib/analytics/visit";
+import { recordConversion } from "@/lib/analytics/conversions";
 import { phoneKey } from "@/lib/crm/contact-keys";
 import { customerForEnquiry } from "@/lib/crm/customers";
 import { normaliseBrief, briefGaps, briefSummary, travellerSummary } from "@/lib/crm/brief";
@@ -284,6 +285,10 @@ export async function captureLead(enquiry) {
   }
 
   await trackServerEvent(visitId, "enquiry_submitted", { form: source, leadId: lead.id });
+  // Only leads that came in through the website count for Meta's ad reporting.
+  if (visitId) {
+    await recordConversion({ kind: "lead", ref: lead.id, visitId, phone: lead.phone, email: lead.email, fromVisitor: true });
+  }
 
   return lead;
 }

@@ -1,7 +1,8 @@
 "use client";
 
+import { track, useEnquiryAction } from "@/lib/analytics/track";
+
 import { useState } from "react";
-import { useActionState } from "react";
 import { submitEnquiry } from "@/app/actions/enquiry";
 import WaitlistForm from "@/components/booking/waitlist-form";
 import OnlineCheckout from "@/components/booking/online-checkout";
@@ -102,7 +103,7 @@ function BookingPanelWithDates({ tour, shown }) {
   // Seats can't be requested beyond what the batch has left.
   const maxTravellers = Math.max(1, Math.min(departure.seatsLeft || 1, 10));
 
-  const [state, formAction, pending] = useActionState(submitEnquiry, { status: "idle" });
+  const [state, formAction, pending] = useEnquiryAction(submitEnquiry);
 
   /**
    * Both Reserve buttons go through here — the inline one and the sticky bar
@@ -112,6 +113,7 @@ function BookingPanelWithDates({ tour, shown }) {
    * view.
    */
   function startReserving() {
+    track("seats_picked", { trip: tour.slug, travellers });
     setShowForm(true);
     // Defer so the form exists before we scroll to it.
     requestAnimationFrame(() => {
@@ -208,6 +210,7 @@ function BookingPanelWithDates({ tour, shown }) {
                       checked={selected}
                       disabled={disabled}
                       onChange={() => {
+                        track("date_picked", { trip: tour.slug, departure: d.id });
                         setDepartureId(d.id);
                         setTravellers((n) => Math.min(n, Math.max(1, Math.min(d.seatsLeft, 10))));
                       }}

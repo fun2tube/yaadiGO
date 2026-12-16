@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "./index";
 import { pageviews, siteEvents, visits } from "./schema";
 
@@ -25,6 +25,7 @@ export type VisitInfo = {
   utmCampaign: string | null;
   utmTerm: string | null;
   utmContent: string | null;
+  clickIds?: Record<string, string> | null;
   device: string;
   browser: string | null;
   os: string | null;
@@ -108,3 +109,34 @@ export async function visitExists(db: Db, visitId: string) {
   const found = await db.select({ id: visits.id }).from(visits).where(eq(visits.id, visitId)).limit(1);
   return found.length > 0;
 }
+
+/** The visit an earlier event with this prop value was recorded on, newest first. */
+export async function findVisitForEvent(db: Db, name: string, prop: string, value: string) {
+  const rows = await db
+    .select({ visitId: siteEvents.visitId })
+    .from(siteEvents)
+    .where(and(eq(siteEvents.name, name), sql`${siteEvents.props} ->> ${prop} = ${value}`))
+    .orderBy(desc(siteEvents.at))
+    .limit(1);
+  return rows[0]?.visitId ?? null;
+}
+
+/** How a lead found us: the visit's source and the pages seen, oldest first. */
+export async function visitJourney(db: Db, visitId: string) {
+  const [visit] = await db.select().from(visits).where(eq(visits.id, visitId)).limit(1);
+  if (!visit) return null;
+  const pages = await db
+    .select({ path: pageviews.path, at: pageviews.at, durationMs: pageviews.durationMs })
+    .from(pageviews)
+    .where(eq(pageviews.visitId, visitId))
+    .orderBy(pageviews.at)
+    .limit(40);
+  const events = await db
+    .select({ name: siteEvents.name, path: siteEvents.path, at: siteEvents.at })
+    .from(siteEvents)
+    .where(eq(siteEvents.visitId, visitId))
+    .orderBy(siteEvents.at)
+    .limit(40);
+  return { visit, pages, events };
+}
+

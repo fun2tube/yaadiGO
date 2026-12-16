@@ -52,6 +52,19 @@ const SOCIAL = [
 
 const CLICK_IDS = ["gclid", "gbraid", "wbraid", "fbclid", "msclkid", "ttclid", "li_fat_id"];
 
+/**
+ * The ad click ids on a landing URL, for reporting a lead or booking back to
+ * the ad platform. Ids are opaque tokens; anything that isn't one is dropped.
+ */
+export function clickIdsFrom(params) {
+  const ids = {};
+  for (const key of CLICK_IDS) {
+    const value = params.get(key)?.trim();
+    if (value && /^[\w.~-]{4,300}$/.test(value)) ids[key] = value;
+  }
+  return Object.keys(ids).length ? ids : null;
+}
+
 function match(host, table) {
   for (const [pattern, name] of table) if (pattern.test(host)) return name;
   return null;

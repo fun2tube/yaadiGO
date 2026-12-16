@@ -24,6 +24,8 @@ export const NUDGE_DEFAULTS = {
   seats: { on: false, maxSeats: 6 },
 };
 
+export const GOOGLE_ADS_API_VERSION = "v26";
+
 export const DEFAULT_SITE_SETTINGS = {
   business: {
     phone: CONTACT.phone ?? "",
@@ -43,8 +45,19 @@ export const DEFAULT_SITE_SETTINGS = {
     defaultDescription: "",
     googleVerification: "",
     bingVerification: "",
+    gtmId: "",
     ga4Id: "",
     metaPixelId: "",
+    clarityId: "",
+    // Google Ads offline conversions (uploaded from the server for leads that
+    // were checked and bookings that were paid). Off until all are set.
+    googleAdsCustomerId: "",
+    googleAdsLoginCustomerId: "",
+    googleAdsLeadActionId: "",
+    googleAdsPurchaseActionId: "",
+    // Google retires each API version about a year after release; v26 came
+    // out in October 2026. Change it here when Google asks, no code change.
+    googleAdsApiVersion: GOOGLE_ADS_API_VERSION,
   },
   reels: VIDEOS.map((v) => ({ url: v.url, title: v.title ?? "", trip: v.trip ?? "" })),
   ticker: { ...TICKER_DEFAULTS },
@@ -109,8 +122,25 @@ export function cleanSiteSettings(input = {}) {
   const s = input.seo ?? {};
   const ga4Id = str(s.ga4Id, 20).toUpperCase();
   if (ga4Id && !/^G-[A-Z0-9]{4,14}$/.test(ga4Id)) return { error: "Google Analytics ID starts with G-, e.g. G-AB12CD34EF." };
+  const gtmId = str(s.gtmId, 20).toUpperCase();
+  if (gtmId && !/^GTM-[A-Z0-9]{4,12}$/.test(gtmId)) return { error: "Tag Manager ID starts with GTM-, e.g. GTM-AB12CD3." };
+  const clarityId = str(s.clarityId, 20).toLowerCase();
+  if (clarityId && !/^[a-z0-9]{6,14}$/.test(clarityId)) return { error: "Clarity project ID is letters and numbers, e.g. k3x9abcd1e." };
   const metaPixelId = str(s.metaPixelId, 20);
   if (metaPixelId && !/^\d{8,20}$/.test(metaPixelId)) return { error: "Meta Pixel ID is a number." };
+  const adsId = (v) => str(v, 20).replace(/[\s-]/g, "");
+  const googleAdsCustomerId = adsId(s.googleAdsCustomerId);
+  const googleAdsLoginCustomerId = adsId(s.googleAdsLoginCustomerId);
+  for (const [value, label] of [[googleAdsCustomerId, "Google Ads customer ID"], [googleAdsLoginCustomerId, "Google Ads manager ID"]]) {
+    if (value && !/^\d{10}$/.test(value)) return { error: `${label} is 10 digits, e.g. 123-456-7890.` };
+  }
+  const googleAdsLeadActionId = str(s.googleAdsLeadActionId, 20);
+  const googleAdsPurchaseActionId = str(s.googleAdsPurchaseActionId, 20);
+  for (const value of [googleAdsLeadActionId, googleAdsPurchaseActionId]) {
+    if (value && !/^\d{5,15}$/.test(value)) return { error: "A Google Ads conversion action ID is a number (ctId in the action's address)." };
+  }
+  const googleAdsApiVersion = str(s.googleAdsApiVersion, 5).toLowerCase() || GOOGLE_ADS_API_VERSION;
+  if (!/^v\d{2,3}$/.test(googleAdsApiVersion)) return { error: "Google Ads API version looks like v26." };
   // People paste the whole <meta> tag; keep only its content value.
   const token = (v) => {
     const raw = str(v, 300);
@@ -175,7 +205,7 @@ export function cleanSiteSettings(input = {}) {
         hours: str(b.hours, 120),
       },
       social,
-      seo: { defaultDescription: str(s.defaultDescription, 170), googleVerification, bingVerification, ga4Id, metaPixelId },
+      seo: { defaultDescription: str(s.defaultDescription, 170), googleVerification, bingVerification, gtmId, ga4Id, metaPixelId, clarityId, googleAdsCustomerId, googleAdsLoginCustomerId, googleAdsLeadActionId, googleAdsPurchaseActionId, googleAdsApiVersion },
       reels,
       ticker,
       nudges,

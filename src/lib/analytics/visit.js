@@ -1,5 +1,5 @@
 import { getDb } from "@/db";
-import { recordSiteEvent, visitExists } from "@/db/analytics";
+import { findVisitForEvent, recordSiteEvent, visitExists } from "@/db/analytics";
 
 /**
  * The website visit behind the current request, for tying a lead to the
@@ -34,5 +34,16 @@ export async function trackServerEvent(visitId, name, props = {}) {
     await recordSiteEvent(db, { visitId, name, props });
   } catch (error) {
     console.error(`[analytics] could not record ${name}:`, error?.message ?? error);
+  }
+}
+
+/** The visit that started checkout for this booking, so "paid" lands on the same visit and source. */
+export async function visitForBooking(bookingId) {
+  try {
+    const db = getDb();
+    if (!db || !bookingId) return null;
+    return await findVisitForEvent(db, "checkout_started", "bookingId", String(bookingId));
+  } catch {
+    return null;
   }
 }

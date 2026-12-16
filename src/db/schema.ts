@@ -1027,6 +1027,10 @@ export const visits = pgTable(
     utmCampaign: text("utm_campaign"),
     utmTerm: text("utm_term"),
     utmContent: text("utm_content"),
+    // Ad click ids from the landing URL (gclid, gbraid, wbraid, fbclid…),
+    // kept so a lead or booking from this visit can be reported back to the
+    // ad platform that paid for the click.
+    clickIds: jsonb("click_ids").$type<Record<string, string>>(),
 
     device: text("device").notNull(), // mobile | tablet | desktop
     browser: text("browser"),

@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
 import { submitEnquiry } from "@/app/actions/enquiry";
+import { useEnquiryAction } from "@/lib/analytics/track";
 import { CheckIcon } from "@/components/icons";
 
 /**
@@ -13,7 +13,7 @@ import { CheckIcon } from "@/components/icons";
  * comes free the desk is notified and rings them, first come first offered.
  */
 export default function WaitlistForm({ tour, departure = null, travellers = 2, heading, body }) {
-  const [state, formAction, pending] = useActionState(submitEnquiry, { status: "idle" });
+  const [state, formAction, pending] = useEnquiryAction(submitEnquiry);
   const errors = state.errors ?? {};
 
   if (state.status === "success") {

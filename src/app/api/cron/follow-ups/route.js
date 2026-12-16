@@ -4,6 +4,7 @@ import { runSlaChecks } from "@/lib/crm/sla";
 import { runOutbox } from "@/lib/crm/outbox-worker";
 import { databaseConfigured } from "@/db";
 import { runTripReminders } from "@/lib/marketplace/trip-reminders";
+import { runAdConversions } from "@/lib/analytics/conversions";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -64,7 +65,14 @@ export async function GET(request) {
         })
       : { skipped: true };
 
+  // Google Ads uploads: off unless set up in Site settings, never fatal.
+  const ads = await runAdConversions().catch((error) => {
+    console.error("[cron] ad conversions failed", error);
+    return { error: String(error) };
+  });
+
   const result = {
+    ads,
     quotations: chases.status === "fulfilled" ? chases.value : { error: String(chases.reason) },
     leads: sla.status === "fulfilled" ? sla.value : { error: String(sla.reason) },
     outbox: outbox.status === "fulfilled" ? outbox.value : { error: String(outbox.reason) },

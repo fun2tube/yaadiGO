@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import ShareTrip from "@/components/share-trip";
+import { track } from "@/lib/analytics/track";
+import { useEffect, useState } from "react";
 import TicketBooking from "./booking/ticket-booking";
 import Ticket from "./site/ticket";
 import { slimTrip } from "@/lib/site/slim-trips";
@@ -41,6 +43,9 @@ function ItineraryDay({ day, first = false }) {
 }
 
 export default function TourDetail({ tour, related }) {
+  useEffect(() => {
+    track("trip_viewed", { trip: tour.slug, price: tour.price });
+  }, [tour.slug, tour.price]);
   return (
     <>
       {/* Hero: the place, big, on a rounded photo card. Name, length and the
@@ -80,6 +85,9 @@ export default function TourDetail({ tour, related }) {
               <span className="flex items-center gap-1.5">
                 <UsersIcon size={14} /> {tour.groupSize}
               </span>
+            </div>
+            <div className="mt-4">
+              <ShareTrip path={`/group-tours/${tour.slug}`} title={tour.title} price={tour.price} tone="dark" />
             </div>
           </div>
         </div>

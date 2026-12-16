@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
 import { submitEnquiry } from "@/app/actions/enquiry";
+import { useEnquiryAction } from "@/lib/analytics/track";
 import {
   CalendarIcon,
   UsersIcon,
@@ -255,7 +255,7 @@ function DestinationCard({ card, onClose }) {
 
 /** The conversion card — a real enquiry, with the concierge's summary attached. */
 function HandoffCard({ card }) {
-  const [state, formAction, pending] = useActionState(submitEnquiry, { status: "idle" });
+  const [state, formAction, pending] = useEnquiryAction(submitEnquiry);
 
   if (state.status === "success") {
     return (

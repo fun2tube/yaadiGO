@@ -5,7 +5,7 @@ import AdminShell from "@/components/cms/admin-shell";
 import ServiceWorkerRegister from "@/components/sw-register";
 import { isAdmin } from "@/lib/cms/auth";
 import { describeStorage } from "@/lib/cms/store";
-import Script from "next/script";
+import TrackingTags from "@/components/tracking-tags";
 import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME } from "@/lib/site";
 import { getSiteSettings } from "@/lib/cms/site-settings";
 import { contactFrom, socialLinks } from "@/lib/site-settings-shared";
@@ -125,7 +125,7 @@ export default async function RootLayout({ children }) {
   const whatsappHref = contact.whatsapp
     ? `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent("Hi YaadiGo, I'd like help planning a trip.")}`
     : "/contact#enquire";
-  const { ga4Id, metaPixelId } = settings.seo;
+  const { gtmId, ga4Id, metaPixelId, clarityId } = settings.seo;
 
   return (
     <html lang="en" className="h-full antialiased">
@@ -164,21 +164,10 @@ export default async function RootLayout({ children }) {
           <PublicChrome whatsappHref={whatsappHref} />
           {admin && <AdminShell storage={describeStorage()} />}
           <ServiceWorkerRegister />
-          {/* Tracking loads only once an ID is saved in Site settings, and
-              not for a signed-in admin, so staff clicks don't count as visits. */}
-          {ga4Id && !admin && (
-            <>
-              <Script src={`https://www.googletagmanager.com/gtag/js?id=${ga4Id}`} strategy="afterInteractive" />
-              <Script id="ga4" strategy="afterInteractive">
-                {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${ga4Id}');`}
-              </Script>
-            </>
-          )}
-          {metaPixelId && !admin && (
-            <Script id="meta-pixel" strategy="afterInteractive">
-              {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${metaPixelId}');fbq('track','PageView');`}
-            </Script>
-          )}
+          {/* Tags load only once an ID is saved in Site settings and the
+              visitor accepts cookies; not for a signed-in admin, so staff
+              clicks don't count as visits. */}
+          {!admin && <TrackingTags gtmId={gtmId} ga4Id={ga4Id} metaPixelId={metaPixelId} clarityId={clarityId} />}
         </ConciergeProvider>
       </body>
     </html>
