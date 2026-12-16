@@ -15,6 +15,7 @@ import {
   canClaimCredit,
   firstLookHours,
   isVerified,
+  isCorporate,
   maskContacts,
   matchesFilters,
   spendValuePaise,
@@ -206,6 +207,9 @@ export async function listLead(leadId, input, { by, now = Date.now() }) {
   if (lead.bookingId || lead.status === "won") throw new PartnerError("This enquiry already booked with YaadiGo.");
   if (!lead.phone && !lead.email) throw new PartnerError("This enquiry has no phone or email, so there is nothing for an agent to buy.");
   const settings = await getLeadSettings();
+  if (isCorporate(lead) && !settings.sellCorporate) {
+    throw new PartnerError("Corporate enquiries stay with the YaadiGo team. Turn on selling them in Lead settings to list one.");
+  }
   if (settings.verifyRequired && !isVerified(lead)) {
     throw new PartnerError("Check this enquiry by WhatsApp or call first. Only checked leads go to agents.");
   }

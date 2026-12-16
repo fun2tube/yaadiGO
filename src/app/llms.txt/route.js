@@ -95,7 +95,7 @@ export async function GET() {
   lines.push(`- [Group tours](${SITE_URL}/group-tours) — every fixed departure with live seat counts`);
   lines.push(`- [Customised tours](${SITE_URL}/customized-tours) — private trips by region and theme`);
   lines.push(`- [Plan a trip](${SITE_URL}/plan) — describe a trip and get an outline back`);
-  lines.push(`- [Corporate travel desk](${SITE_URL}/corporate-travel) — offsites, MICE, GST input credit`);
+  lines.push(`- [YaadiGo for companies](${SITE_URL}/corporate): team offsites, group trips, MICE and a travel desk`);
   lines.push(`- [Contact](${SITE_URL}/contact)`);
   lines.push(`- [About](${SITE_URL}/about)`);
   lines.push(`- [Terms](${SITE_URL}/terms) · [Privacy](${SITE_URL}/privacy)`);

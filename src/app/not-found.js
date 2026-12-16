@@ -10,7 +10,7 @@ export const metadata = {
 const SUGGESTIONS = [
   { href: "/group-tours", label: "Group Tours", detail: "Fixed departures with dates and seats" },
   { href: "/customized-tours", label: "Customized Tours", detail: "A trip built around your dates" },
-  { href: "/corporate-travel", label: "Corporate Travel", detail: "The business travel desk" },
+  { href: "/corporate", label: "For companies", detail: "Offsites, MICE and a travel desk" },
   { href: "/blog", label: "Blog", detail: "Guides and notes from the desk" },
 ];
 

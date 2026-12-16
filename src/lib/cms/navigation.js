@@ -53,7 +53,7 @@ export const DEFAULT_FOOTER = [
   },
   {
     title: "Business",
-    links: [{ href: "/corporate-travel", label: "Corporate Travel" }],
+    links: [{ href: "/corporate", label: "Corporate trips & MICE" }],
   },
   {
     title: "Company",

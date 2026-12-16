@@ -56,3 +56,9 @@ Each has a working default, so nothing waits on these. Change them in Lead setti
 6. **First look for the destination's own agent.** Default: 24 hours.
 7. **Do packs expire?** Not built. Credits never expire today.
 8. **Meta lead ads.** Needs the three Meta settings above when the ads go live.
+
+## Corporate enquiries
+
+The /corporate page (also corporate.yaadigo.com) sends a short brief with source `corporate-offsite`, `corporate-mice` or `corporate-desk`. These land in the same inbox labelled Corporate and stay with YaadiGo's own team: they cannot be listed in the agent market unless "Let corporate enquiries go to agents too" is on in Lead settings (default off).
+
+Client logos and quotes go in `CLIENTS` and `QUOTES` at the top of `src/app/corporate/page.js`, only with the client's written permission. The section stays hidden while both are empty.

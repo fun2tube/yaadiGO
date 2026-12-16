@@ -32,7 +32,7 @@ function contextFromPath(pathname) {
     "/": "the homepage",
     "/group-tours": "the group tours listing",
     "/customized-tours": "the customized tours page",
-    "/corporate-travel": "the corporate travel page",
+    "/corporate": "the page for companies",
     "/corporate": "the Corporate Travel Desk landing page",
     "/plan": "the AI trip planner",
     "/contact": "the contact page",

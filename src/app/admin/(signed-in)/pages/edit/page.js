@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  * trusted from the query string — otherwise `?path=/admin/leads` would open a
  * drag-and-drop editor pointed at the CRM.
  */
-const ALLOWED = new Set(["/", "/about", "/contact", "/corporate-travel"]);
+const ALLOWED = new Set(["/", "/about", "/contact"]);
 
 export default async function EditPage({ searchParams }) {
   const user = await currentUser();

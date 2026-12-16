@@ -27,6 +27,9 @@ export const LEAD_DEFAULTS = {
   badLeadHours: CREDIT_BACK_HOURS,
   // Only leads a person has checked by WhatsApp or call can be sold.
   verifyRequired: true,
+  // Corporate enquiries (offsites, MICE, travel desk) stay with YaadiGo's own
+  // team unless this is turned on.
+  sellCorporate: false,
 };
 
 const intIn = (value, min, max, fallback) => {
@@ -47,6 +50,7 @@ export function normalizeLeadSettings(saved = {}) {
     maxBuyers: intIn(saved.maxBuyers, 1, 10, LEAD_DEFAULTS.maxBuyers),
     badLeadHours: intIn(saved.badLeadHours, 0, 168, LEAD_DEFAULTS.badLeadHours),
     verifyRequired: saved.verifyRequired === undefined ? LEAD_DEFAULTS.verifyRequired : Boolean(saved.verifyRequired),
+    sellCorporate: saved.sellCorporate === undefined ? LEAD_DEFAULTS.sellCorporate : Boolean(saved.sellCorporate),
   };
 }
 
@@ -115,7 +119,13 @@ export const MANUAL_SOURCES = [
   { value: "walk-in", label: "Walk-in" },
 ];
 
+/** A company's enquiry: an offsite, a MICE event or a travel desk. */
+export const isCorporate = (lead) => String(lead?.source ?? "").startsWith("corporate");
+
 export const SOURCE_LABELS = {
+  "corporate-offsite": "Corporate offsite",
+  "corporate-mice": "Corporate MICE",
+  "corporate-desk": "Corporate travel desk",
   "trip-chat": "Yaadi chat",
   "meta-ads": "Meta ads",
   phone: "Phone call",

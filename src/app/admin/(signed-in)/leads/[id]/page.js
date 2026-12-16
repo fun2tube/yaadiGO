@@ -26,6 +26,7 @@ import {
   VERIFY_OUTCOMES,
   firstLookHours,
   isVerified,
+  isCorporate,
   listingDraft,
   listingFacts,
   sourceLabel,
@@ -201,6 +202,7 @@ export default async function LeadPage({ params }) {
             facts={listingFacts(lead, { parseMonth: (text) => parseAsk(text ?? "").month })}
             settings={market.settings}
             verified={isVerified(lead)}
+            corporate={isCorporate(lead)}
             budgetBands={BUDGET_FILTERS.map(({ value, label }) => ({ value, label }))}
             tripTypes={TRIP_TYPES}
             candidates={market.candidates}

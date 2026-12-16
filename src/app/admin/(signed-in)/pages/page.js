@@ -19,7 +19,6 @@ const BUILDABLE = [
   { path: "/", label: "Home", note: "The one visitors land on" },
   { path: "/about", label: "About", note: "Who we are" },
   { path: "/contact", label: "Contact", note: "Enquiry form sits below the blocks" },
-  { path: "/corporate-travel", label: "Corporate Travel", note: "B2B landing page" },
 ];
 
 export default async function PagesIndex() {

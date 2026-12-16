@@ -115,7 +115,7 @@ export default function Hero() {
           <Link
             data-reveal
             style={{ "--reveal-delay": "100ms" }}
-            href="/corporate-travel"
+            href="/corporate"
             className="group relative flex flex-col justify-between gap-6 overflow-hidden rounded-2xl border border-ink-line bg-ink-soft/80 p-6 backdrop-blur transition-all hover:-translate-y-1 hover:border-accent/50 sm:p-7"
           >
             <span

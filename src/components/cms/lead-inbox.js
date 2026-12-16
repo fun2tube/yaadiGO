@@ -26,7 +26,10 @@ const SOURCE_LABELS = {
   "customised-package": "Destination enquiry",
   "ai-planner": "AI planner",
   concierge: "Yaadi chat",
-  "corporate-desk": "Corporate",
+  "corporate-desk": "Corporate desk",
+  "corporate-offsite": "Corporate offsite",
+  "corporate-mice": "Corporate MICE",
+  "meta-ads": "Meta ads",
   "contact-page": "Contact page",
   "trip-builder": "Trip builder",
 };

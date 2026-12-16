@@ -17,6 +17,7 @@ export default function LeadSettingsForm({ initial, canWrite }) {
   const [maxBuyers, setMaxBuyers] = useState(String(initial.maxBuyers));
   const [badLeadHours, setBadLeadHours] = useState(String(initial.badLeadHours));
   const [verifyRequired, setVerifyRequired] = useState(initial.verifyRequired);
+  const [sellCorporate, setSellCorporate] = useState(initial.sellCorporate);
   const [state, setState] = useState({ busy: false, error: null, saved: false });
 
   async function save(event) {
@@ -32,6 +33,7 @@ export default function LeadSettingsForm({ initial, canWrite }) {
           maxBuyers: Number(maxBuyers),
           badLeadHours: Number(badLeadHours),
           verifyRequired,
+          sellCorporate,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -94,6 +96,10 @@ export default function LeadSettingsForm({ initial, canWrite }) {
         <label className="flex items-center gap-2 text-[13px] text-paper-text sm:col-span-3">
           <input type="checkbox" disabled={!canWrite} checked={verifyRequired} onChange={(e) => setVerifyRequired(e.target.checked)} />
           Only sell leads someone has checked by WhatsApp or call
+        </label>
+        <label className="flex items-center gap-2 text-[13px] text-paper-text sm:col-span-3">
+          <input type="checkbox" disabled={!canWrite} checked={sellCorporate} onChange={(e) => setSellCorporate(e.target.checked)} />
+          Let corporate enquiries (offsites, MICE, travel desk) go to agents too
         </label>
       </section>
 

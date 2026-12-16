@@ -75,3 +75,13 @@ describe("credit value", () => {
 it("writes a check message with no contact details in it", () => {
   expect(verifyMessage({ name: "Asha Rao", destination: "Spiti" })).toMatch(/^Hi Asha, this is YaadiGo\. .*Spiti/);
 });
+
+describe("corporate enquiries", () => {
+  it("stay with the team unless selling them is turned on", async () => {
+    const { isCorporate, normalizeLeadSettings } = await import("./leads-shared");
+    expect(isCorporate({ source: "corporate-mice" })).toBe(true);
+    expect(isCorporate({ source: "trip-chat" })).toBe(false);
+    expect(normalizeLeadSettings({}).sellCorporate).toBe(false);
+    expect(normalizeLeadSettings({ sellCorporate: true }).sellCorporate).toBe(true);
+  });
+});

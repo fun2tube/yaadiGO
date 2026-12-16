@@ -29,7 +29,7 @@ export default function CorporatePromoBlock() {
             </p>
           </div>
           <Link
-            href="/corporate-travel"
+            href="/corporate"
             className="flex items-center gap-2 rounded-full border border-ink-line-strong px-5 py-3 text-[14px] font-semibold text-ink-text"
           >
             Explore the Corporate Travel Desk <ChevronIcon size={15} />

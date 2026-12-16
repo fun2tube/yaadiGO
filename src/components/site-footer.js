@@ -28,7 +28,7 @@ const COLUMNS = [
     index: "02",
     title: "Business",
     links: [
-      { href: "/corporate-travel", label: "Corporate Travel" },
+      { href: "/corporate", label: "Corporate trips & MICE" },
       { href: CORPORATE_URL, label: "For Corporate" },
     ],
   },

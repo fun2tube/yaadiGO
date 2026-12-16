@@ -20,7 +20,6 @@ export default async function sitemap() {
     { url: `${SITE_URL}/plan`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${SITE_URL}/chat`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${SITE_URL}/customized-tours`, changeFrequency: "monthly", priority: 0.9 },
-    { url: `${SITE_URL}/corporate-travel`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${SITE_URL}/corporate`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${SITE_URL}/about`, changeFrequency: "yearly", priority: 0.5 },
     { url: `${SITE_URL}/contact`, changeFrequency: "yearly", priority: 0.6 },

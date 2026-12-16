@@ -34,6 +34,7 @@ export default function SellLead({
   facts = {},
   settings,
   verified,
+  corporate = false,
   budgetBands = [],
   tripTypes = [],
   candidates,
@@ -117,6 +118,14 @@ export default function SellLead({
   }
 
   if (!canWrite) return null;
+  if (corporate && !settings?.sellCorporate) {
+    return (
+      <p className="mt-2 rounded-2xl border border-dashed border-paper-line-strong px-4 py-3 text-[12.5px] text-paper-text-muted">
+        <span className="block text-[13.5px] font-semibold text-paper-text">Corporate enquiry</span>
+        This stays with the YaadiGo team. To sell corporate enquiries to agents, turn it on in Lead settings.
+      </p>
+    );
+  }
   if (!verified && settings?.verifyRequired !== false) {
     return (
       <p className="mt-2 rounded-2xl border border-dashed border-paper-line-strong px-4 py-3 text-[12.5px] text-paper-text-muted">
