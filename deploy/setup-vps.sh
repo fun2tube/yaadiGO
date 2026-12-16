@@ -348,6 +348,9 @@ set_secrets() {
   done
   env_default ADMIN_SESSION_SECRET "$(openssl rand -hex 32)"
   env_default CRON_SECRET "$(openssl rand -hex 32)"
+  # Seals the tracking and partner keys saved in admin. Made once here and
+  # kept: changing it makes those saved keys unreadable (re-enter them).
+  env_default YAADIGO_SECRETS_KEY "$(openssl rand -hex 32)"
   env_default ADMIN_EMAIL "info@yaadigo.com"
   env_default NOTIFY_FROM_EMAIL "'YaadiGo <info@yaadigo.com>'"
   env_default NOTIFY_REPLY_TO "info@yaadigo.com"
