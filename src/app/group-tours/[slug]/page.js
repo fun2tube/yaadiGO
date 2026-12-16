@@ -9,6 +9,7 @@ import SocialVideo from "@/components/social-video";
 import SiteFooter from "@/components/site-footer";
 import TourDetail from "@/components/tour-detail";
 import JsonLd from "@/components/json-ld";
+import { tripSchema as buildTripSchema } from "@/lib/seo/trip-schema";
 import { SITE_URL } from "@/lib/site";
 
 export function generateStaticParams() {
@@ -44,24 +45,7 @@ export default async function TourDetailPage({ params }) {
 
   const related = (await getTrips()).filter((t) => t.slug !== tour.slug).slice(0, 3);
 
-  const tripSchema = {
-    "@context": "https://schema.org",
-    "@type": "TouristTrip",
-    name: tour.title,
-    description: tour.heroNote,
-    touristType: tour.theme,
-    itinerary: tour.itinerary.map((day) => ({
-      "@type": "TouristAttraction",
-      name: day.title,
-      description: day.detail,
-    })),
-    offers: {
-      "@type": "Offer",
-      price: tour.price,
-      priceCurrency: "INR",
-      availability: "https://schema.org/InStock",
-    },
-  };
+  const tripSchema = buildTripSchema(tour);
 
   // The FAQ is rendered on this page under "Questions people ask before
   // booking" but was never marked up, so the one block of content most likely
