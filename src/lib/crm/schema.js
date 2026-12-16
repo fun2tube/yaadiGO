@@ -482,6 +482,9 @@ export const PAYMENT_METHODS = [
   "Cheque",
   "Payment link",
   "Wallet",
+  // A discount from a YaadiGo coupon: paid by YaadiGo out of its own fee,
+  // recorded so the booking adds up and the agent is paid in full.
+  "YaadiGo offer",
 ];
 
 export const PAYMENT_KINDS = [

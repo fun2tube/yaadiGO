@@ -23,6 +23,7 @@ import { recordPayment } from "@/lib/crm/payments";
 import { SITE_URL } from "@/lib/site";
 import { currentVisitId, trackServerEvent, visitForBooking } from "@/lib/analytics/visit";
 import { recordConversion } from "@/lib/analytics/conversions";
+import { priceWithCoupon } from "@/lib/offers";
 import {
   CHECKOUT_MINUTES,
   checkContact,
@@ -122,6 +123,23 @@ export async function startCheckout(input = {}) {
   if (!assignment)
     return { error: "That date isn't taking online bookings right now." };
 
+  // A coupon is checked again here: the browser's number is never trusted.
+  let offer = null;
+  if (input.coupon) {
+    const priced = await priceWithCoupon({
+      code: input.coupon,
+      tripSlug: tour.slug,
+      departureId: departure.id,
+      sharingId: input.sharingId,
+      pickupId: input.pickupId,
+      travellers,
+      phone: checked.contact.phone,
+      payInFull,
+    });
+    if (priced.error) return { error: priced.error };
+    offer = { code: priced.code, discount: priced.discount };
+  }
+
   // The booking's departures row must exist before the lock (see seats.js).
   await ensureDepartureRows(tour.slug);
 
@@ -157,6 +175,9 @@ export async function startCheckout(input = {}) {
       name: checked.contact.name,
       phone: checked.contact.phone,
       bookingId: booking.id,
+      // Paid by YaadiGo out of its fee; recorded on the booking once paid.
+      couponCode: offer?.code ?? null,
+      discount: offer?.discount ?? 0,
       status: "active",
       createdAt: new Date(now).toISOString(),
       expiresAt: new Date(now + CHECKOUT_MINUTES * 60_000).toISOString(),
@@ -168,11 +189,13 @@ export async function startCheckout(input = {}) {
   const { booking, hold } = result.value;
   const ticketPath = `/trip/${hold.token}`;
   // Ties the booking to the visit (and its ad or search source) for the funnel.
-  await trackServerEvent(await currentVisitId(), "checkout_started", {
+  const visitId = await currentVisitId();
+  await trackServerEvent(visitId, "checkout_started", {
     bookingId: booking.id,
     trip: tour.slug,
     travellers,
   });
+  if (offer) await trackServerEvent(visitId, "coupon_applied", { code: offer.code, discount: offer.discount, trip: tour.slug });
 
   if (testPaymentsOn()) {
     await updateRecord(SEAT_HOLDS, hold.id, {
@@ -183,9 +206,9 @@ export async function startCheckout(input = {}) {
 
   const made = await createPaymentLink({
     booking,
-    amount: payInFull ? booking.total : booking.advance,
+    amount: (payInFull ? booking.total : booking.advance) - (hold.discount ?? 0),
     kind: "advance",
-    description: `${booking.tripTitle}, ${booking.departureLabel}: ${payInFull ? "full price" : "booking amount"} for ${travellers}`,
+    description: `${booking.tripTitle}, ${booking.departureLabel}: ${payInFull ? "full price" : "booking amount"} for ${travellers}${hold.couponCode ? `, code ${hold.couponCode}` : ""}`,
     expiresInMinutes: CHECKOUT_MINUTES + 1,
     callbackUrl: `${SITE_URL}${ticketPath}`,
     notes: { checkoutToken: hold.token },
@@ -271,8 +294,10 @@ export async function settleCheckout(bookingId, { paymentId = null, amountPaise 
 
   const booking = await getRecord(BOOKINGS, bookingId);
   if (!booking) return { error: "No such booking." };
+  // A coupon's discount counts as paid (YaadiGo pays it, recorded below).
+  const offerDue = hold.discount > 0 && !hold.offerRecordedAt ? hold.discount : 0;
   const paidStatus =
-    (booking.collected ?? 0) >= (booking.total ?? 0) ? "paid" : "part-paid";
+    (booking.collected ?? 0) + offerDue >= (booking.total ?? 0) ? "paid" : "part-paid";
 
   const stillHeld =
     hold.status === "active" && new Date(hold.expiresAt).getTime() > Date.now();
@@ -325,6 +350,28 @@ export async function settleCheckout(bookingId, { paymentId = null, amountPaise 
       convertedAt: new Date().toISOString(),
       late: true,
     });
+  }
+
+  // Only now, with the seats taken: a refunded late payment never carries
+  // YaadiGo's discount into a cancelled booking.
+  if (offerDue) {
+    const offered = await recordPayment({
+      bookingId,
+      amount: offerDue,
+      kind: "advance",
+      method: "YaadiGo offer",
+      reference: `offer_${hold.couponCode}`,
+      note: `Code ${hold.couponCode}: discount paid by YaadiGo out of its fee.`,
+      actor: null,
+      allowOverpayment: true,
+      fromGateway: true,
+    });
+    if (offered.error) console.error(`[checkout] offer on ${bookingId} not recorded — ${offered.error}`);
+    else {
+      await updateRecord(SEAT_HOLDS, hold.id, { offerRecordedAt: new Date().toISOString() });
+      const now = await getRecord(BOOKINGS, bookingId);
+      if (now?.status === "part-paid" && (now.collected ?? 0) >= (now.total ?? 0)) await updateRecord(BOOKINGS, bookingId, { status: "paid" });
+    }
   }
 
   const paidVisit = await visitForBooking(bookingId);
@@ -392,7 +439,7 @@ export async function payForTest(value) {
   if ((booking.collected ?? 0) <= 0) {
     const paid = await recordPayment({
       bookingId: booking.id,
-      amount: hold.payInFull ? booking.total : booking.advance,
+      amount: (hold.payInFull ? booking.total : booking.advance) - (hold.discount ?? 0),
       kind: "advance",
       method: "UPI",
       reference: `test_${hold.token.slice(0, 8)}`,

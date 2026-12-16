@@ -19,7 +19,7 @@ import { AlertIcon, CheckIcon } from "@/components/icons";
  * after that. An overpayment is allowed but asked about twice.
  */
 
-const METHODS = PAYMENT_METHODS.filter((m) => m !== "Payment link");
+const METHODS = PAYMENT_METHODS.filter((m) => m !== "Payment link" && m !== "YaadiGo offer");
 
 function today() {
   // The date input wants local YYYY-MM-DD; toISOString would give UTC and

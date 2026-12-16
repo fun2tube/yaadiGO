@@ -20,6 +20,7 @@ export default function OnlineCheckout({
   travellers,
   advance,
   total,
+  initialCode = "",
 }) {
   // Pay just the booking amount now and the rest to the trip's operator, or
   // the whole trip now. Either way the seats are confirmed the same.
@@ -27,6 +28,33 @@ export default function OnlineCheckout({
   const [problems, setProblems] = useState({});
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  // A coupon applies to the exact booking it was checked on; change the date,
+  // seats or how much to pay now and it needs checking again.
+  const [codeOpen, setCodeOpen] = useState(Boolean(initialCode));
+  const [code, setCode] = useState(initialCode);
+  const [offer, setOffer] = useState(null);
+  const [codeNote, setCodeNote] = useState("");
+  const offerKey = `${departure.id}|${sharingId}|${pickupId}|${travellers}|${payInFull}`;
+  const applied = offer && offer.key === offerKey ? offer : null;
+  const discount = applied?.discount ?? 0;
+
+  async function applyCode() {
+    if (!code.trim()) return;
+    setCodeNote("");
+    const res = await fetch("/api/offers/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, tripSlug: tour.slug, departureId: departure.id, sharingId, pickupId, travellers, payInFull }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.discount) {
+      setOffer({ key: offerKey, code: data.code, discount: data.discount });
+      setCodeNote(data.capped ? "Applied. This trip gets the most this code allows." : "");
+    } else {
+      setOffer(null);
+      setCodeNote(data.message ?? "That code didn't work.");
+    }
+  }
 
   async function book(event) {
     event.preventDefault();
@@ -47,6 +75,7 @@ export default function OnlineCheckout({
         phone: form.get("phone"),
         email: form.get("email"),
         payInFull,
+        coupon: applied?.code ?? undefined,
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -123,6 +152,28 @@ export default function OnlineCheckout({
           {problems.email}
         </p>
       )}
+      {codeOpen ? (
+        <div className="flex flex-col gap-1">
+          <div className="flex gap-2">
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              placeholder="Offer code"
+              autoCapitalize="characters"
+              className={`${field} border-paper-line-strong`}
+            />
+            <button type="button" onClick={applyCode} className="shrink-0 rounded-xl bg-paper-dim px-4 text-[13px] font-bold text-paper-text ring-1 ring-paper-line-strong active:scale-95">
+              Apply
+            </button>
+          </div>
+          {applied && <p className="text-[12.5px] font-semibold text-accent-deep">{applied.code}: {money(applied.discount)} off</p>}
+          {codeNote && <p className="text-[12px] text-paper-text-muted">{codeNote}</p>}
+        </div>
+      ) : (
+        <button type="button" onClick={() => setCodeOpen(true)} className="self-start text-[12.5px] font-semibold text-accent-deep">
+          Have an offer code?
+        </button>
+      )}
       {message && (
         <p
           role="alert"
@@ -136,7 +187,7 @@ export default function OnlineCheckout({
         disabled={busy}
         className="mt-1 w-full rounded-xl bg-accent px-6 py-4 text-[15px] font-bold text-white transition-transform active:scale-[0.99] disabled:opacity-60"
       >
-        {busy ? "Keeping your seats…" : `Pay ${money(payInFull ? total : advance)} and book`}
+        {busy ? "Keeping your seats…" : `Pay ${money((payInFull ? total : advance) - discount)} and book`}
       </button>
       <p className="text-center text-[11.5px] leading-relaxed text-paper-text-faint">
         Your {travellers === 1 ? "seat is" : "seats are"} kept for{" "}

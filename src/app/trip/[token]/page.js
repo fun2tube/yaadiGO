@@ -141,12 +141,18 @@ export default async function TicketPage({ params, searchParams }) {
               {formatRupees(booking.total)}
             </dd>
           </div>
+          {hold.discount > 0 && (
+            <div className="flex justify-between">
+              <dt className="text-paper-text-muted">Code {hold.couponCode}</dt>
+              <dd className="font-semibold text-accent-deep">−{formatRupees(hold.discount)}</dd>
+            </div>
+          )}
           <div className="flex justify-between">
             <dt className="text-paper-text-muted">
               {paid ? "Paid" : "Booking amount"}
             </dt>
             <dd className="font-semibold text-paper-text">
-              {formatRupees(paid ? (booking.collected ?? 0) : booking.advance)}
+              {formatRupees(paid ? (booking.collected ?? 0) - (hold.offerRecordedAt ? hold.discount ?? 0 : 0) : (booking.advance ?? 0) - (hold.discount ?? 0))}
             </dd>
           </div>
           <div className="flex justify-between">
@@ -173,7 +179,7 @@ export default async function TicketPage({ params, searchParams }) {
             token={token}
             expiresAt={hold.expiresAt}
             payUrl={hold.payUrl}
-            amountLabel={formatRupees(booking.advance)}
+            amountLabel={formatRupees((hold.payInFull ? booking.total : booking.advance) - (hold.discount ?? 0))}
             testPay={pay === "test" && testPaymentsOn()}
           />
         )}

@@ -12,6 +12,8 @@ import { getTrips, getDestinations } from "@/lib/cms/catalogue";
 import { siteProof } from "@/lib/proof";
 import { vibesFor } from "@/lib/site/trip-picks";
 import { slimTrip, slimDestination } from "@/lib/site/slim-trips";
+import { PromoStrip } from "@/components/site/offers-strip";
+import { livePromos } from "@/lib/offers";
 
 // The plan behind this page (Dec 2026, after the owner said the first redesign
 // still looked like the old site): the chat is the front door, the departures
@@ -54,7 +56,7 @@ export default async function Home() {
   const layout = await getPublishedLayout("/");
   if (layout) return <BuiltHome layout={layout} />;
 
-  const [groupTours, destinations] = await Promise.all([getTrips(), getDestinations()]);
+  const [groupTours, destinations, promos] = await Promise.all([getTrips(), getDestinations(), livePromos().catch(() => [])]);
   const trips = groupTours.map(slimTrip).filter((t) => t.departures.length);
   const dests = destinations.map(slimDestination);
   const vibes = vibesFor(groupTours)
@@ -128,6 +130,8 @@ export default async function Home() {
             <TripChat trips={trips} destinations={dests} variant="hero" />
           </div>
         </section>
+
+        <PromoStrip promos={promos} />
 
         {/* 2 — The board: dates you can leave on, like show times. */}
         <section id="departures" className="scroll-mt-20 px-4 py-12 sm:px-6 lg:py-16">
