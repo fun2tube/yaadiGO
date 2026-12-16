@@ -1,3 +1,4 @@
+import { getSiteSettings } from "@/lib/cms/site-settings";
 import { toEmbed, videosFor } from "@/lib/video";
 
 /**
@@ -21,8 +22,9 @@ import { toEmbed, videosFor } from "@/lib/video";
  * broken.
  */
 
-export default function SocialVideo({ tripSlug, heading = "On the trip", limit = 4 }) {
-  const videos = videosFor(tripSlug)
+export default async function SocialVideo({ tripSlug, heading = "On the trip", limit = 4 }) {
+  const { reels } = await getSiteSettings();
+  const videos = videosFor(reels, tripSlug)
     .map((video) => ({ ...video, embed: toEmbed(video.url) }))
     // A link we cannot embed is dropped rather than rendered as a broken
     // frame — the section simply does not appear.

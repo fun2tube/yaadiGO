@@ -1,5 +1,3 @@
-import { VIDEOS } from "@/lib/site";
-
 /**
  * Turning a pasted social link into something the site can play.
  *
@@ -44,7 +42,7 @@ export function toEmbed(url) {
   return null;
 }
 
-/** The videos for a trip, or the general ones when no slug is given. */
-export function videosFor(tripSlug) {
-  return VIDEOS.filter((video) => (tripSlug ? video.trip === tripSlug : !video.trip));
+/** The reels for a trip, or the home-page ones when no slug is given. */
+export function videosFor(videos, tripSlug) {
+  return (videos ?? []).filter((video) => (tripSlug ? video.trip === tripSlug : !video.trip));
 }

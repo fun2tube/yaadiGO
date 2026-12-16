@@ -14,6 +14,7 @@ import {
   StarIcon,
   HotelIcon,
   GridIcon,
+  ShieldIcon,
 } from "@/components/icons";
 
 /**
@@ -52,6 +53,7 @@ export const TABS = [
   { href: "/admin/reports", label: "Reports", Icon: PulseIcon, permission: "reports.read" },
   { href: "/admin/traffic", label: "Traffic", Icon: LinkIcon, permission: "reports.read" },
   { href: "/admin/team", label: "Team", Icon: UsersIcon, permission: "team.read" },
+  { href: "/admin/settings", label: "Site settings", Icon: ShieldIcon, permission: "content.read", alsoPermission: ["content.write"] },
 ];
 
 /**
@@ -71,7 +73,7 @@ export const GROUPS = [
   },
   { label: "Website", hrefs: ["/admin/pages", "/admin/blog", "/admin/media"] },
   { label: "Reports", hrefs: ["/admin/reports", "/admin/traffic"] },
-  { label: "Settings", hrefs: ["/admin/team"] },
+  { label: "Settings", hrefs: ["/admin/team", "/admin/settings"] },
 ];
 
 /** Split a list of tabs into the groups above, dropping empty groups. */

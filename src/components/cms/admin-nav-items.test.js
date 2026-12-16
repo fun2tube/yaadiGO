@@ -31,6 +31,7 @@ describe("admin menu groups", () => {
       "/admin/reports": "reports.read",
       "/admin/traffic": "reports.read",
       "/admin/team": "team.read",
+      "/admin/settings": "content.read|content.write",
     });
   });
 

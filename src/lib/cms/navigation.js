@@ -20,47 +20,65 @@ import { listRecords, upsertBy } from "@/lib/cms/records";
 
 export const NAVIGATION = "navigation";
 
-/** The coded default. Mirrors NAV_LINKS in site-nav-client.js. */
-// Leisure products only, one name each (docs/design/homepage-content-
-// strategy.md). Corporate is a separate audience: it is linked as "For
-// Corporate" on the right of the bar and in the footer, not listed here.
+/** The coded default. The header shows the booking modes as tabs and the
+ * rest of these in its More sheet; Blog and Corporate also sit on the bar
+ * itself on wide screens (site-nav-client.js). */
 export const DEFAULT_LINKS = [
   { href: "/group-tours", label: "Group Tours", mega: true },
   { href: "/customized-tours", label: "Customized Tours" },
   { href: "/plan", label: "AI Planner" },
-  { href: "/blog", label: "Journal" },
+  { href: "/blog", label: "Blog" },
+  { href: "/corporate", label: "Corporate" },
 ];
 
 /** Extra entries the phone menu shows below the main ones. */
 export const DEFAULT_MOBILE_EXTRA = [
+  { href: "/offers", label: "Offers" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
-  // On a phone the bar's "For Corporate" link has nowhere to go, so the
-  // corporate landing page is listed here instead.
-  { href: "/corporate", label: "For Corporate" },
 ];
 
-
-/** The coded footer columns. Mirrors COLUMNS in site-footer.js. */
+/** The coded footer columns. The footer adds a "Popular trips" column of its
+ * own, built from the live catalogue, before these. */
 export const DEFAULT_FOOTER = [
   {
-    title: "Travel",
+    title: "Plan & book",
     links: [
-      { href: "/group-tours", label: "Group Tours" },
-      { href: "/customized-tours", label: "Customized Tours" },
-      { href: "/plan", label: "AI Trip Planner" },
+      { href: "/group-tours", label: "Group trips" },
+      { href: "/customized-tours", label: "Custom trip" },
+      { href: "/plan", label: "AI trip planner" },
+      { href: "/offers", label: "Offers" },
+      { href: "/my-trips", label: "My tickets" },
     ],
   },
   {
-    title: "Business",
-    links: [{ href: "/corporate", label: "Corporate trips & MICE" }],
+    title: "For business",
+    links: [
+      { href: "/corporate", label: "Corporate trips & MICE" },
+      { href: "/corporate?for=offsite", label: "Team offsites" },
+      { href: "/corporate?for=desk", label: "Corporate travel desk" },
+      { href: "/partner/join", label: "Sell trips on YaadiGo" },
+      { href: "/partner/login", label: "Partner login" },
+    ],
+  },
+  {
+    title: "Read",
+    links: [
+      { href: "/blog", label: "Blog" },
+      { href: "/blog?c=trending", label: "Trending" },
+      { href: "/blog?c=stories", label: "Stories" },
+      { href: "/blog?c=journals", label: "Travel journals" },
+      { href: "/blog?c=guides", label: "Guides" },
+    ],
   },
   {
     title: "Company",
     links: [
-      { href: "/about", label: "About" },
-      { href: "/blog", label: "Journal" },
+      { href: "/about", label: "About YaadiGo" },
       { href: "/contact", label: "Contact" },
+      { href: "/terms", label: "Terms of use" },
+      { href: "/privacy", label: "Privacy policy" },
+      { href: "/refunds", label: "Cancellations & refunds" },
     ],
   },
 ];

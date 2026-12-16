@@ -18,6 +18,7 @@ import {
 import BrandLogo from "./brand-logo";
 import { useConcierge } from "./concierge/concierge-provider";
 import NavMegaMenu from "./nav-mega-menu";
+import SocialIcon, { SocialLinks } from "./social-icons";
 import { CORPORATE_URL } from "@/lib/site";
 
 /**
@@ -38,10 +39,17 @@ const MODES = [
 
 const MORE_LINKS = [
   { href: "/plan", label: "AI Planner" },
-  { href: "/blog", label: "Journal" },
+  { href: "/blog", label: "Blog" },
+  { href: "/corporate", label: "Corporate" },
+  { href: "/offers", label: "Offers" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
-  { href: "/corporate", label: "For Corporate" },
+];
+
+// Shown on the bar itself on wide screens, beside the booking modes.
+const BAR_LINKS = [
+  { href: "/blog", label: "Blog" },
+  { href: "/corporate", label: "Corporate" },
 ];
 
 const MORE_ICONS = {
@@ -50,6 +58,7 @@ const MORE_ICONS = {
   "/about": UsersIcon,
   "/contact": ChatIcon,
   "/corporate": BriefcaseIcon,
+  "/offers": SparkleIcon,
 };
 
 // Shown in turn in the empty search box, so the box says what it can do.
@@ -61,7 +70,7 @@ const EXAMPLES = [
   "Honeymoon in Kashmir",
 ];
 
-export default function SiteNavClient({ trips, links, mobileLinks, edited }) {
+export default function SiteNavClient({ trips, links, mobileLinks, edited, socials = [] }) {
   const pathname = usePathname() || "/";
   const router = useRouter();
   const { openPanel } = useConcierge();
@@ -208,6 +217,24 @@ export default function SiteNavClient({ trips, links, mobileLinks, edited }) {
             })}
           </nav>
 
+          <div className="hidden items-center gap-1 xl:flex">
+            {BAR_LINKS.map(({ href, label }) => {
+              const active = pathname === href || pathname.startsWith(`${href}/`);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  className={`rounded-full px-3 py-2 text-[14px] font-bold transition-colors ${
+                    active ? "bg-white text-[#00390a] shadow-sm" : "text-[#00390a] hover:bg-white"
+                  }`}
+                >
+                  {label}
+                </Link>
+              );
+            })}
+          </div>
+
           {/* Type the trip, Yaadi finds it. */}
           <div className="flex min-w-0 flex-1 justify-end lg:justify-center">
             {showAsk && (
@@ -238,6 +265,18 @@ export default function SiteNavClient({ trips, links, mobileLinks, edited }) {
             )}
           </div>
 
+          {socials[0] && (
+            <a
+              href={socials[0].url}
+              target="_blank"
+              rel="noopener noreferrer me"
+              aria-label={`YaadiGo on ${socials[0].label}`}
+              className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full border border-paper-line bg-white text-[#00390a] transition-colors hover:border-[#0b6b25] sm:flex"
+            >
+              <SocialIcon network={socials[0].key} size={18} />
+            </a>
+          )}
+
           <div className="relative shrink-0">
             <button
               type="button"
@@ -265,6 +304,7 @@ export default function SiteNavClient({ trips, links, mobileLinks, edited }) {
                 <MoreSheet
                   modes={modes}
                   links={moreLinks}
+                  socials={socials}
                   onClose={() => setMore(false)}
                   onAsk={() => {
                     setMore(false);
@@ -306,7 +346,7 @@ export default function SiteNavClient({ trips, links, mobileLinks, edited }) {
  * under the bar as a card and also carries the modes, so nothing is lost
  * when the mode switch is hidden.
  */
-function MoreSheet({ modes, links, onClose, onAsk }) {
+function MoreSheet({ modes, links, socials, onClose, onAsk }) {
   return (
     <div className="fixed inset-x-3 top-[4.5rem] z-50 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-3xl border border-paper-line bg-white p-3 shadow-2xl shadow-[#00390a]/15 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[340px]">
       <div className="grid grid-cols-3 gap-2 lg:hidden">
@@ -350,6 +390,13 @@ function MoreSheet({ modes, links, onClose, onAsk }) {
         </span>
         <ChevronIcon size={14} />
       </button>
+
+      {socials.length > 0 && (
+        <div className="mt-2 flex items-center justify-between rounded-2xl bg-[#f7f5ef] px-4 py-2.5">
+          <span className="text-[13px] font-bold text-[#00390a]">Follow the trips</span>
+          <SocialLinks links={socials} size={19} linkClassName="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#00390a]" />
+        </div>
+      )}
 
       {!links.some((l) => l.href === "/corporate") && (
         <a

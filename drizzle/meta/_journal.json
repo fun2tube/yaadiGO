@@ -169,6 +169,13 @@
       "when": 1797440001000,
       "tag": "0023_lead_market_flow",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797440002000,
+      "tag": "0024_staff_roles",
+      "breakpoints": true
     }
   ]
 }

@@ -1,84 +1,74 @@
 import Link from "next/link";
 import { getNavigation } from "@/lib/cms/navigation";
+import { getTrips } from "@/lib/cms/catalogue";
+import { getSiteSettings } from "@/lib/cms/site-settings";
+import { addressLines, contactFrom, socialLinks } from "@/lib/site-settings-shared";
+import { ORG_LEGAL_NAME } from "@/lib/site";
 import { ChevronIcon, SparkleIcon, WhatsAppIcon, ChatIcon } from "./icons";
+import { SocialLinks } from "./social-icons";
 import NeuralField from "./neural-field";
 import DeskStatus from "./desk-status";
-import {
-  ORG_LEGAL_NAME,
-  CONTACT,
-  CORPORATE_URL,
-  REGISTRATION,
-  SOCIAL,
-  formattedAddress,
-  quickEnquiryHref,
-  whatsappLink,
-} from "@/lib/site";
 
-const COLUMNS = [
-  {
-    index: "01",
-    title: "Travel",
-    links: [
-      { href: "/group-tours", label: "Group Tours" },
-      { href: "/customized-tours", label: "Customized Tours" },
-      { href: "/plan", label: "AI Trip Planner" },
-    ],
-  },
-  {
-    index: "02",
-    title: "Business",
-    links: [
-      { href: "/corporate", label: "Corporate trips & MICE" },
-      { href: CORPORATE_URL, label: "For Corporate" },
-    ],
-  },
-  {
-    index: "03",
-    title: "Company",
-    links: [
-      { href: "/about", label: "About" },
-      { href: "/blog", label: "Journal" },
-      { href: "/contact", label: "Contact" },
-    ],
-  },
-];
+const linkClass = "link-underline text-[14px] font-medium text-ink-text-muted transition-colors hover:text-ink-text";
+const headClass = "flex items-baseline gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-text-faint";
+
+function FooterLink({ href, label, external }) {
+  return external ? (
+    <a href={href} className={linkClass}>
+      {label}
+    </a>
+  ) : (
+    <Link href={href} className={linkClass}>
+      {label}
+    </Link>
+  );
+}
 
 /**
- * Columns come from the CMS when somebody has edited them, and from COLUMNS
- * above when nobody has — the same fallback rule as the menu and every other
- * editable thing here.
+ * The footer: one more chance to start a trip, then every way into the site.
+ *
+ * "Popular trips" is built from the live catalogue, so the footer links to
+ * real trip pages (good for Google too) and an unpublished trip drops out by
+ * itself. The other columns are the editable menu (Admin → Pages → Menu).
+ * Business details, socials and the "Recognised by" logos come from Site
+ * settings; anything not filled in there is left out rather than invented.
  */
 export default async function SiteFooter() {
-  const { footer } = await getNavigation();
-  const columns = footer?.length ? footer : COLUMNS;
-
-  // Anything unset in lib/site.js is skipped rather than rendered as a
-  // bracketed placeholder — see the TODOs there.
-  const address = formattedAddress();
-  const quickHref = quickEnquiryHref("Hi YaadiGo — I'd like help planning a trip.");
-  const isWhatsApp = Boolean(whatsappLink(""));
-  const socials = Object.entries(SOCIAL).filter(([, url]) => url);
+  const [{ footer }, trips, settings] = await Promise.all([getNavigation(), getTrips(), getSiteSettings()]);
+  const contact = contactFrom(settings);
+  const address = addressLines(settings);
+  const socials = socialLinks(settings);
+  const logos = settings.logos.filter((l) => l.on && l.image && l.proof);
+  const { cin, gstin, hours } = settings.business;
+  const whatsapp = contact.whatsapp
+    ? `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent("Hi YaadiGo, I'd like help planning a trip.")}`
+    : null;
+  const popular = trips.slice(0, 7);
 
   return (
     <footer className="relative overflow-hidden bg-ink">
       <NeuralField density={0.55} linkDistance={170} />
 
       <div className="relative mx-auto max-w-6xl px-6 pt-16 sm:px-10 sm:pt-20">
-        {/* Closing CTA — the footer's job is one more chance to convert, so it
-            leads rather than trailing behind a wall of links. */}
-        <div
-          data-reveal
-          className="flex flex-col justify-between gap-7 border-b border-ink-line pb-12 lg:flex-row lg:items-end"
-        >
+        <div data-reveal className="flex flex-col justify-between gap-7 border-b border-ink-line pb-12 lg:flex-row lg:items-end">
           <div>
             <DeskStatus />
             <h2 className="mt-4 max-w-xl font-display text-[30px] font-bold leading-[1.1] tracking-tight text-ink-text sm:text-[44px]">
               Tell us where you want to go.
             </h2>
             <p className="mt-3 max-w-md text-[14.5px] leading-relaxed text-ink-text-muted">
-              Same-day first response in business hours. A person replies — the AI just does the
-              drafting.
+              Same-day first response in business hours. A person replies — the AI just does the drafting.
             </p>
+            {socials.length > 0 && (
+              <div className="mt-5 flex items-center gap-3">
+                <span className="text-[13px] font-semibold text-ink-text-muted">Follow the trips</span>
+                <SocialLinks
+                  links={socials}
+                  size={18}
+                  linkClassName="flex h-9 w-9 items-center justify-center rounded-full border border-ink-line-strong text-ink-text transition-colors hover:border-[#ffb21f] hover:text-[#ffb21f]"
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row">
@@ -90,134 +80,106 @@ export default async function SiteFooter() {
               <ChevronIcon size={14} className="transition-transform group-hover:translate-x-1" />
             </Link>
             <a
-              href={quickHref}
-              {...(isWhatsApp ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+              href={whatsapp ?? "/contact#enquire"}
+              {...(whatsapp ? { target: "_blank", rel: "noopener noreferrer" } : {})}
               className="flex items-center justify-center gap-2 rounded-xl border border-ink-line-strong px-6 py-3.5 text-[14.5px] font-bold text-ink-text transition-colors hover:border-accent"
             >
-              {isWhatsApp ? <WhatsAppIcon size={16} /> : <ChatIcon size={16} />}
-              {isWhatsApp ? "WhatsApp" : "Quick enquiry"}
+              {whatsapp ? <WhatsAppIcon size={16} /> : <ChatIcon size={16} />}
+              {whatsapp ? "WhatsApp" : "Quick enquiry"}
             </a>
           </div>
         </div>
 
-        {/* Link columns, indexed. */}
-        <div className="grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
-          {columns.map((column) => (
-            <div key={column.title} data-reveal className="flex flex-col gap-4">
-              <span className="flex items-baseline gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-text-faint">
-                <span className="text-accent-bright">{column.index}</span>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 py-12 md:grid-cols-3 lg:grid-cols-6">
+          {popular.length > 0 && (
+            <nav aria-label="Popular trips" data-reveal className="col-span-2 flex flex-col gap-4 md:col-span-1">
+              <span className={headClass}>
+                <span className="text-accent-bright">01</span>
+                Popular trips
+              </span>
+              <div className="flex flex-col items-start gap-2.5">
+                {popular.map((t) => (
+                  <FooterLink key={t.slug} href={`/group-tours/${t.slug}`} label={t.title} />
+                ))}
+                <Link href="/group-tours" className="text-[13px] font-bold text-[#ffb21f]">
+                  All trips →
+                </Link>
+              </div>
+            </nav>
+          )}
+
+          {footer.map((column, i) => (
+            <nav key={column.title} aria-label={column.title} data-reveal className="flex flex-col gap-4">
+              <span className={headClass}>
+                <span className="text-accent-bright">{String(i + 2).padStart(2, "0")}</span>
                 {column.title}
               </span>
               <div className="flex flex-col items-start gap-2.5">
-                {column.links.map((link) =>
-                  link.external ? (
-                    <a
-                      key={link.href}
-                      href={link.href}
-                      className="link-underline text-[14px] font-medium text-ink-text-muted transition-colors hover:text-ink-text"
-                    >
-                      {link.label}
-                    </a>
-                  ) : (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      className="link-underline text-[14px] font-medium text-ink-text-muted transition-colors hover:text-ink-text"
-                    >
-                      {link.label}
-                    </Link>
-                  )
-                )}
+                {column.links.map((link) => (
+                  <FooterLink key={link.href} {...link} />
+                ))}
               </div>
-            </div>
+            </nav>
           ))}
 
-          <div data-reveal className="flex flex-col gap-4">
-            <span className="flex items-baseline gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-text-faint">
-              <span className="text-accent-bright">04</span>
+          <div data-reveal className="col-span-2 flex flex-col gap-4 md:col-span-1">
+            <span className={headClass}>
+              <span className="text-accent-bright">{String(footer.length + 2).padStart(2, "0")}</span>
               Reach us
             </span>
             <div className="flex flex-col items-start gap-2.5">
-              <a
-                href={`mailto:${CONTACT.corporateEmail}`}
-                className="link-underline text-[14px] font-medium text-ink-text-muted transition-colors hover:text-ink-text"
-              >
-                {CONTACT.corporateEmail}
-              </a>
-              {CONTACT.email && (
-                <a
-                  href={`mailto:${CONTACT.email}`}
-                  className="link-underline text-[14px] font-medium text-ink-text-muted transition-colors hover:text-ink-text"
-                >
-                  {CONTACT.email}
-                </a>
-              )}
-              {CONTACT.phone && (
-                <a
-                  href={`tel:${CONTACT.phoneHref ?? CONTACT.phone}`}
-                  className="link-underline text-[14px] font-medium text-ink-text-muted transition-colors hover:text-ink-text"
-                >
-                  {CONTACT.phone}
-                </a>
-              )}
+              {contact.phone && <a href={`tel:${contact.phoneHref}`} className={linkClass}>{contact.phone}</a>}
+              {contact.email && <a href={`mailto:${contact.email}`} className={linkClass}>{contact.email}</a>}
+              {contact.corporateEmail && <a href={`mailto:${contact.corporateEmail}`} className={linkClass}>{contact.corporateEmail}</a>}
+              {hours && <span className="text-[13px] text-ink-text-faint">{hours}</span>}
               {address && (
-                <span className="text-[13px] leading-relaxed text-ink-text-faint">
+                <address className="text-[13px] not-italic leading-relaxed text-ink-text-faint">
                   {address.map((line) => (
-                    <span key={line} className="block">
-                      {line}
-                    </span>
+                    <span key={line} className="block">{line}</span>
                   ))}
-                </span>
-              )}
-              {socials.length > 0 && (
-                <div className="mt-1 flex gap-3">
-                  {socials.map(([name, url]) => (
-                    <a
-                      key={name}
-                      href={url}
-                      className="font-mono text-[11px] uppercase tracking-wider text-ink-text-faint transition-colors hover:text-accent-bright"
-                    >
-                      {name}
-                    </a>
-                  ))}
-                </div>
+                </address>
               )}
             </div>
           </div>
         </div>
 
-        {/* Legal strip */}
+        {logos.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-ink-line py-6">
+            <span className={headClass}>Recognised by</span>
+            {logos.map((l) => {
+              // eslint-disable-next-line @next/next/no-img-element
+              const img = <img src={l.image} alt={l.name} title={l.proof} loading="lazy" className="h-9 w-auto rounded bg-white/95 p-1" />;
+              return l.link ? (
+                <a key={l.name} href={l.link} target="_blank" rel="noopener noreferrer">{img}</a>
+              ) : (
+                <span key={l.name}>{img}</span>
+              );
+            })}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-ink-line py-6">
           <span className="font-mono text-[11px] text-ink-text-faint">
             © {new Date().getFullYear()} {ORG_LEGAL_NAME}
-            {REGISTRATION.cin && <> · CIN {REGISTRATION.cin}</>}
-            {REGISTRATION.gstin && <> · GSTIN {REGISTRATION.gstin}</>}
+            {cin && <> · CIN {cin}</>}
+            {gstin && <> · GSTIN {gstin}</>}
           </span>
-          <div className="flex gap-5">
-            <Link
-              href="/privacy"
-              className="link-underline font-mono text-[11px] text-ink-text-faint transition-colors hover:text-ink-text"
-            >
-              Privacy
-            </Link>
-            <Link
-              href="/terms"
-              className="link-underline font-mono text-[11px] text-ink-text-faint transition-colors hover:text-ink-text"
-            >
-              Terms
-            </Link>
-            <Link
-              href="/credits"
-              className="link-underline font-mono text-[11px] text-ink-text-faint transition-colors hover:text-ink-text"
-            >
-              Photo credits
-            </Link>
+          <div className="flex flex-wrap gap-5">
+            {[
+              ["/privacy", "Privacy"],
+              ["/terms", "Terms"],
+              ["/refunds", "Refunds"],
+              ["/cookies", "Cookies"],
+              ["/credits", "Photo credits"],
+            ].map(([href, label]) => (
+              <Link key={href} href={href} className="link-underline font-mono text-[11px] text-ink-text-faint transition-colors hover:text-ink-text">
+                {label}
+              </Link>
+            ))}
           </div>
         </div>
       </div>
 
-      {/* Oversized wordmark, cropped by the bottom edge. Decorative, so it is
-          hidden from assistive tech and clipped rather than scrolled to. */}
       <div aria-hidden="true" className="relative select-none overflow-hidden">
         <p className="-mb-[0.22em] translate-y-[0.06em] text-center font-display text-[22vw] font-bold leading-[0.8] tracking-tighter text-ink-text/[0.06]">
           YaadiGo

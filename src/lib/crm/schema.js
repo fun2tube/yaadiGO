@@ -163,6 +163,26 @@ export const ROLES = {
     blurb: "Invoices, payments and refunds. Cannot change a lead or a price.",
     permissions: ["invoices.read", "invoices.write", "bookings.read", "reports.read"],
   },
+  /**
+   * Marketing: the website, the blog, reels, offers and how leads come in.
+   * Reads leads to see which campaigns work; never prices or bookings.
+   */
+  marketing: {
+    value: "marketing",
+    label: "Marketing",
+    blurb: "Website, blog, reels, offers and SEO. Sees leads and reports.",
+    permissions: ["content.read", "content.write", "catalogue.read", "leads.read", "reports.read"],
+  },
+  /**
+   * Business development: signs up partner agents and corporate clients, and
+   * works the leads that come with them.
+   */
+  bd: {
+    value: "bd",
+    label: "Business development",
+    blurb: "Partner agents, corporate clients and their leads.",
+    permissions: ["partners.read", "partners.write", "leads.read", "leads.write", "quotations.read", "catalogue.read", "reports.read"],
+  },
   manager: {
     value: "manager",
     label: "Manager",

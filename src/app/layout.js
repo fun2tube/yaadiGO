@@ -5,15 +5,10 @@ import AdminShell from "@/components/cms/admin-shell";
 import ServiceWorkerRegister from "@/components/sw-register";
 import { isAdmin } from "@/lib/cms/auth";
 import { describeStorage } from "@/lib/cms/store";
-import {
-  SITE_URL,
-  SITE_NAME,
-  ORG_LEGAL_NAME,
-  CONTACT,
-  ADDRESS,
-  socialProfiles,
-  quickEnquiryHref,
-} from "@/lib/site";
+import Script from "next/script";
+import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME } from "@/lib/site";
+import { getSiteSettings } from "@/lib/cms/site-settings";
+import { contactFrom, socialLinks } from "@/lib/site-settings-shared";
 
 // Fonts are loaded via a standard Google Fonts <link> (fetched by the
 // browser) rather than next/font/google, because next/font's build-time
@@ -35,7 +30,7 @@ export const viewport = {
   ],
 };
 
-export const metadata = {
+const baseMetadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default: "YaadiGo — Group Tours & Customized Trips, India and Abroad",
@@ -63,40 +58,74 @@ export const metadata = {
   },
 };
 
-// Built from lib/site.js so the structured data never advertises a phone
-// number or address the site itself doesn't show — unset fields are omitted.
-const organizationSchema = {
+/** Search engines get the verification codes and default description saved in admin. */
+export async function generateMetadata() {
+  const { seo } = await getSiteSettings();
+  return {
+    ...baseMetadata,
+    ...(seo.defaultDescription ? { description: seo.defaultDescription } : {}),
+    verification: {
+      ...(seo.googleVerification ? { google: seo.googleVerification } : {}),
+      ...(seo.bingVerification ? { other: { "msvalidate.01": seo.bingVerification } } : {}),
+    },
+  };
+}
+
+// Built from the saved site settings so the structured data never advertises
+// a phone number or address the site itself doesn't show; unset fields are
+// omitted.
+function organizationSchema(settings) {
+  const contact = contactFrom(settings);
+  const b = settings.business;
+  return {
+    "@context": "https://schema.org",
+    "@type": "TravelAgency",
+    "@id": `${SITE_URL}/#organization`,
+    name: SITE_NAME,
+    legalName: ORG_LEGAL_NAME,
+    url: SITE_URL,
+    // Google wants a raster logo, at least 112 px.
+    logo: `${SITE_URL}/brand/yaadigo-logo.png`,
+    image: `${SITE_URL}/opengraph-image`,
+    ...(contact.email ? { email: contact.email } : {}),
+    ...(contact.phoneHref ? { telephone: contact.phoneHref } : {}),
+    ...(b.street || b.locality
+      ? {
+          address: {
+            "@type": "PostalAddress",
+            ...(b.street ? { streetAddress: b.street } : {}),
+            ...(b.locality ? { addressLocality: b.locality } : {}),
+            ...(b.region ? { addressRegion: b.region } : {}),
+            ...(b.postalCode ? { postalCode: b.postalCode } : {}),
+            addressCountry: "IN",
+          },
+        }
+      : {}),
+    ...(b.gstin ? { taxID: b.gstin } : {}),
+    areaServed: "IN",
+    sameAs: socialLinks(settings).map((s) => s.url),
+  };
+}
+
+const websiteSchema = {
   "@context": "https://schema.org",
-  "@type": "TravelAgency",
-  name: SITE_NAME,
-  legalName: ORG_LEGAL_NAME,
+  "@type": "WebSite",
+  "@id": `${SITE_URL}/#website`,
   url: SITE_URL,
-  // Google wants a raster logo, at least 112 px.
-  logo: `${SITE_URL}/brand/yaadigo-logo.png`,
-  image: `${SITE_URL}/opengraph-image`,
-  ...(CONTACT.email ? { email: CONTACT.email } : {}),
-  ...(CONTACT.phoneHref ?? CONTACT.phone
-    ? { telephone: CONTACT.phoneHref ?? CONTACT.phone }
-    : {}),
-  ...(ADDRESS.street || ADDRESS.locality
-    ? {
-        address: {
-          "@type": "PostalAddress",
-          ...(ADDRESS.street ? { streetAddress: ADDRESS.street } : {}),
-          ...(ADDRESS.locality ? { addressLocality: ADDRESS.locality } : {}),
-          ...(ADDRESS.region ? { addressRegion: ADDRESS.region } : {}),
-          ...(ADDRESS.postalCode ? { postalCode: ADDRESS.postalCode } : {}),
-          addressCountry: ADDRESS.country,
-        },
-      }
-    : {}),
-  sameAs: socialProfiles(),
+  name: SITE_NAME,
+  publisher: { "@id": `${SITE_URL}/#organization` },
 };
 
 export default async function RootLayout({ children }) {
   // Gated on the server: a visitor never receives the admin bundle and
   // never learns the admin exists.
   const admin = await isAdmin();
+  const settings = await getSiteSettings();
+  const contact = contactFrom(settings);
+  const whatsappHref = contact.whatsapp
+    ? `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent("Hi YaadiGo, I'd like help planning a trip.")}`
+    : "/contact#enquire";
+  const { ga4Id, metaPixelId } = settings.seo;
 
   return (
     <html lang="en" className="h-full antialiased">
@@ -120,7 +149,7 @@ export default async function RootLayout({ children }) {
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify([organizationSchema(settings), websiteSchema]) }}
         />
       </head>
       <body className="min-h-full flex flex-col bg-paper text-ink font-body">
@@ -132,13 +161,24 @@ export default async function RootLayout({ children }) {
           {/* Customer-facing furniture: bottom tabs, WhatsApp, Yaadi.
               Excludes itself on /admin, where the CRM has its own tab bar and
               a customer enquiry button makes no sense. */}
-          <PublicChrome
-            whatsappHref={quickEnquiryHref(
-              "Hi YaadiGo — I'd like help planning a trip."
-            )}
-          />
+          <PublicChrome whatsappHref={whatsappHref} />
           {admin && <AdminShell storage={describeStorage()} />}
           <ServiceWorkerRegister />
+          {/* Tracking loads only once an ID is saved in Site settings, and
+              not for a signed-in admin, so staff clicks don't count as visits. */}
+          {ga4Id && !admin && (
+            <>
+              <Script src={`https://www.googletagmanager.com/gtag/js?id=${ga4Id}`} strategy="afterInteractive" />
+              <Script id="ga4" strategy="afterInteractive">
+                {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${ga4Id}');`}
+              </Script>
+            </>
+          )}
+          {metaPixelId && !admin && (
+            <Script id="meta-pixel" strategy="afterInteractive">
+              {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${metaPixelId}');fbq('track','PageView');`}
+            </Script>
+          )}
         </ConciergeProvider>
       </body>
     </html>

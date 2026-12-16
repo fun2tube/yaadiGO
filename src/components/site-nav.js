@@ -1,6 +1,8 @@
 import SiteNavClient from "./site-nav-client";
 import { getTrips } from "@/lib/cms/catalogue";
 import { getNavigation } from "@/lib/cms/navigation";
+import { getSiteSettings } from "@/lib/cms/site-settings";
+import { socialLinks } from "@/lib/site-settings-shared";
 
 /**
  * Server wrapper around the navigation.
@@ -16,6 +18,9 @@ import { getNavigation } from "@/lib/cms/navigation";
  * edits it.
  */
 export default async function SiteNav() {
-  const [trips, nav] = await Promise.all([getTrips(), getNavigation()]);
-  return <SiteNavClient trips={trips} links={nav.links} mobileLinks={nav.mobileLinks} edited={nav.edited} />;
+  const [trips, nav, settings] = await Promise.all([getTrips(), getNavigation(), getSiteSettings()]);
+  // Socials go down as plain { key, label, url }: the host rules in
+  // SOCIAL_NETWORKS are regexes and can't cross to the client.
+  const socials = socialLinks(settings).map(({ key, label, url }) => ({ key, label, url }));
+  return <SiteNavClient trips={trips} links={nav.links} mobileLinks={nav.mobileLinks} edited={nav.edited} socials={socials} />;
 }

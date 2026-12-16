@@ -54,7 +54,7 @@ import { sql, relations } from "drizzle-orm";
 
 // `accounts` was missing: the app offers an Accounts role (lib/crm/schema.js),
 // and inviting one would have been refused by Postgres (found 2026-10-14).
-export const roleEnum = pgEnum("role", ["admin", "manager", "sales", "ops", "accounts"]);
+export const roleEnum = pgEnum("role", ["admin", "manager", "sales", "ops", "accounts", "marketing", "bd"]);
 
 export const userStatusEnum = pgEnum("user_status", [
   "invited",

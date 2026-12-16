@@ -6,6 +6,7 @@ import Editable from "@/components/cms/editable";
 import BuiltPage from "@/components/builder/render";
 import TripChat from "@/components/site/trip-chat";
 import LeavingSoon from "@/components/site/leaving-soon";
+import SocialVideo from "@/components/social-video";
 import { getPublishedLayout } from "@/lib/cms/pages";
 import { getTrips, getDestinations } from "@/lib/cms/catalogue";
 import { siteProof } from "@/lib/proof";
@@ -163,6 +164,9 @@ export default async function Home() {
             </div>
           </div>
         </section>
+
+        {/* Reels picked in Site settings; the section is absent until there are some. */}
+        <SocialVideo heading="On the road with YaadiGo" limit={8} />
 
         {/* 4 — How booking works, as three ticket stubs. */}
         <section className="px-4 py-12 sm:px-6 lg:py-16">
