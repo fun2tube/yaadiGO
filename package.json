@@ -16,7 +16,8 @@
     "db:push": "drizzle-kit push",
     "db:setup": "node scripts/db-setup.mjs",
     "ai:doctor": "node scripts/ai-doctor.mjs",
-    "db:apply": "node scripts/apply-sql.mjs"
+    "db:apply": "node scripts/apply-sql.mjs",
+    "db:seed-sample": "node scripts/seed-sample.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.24.0",
