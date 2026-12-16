@@ -84,6 +84,10 @@ const ACTIVITY = {
   "booking.new": "Booking paid online",
   "payout.recorded": "Payout recorded",
   "payout.reversed": "Payout reversed",
+  "lead.bought": "Bought a lead",
+  "lead.credited": "Got credits back for a lead",
+  "techyaadi.interest": "Asked about a TechYaadi website and CRM",
+  "apikey.created": "Made an API key",
 };
 
 /** Indian mobiles are stored as typed; wa.me wants country code and digits only. */
@@ -126,6 +130,7 @@ export default async function PartnerPage({ params }) {
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <h1 className="font-grotesk text-[25px] font-extrabold leading-tight sm:text-[30px]">{agent.businessName}</h1>
           <Badge tone={status.tone}>{status.label}</Badge>
+          {agent.techyaadiInterestAt ? <Badge tone="info">Wants TechYaadi</Badge> : null}
         </div>
         <p className="mt-1 text-[13.5px] text-night-mute">
           {[agent.contactName, agent.city, agent.regions?.join(", "), agent.yearsInBusiness != null ? `${agent.yearsInBusiness} yrs in business` : null]

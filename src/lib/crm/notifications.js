@@ -185,6 +185,10 @@ export async function sendSmtpMail({ to, subject, text }) {
  */
 export async function deliverQueued(row) {
   if (!row?.channel) throw new Error("Outbox row has no channel");
+  if (row.channel === "webhook") {
+    const { deliverWebhook } = await import("@/lib/partners/techyaadi");
+    return deliverWebhook(row);
+  }
   const configured = row.channel === "email" ? emailConfigured() : whatsappConfigured();
   if (!configured) throw new Error(`No ${row.channel} provider configured`);
   return deliver(row.channel, row);

@@ -134,6 +134,13 @@
       "when": 1797440000000,
       "tag": "0018_wallet_journal",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797389434678,
+      "tag": "0019_techyaadi_link",
+      "breakpoints": true
     }
   ]
 }

@@ -88,9 +88,11 @@ export async function runOutbox({ now = Date.now(), limit = 50 } = {}) {
    */
   const channels = channelStatus();
   const usable = (row) =>
-    row.channel === "email"
-      ? Boolean(channels.email?.configured)
-      : Boolean(channels.whatsapp?.configured);
+    row.channel === "webhook"
+      ? true
+      : row.channel === "email"
+        ? Boolean(channels.email?.configured)
+        : Boolean(channels.whatsapp?.configured);
 
   const waiting = rows.filter((row) => isDue(row, now) && !usable(row));
   const due = rows.filter((row) => isDue(row, now) && usable(row)).slice(0, limit);

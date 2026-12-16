@@ -1189,6 +1189,8 @@ export const agents = pgTable(
 
     approvedAt: timestamp("approved_at", { withTimezone: true }),
     approvedByName: text("approved_by_name"),
+    // When the agent said they want a TechYaadi website and CRM. Null = not asked.
+    techyaadiInterestAt: timestamp("techyaadi_interest_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
@@ -1401,6 +1403,53 @@ export const agentPayouts = pgTable(
 // ---------------------------------------------------------------------------
 // Custom-trip leads sold to agents (marketplace phase 1, step 7)
 // ---------------------------------------------------------------------------
+
+/**
+ * Keys an agent's own systems (the TechYaadi CRM, or their own) use to read
+ * their YaadiGo bookings, leads and payouts. Only a SHA-256 of the key is
+ * kept; the key itself is shown once, when it is made.
+ */
+export const agentApiKeys = pgTable(
+  "agent_api_keys",
+  {
+    id: id(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    prefix: text("prefix").notNull(),
+    keyHash: text("key_hash").notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("agent_api_keys_hash_unique").on(t.keyHash), index("agent_api_keys_agent_idx").on(t.agentId)]
+);
+
+/**
+ * Where YaadiGo sends an agent's events (a booking, a payout, a lead), signed
+ * with HMAC-SHA256. One address per agent. The signing secret is stored
+ * encrypted with YAADIGO_SECRETS_KEY, because signing needs it back.
+ */
+export const agentWebhooks = pgTable(
+  "agent_webhooks",
+  {
+    id: id(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    secretEnc: text("secret_enc").notNull(),
+    status: text("status").notNull().default("active"), // active | paused
+    lastDeliveredAt: timestamp("last_delivered_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("agent_webhooks_agent_unique").on(t.agentId),
+    check("agent_webhooks_status", sql`${t.status} in ('active', 'paused')`),
+  ]
+);
 
 /**
  * An enquiry YaadiGo chose to sell rather than run itself. What agents see

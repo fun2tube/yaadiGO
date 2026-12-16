@@ -1,4 +1,7 @@
+import ConnectSystems from "@/components/partner/connect-systems";
 import SignOutButton from "@/components/partner/sign-out-button";
+import { databaseConfigured } from "@/db";
+import { listApiKeys, webhookFor, webhooksConfigured } from "@/lib/partners/techyaadi";
 import { Avatar, Badge, Card } from "@/components/pulse/ui";
 import { GST_STATUSES, formatPercent } from "@/lib/partners/agents";
 import { currentAgent } from "@/lib/partners/session";
@@ -21,6 +24,8 @@ function Row({ label, children }) {
 export default async function PartnerProfile() {
   const agent = await currentAgent();
   const status = statusMeta(agent.status);
+  const approved = agent.status === "approved";
+  const [keys, webhook] = approved && databaseConfigured() ? await Promise.all([listApiKeys(agent.id), webhookFor(agent.id)]) : [[], null];
 
   return (
     <>
@@ -53,6 +58,14 @@ export default async function PartnerProfile() {
           <p className="mt-1.5 whitespace-pre-line text-[14px] leading-relaxed">{agent.about}</p>
         </Card>
       ) : null}
+
+      <ConnectSystems
+        interestedAt={agent.techyaadiInterestAt ? new Date(agent.techyaadiInterestAt).toISOString() : null}
+        approved={approved}
+        keys={JSON.parse(JSON.stringify(keys))}
+        webhook={webhook ? JSON.parse(JSON.stringify(webhook)) : null}
+        webhooksOn={webhooksConfigured()}
+      />
 
       <p className="mt-4 px-1 text-[12.5px] leading-relaxed text-graphite-faint">
         To change these details or your commission, message the YaadiGo partner team.

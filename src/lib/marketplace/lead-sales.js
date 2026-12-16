@@ -308,6 +308,8 @@ export async function buyLead(agentId, listingId, { now = Date.now() } = {}) {
     actor: { name: "Partner app" },
   }).catch((error) => console.error("[leads] note not added", error));
   await emit("lead.bought", {
+    agentId,
+    purchaseId: result.purchase.id,
     summary: `${result.agent.businessName} bought the ${result.listing.destination} lead (${result.buyers} of ${result.listing.maxBuyers})`,
     href: `/admin/leads/${result.listing.leadId}`,
   }).catch((error) => console.error("[leads] purchase not announced", error));
@@ -355,6 +357,8 @@ export async function claimCredit(agentId, purchaseId, reason, { now = Date.now(
     return row;
   });
   await emit("lead.credited", {
+    agentId,
+    purchaseId: done.id,
     summary: `An agent got credits back for a lead: ${CREDIT_REASONS.find((r) => r.value === reason).label}`,
   }).catch((error) => console.error("[leads] credit back not announced", error));
   return done;
