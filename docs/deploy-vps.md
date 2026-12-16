@@ -89,6 +89,17 @@ Take one by hand before every update:
 ssh root@72.60.202.179 'bash /opt/yaadigo-os/deploy/setup-vps.sh backup'
 ```
 
+Off-server copy (off until set): put `BACKUP_REMOTE=<rclone destination>` in
+`/root/yaadigo-backup.env` (mode 600) and a passphrase in
+`/root/.yaadigo-backup-passphrase` (mode 600). Each night's dump and photo
+archive are then encrypted with gpg and copied there, and copies older than 14
+days are removed. Keep the passphrase somewhere other than the server too.
+
+Keep `YAADIGO_SECRETS_KEY` safe outside the server as well. Staff two-step
+sign-in secrets and partner webhook secrets are sealed with it; a restored
+database without the same key means every staff member sets up two-step
+sign-in again and every partner rotates their webhook secret.
+
 Restore (replaces the live data; take a fresh backup first):
 ```bash
 docker exec -i yaadigo-db pg_restore -U yaadigo -d yaadigo --clean --if-exists --no-owner < /root/yaadigo-backups/yaadigo-<date>.dump

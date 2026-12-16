@@ -37,6 +37,15 @@ LETSENCRYPT_EMAIL="${LETSENCRYPT_EMAIL:-info@yaadigo.com}"
 OLD_CONTAINER="${OLD_CONTAINER:-yaadigo-frontend}"
 BACKUP_DIR=/root/yaadigo-backups
 KEEP_DAYS=14
+# Off-server copy (optional, off until set). A backup on the same disk as the
+# database is lost with the server. Set both to turn it on:
+#   BACKUP_REMOTE           an rclone destination, e.g. "b2:yaadigo-backups"
+#   BACKUP_PASSPHRASE_FILE  root-only file holding the encryption passphrase
+# Copies are encrypted with gpg before they leave the box.
+# Or put them in /root/yaadigo-backup.env (mode 600), read here.
+[ -f /root/yaadigo-backup.env ] && . /root/yaadigo-backup.env
+BACKUP_REMOTE="${BACKUP_REMOTE:-}"
+BACKUP_PASSPHRASE_FILE="${BACKUP_PASSPHRASE_FILE:-/root/.yaadigo-backup-passphrase}"
 
 log() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 # The Hostinger box has the standalone docker-compose v2 binary, not the CLI
@@ -265,6 +274,26 @@ backup() {
   find "$BACKUP_DIR" -name '*.part' -mmin +60 -delete
   find "$BACKUP_DIR" -type f -mtime +"$KEEP_DAYS" -delete
   ls -lh "$dump" "$photos"
+  offsite "$dump" "$photos"
+}
+
+offsite() {
+  if [ -z "$BACKUP_REMOTE" ]; then
+    echo "off-server copy: off (set BACKUP_REMOTE to turn it on)"
+    return 0
+  fi
+  command -v rclone >/dev/null || { echo "off-server copy: rclone is not installed" >&2; return 1; }
+  command -v gpg >/dev/null || { echo "off-server copy: gpg is not installed" >&2; return 1; }
+  [ -s "$BACKUP_PASSPHRASE_FILE" ] || { echo "off-server copy: no passphrase at $BACKUP_PASSPHRASE_FILE" >&2; return 1; }
+  local file
+  for file in "$@"; do
+    gpg --batch --yes --pinentry-mode loopback --passphrase-file "$BACKUP_PASSPHRASE_FILE" \
+      --symmetric --cipher-algo AES256 -o "$file.gpg" "$file"
+    rclone copy "$file.gpg" "$BACKUP_REMOTE" && rm -f "$file.gpg"
+  done
+  # Keep the same number of days off the server as on it.
+  rclone delete --min-age "${KEEP_DAYS}d" "$BACKUP_REMOTE"
+  echo "off-server copy: sent to $BACKUP_REMOTE"
 }
 
 # Restores the newest dump into a scratch database and compares every table's

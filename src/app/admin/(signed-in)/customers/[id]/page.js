@@ -5,6 +5,8 @@ import { getCustomerDossier } from "@/lib/crm/customers";
 import { whatsappTo } from "@/lib/crm/messages";
 import { userCan, money, LEAD_STAGES, QUOTE_STATUSES, BOOKING_STAGES, TONE_CLASSES } from "@/lib/crm/schema";
 import CustomerEditor from "@/components/cms/customer-editor";
+import EventTimeline from "@/components/cms/event-timeline";
+import { timelineForMany } from "@/lib/crm/events";
 import { WhatsAppIcon } from "@/components/icons";
 
 export const metadata = { title: "Customer" };
@@ -43,6 +45,7 @@ export default async function CustomerPage({ params }) {
   if (!userCan(user, "team.read") && !dossier.ownerIds.includes(user.id)) redirect("/admin/customers");
 
   const { customer: c, leads, quotations, bookings, totals } = dossier;
+  const history = await timelineForMany({ leadIds: leads.map((l) => l.id), bookingIds: bookings.map((b) => b.id) });
   const quotesByLead = new Map();
   for (const q of quotations) quotesByLead.set(q.leadId, [...(quotesByLead.get(q.leadId) ?? []), q]);
   const bookingsByLead = new Map();
@@ -125,6 +128,8 @@ export default async function CustomerPage({ params }) {
           </ul>
         )}
       </section>
+
+      <EventTimeline events={history} title="Everything that happened" />
 
       {userCan(user, "leads.write") ? (
         <section className="mt-6">

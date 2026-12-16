@@ -148,10 +148,11 @@ const TABLES = {
   },
   // One snapshot per publish, so a booking can point at what it was sold on.
   tripVersions: { table: schema.tripVersions, money: {}, dates: ["publishedAt"] },
-  // Phase 2 inventory. A hold keeps seats off sale for a lead for 48 hours;
-  // the waitlist collects names on sold-out batches. Both are written only
-  // under the trip's lock (lib/cms/seats.js).
-  seatHolds: { table: schema.documents, money: {}, dates: [], document: true, keyField: "ref" },
+  // Phase 2 inventory. Holds keep seats off sale (a real table since
+  // 2026-12-15, so seat and money rules are enforced by Postgres); the
+  // waitlist collects names on sold-out batches. Both are written only under
+  // the trip's lock (lib/cms/seats.js).
+  seatHolds: { table: schema.seatHolds, money: {}, dates: ["expiresAt", "releasedAt", "convertedAt"] },
   waitlist: { table: schema.documents, money: {}, dates: [], document: true, keyField: "ref" },
   // The photo library (lib/media-library.js): uploaded hotel, trip and
   // activity photographs. The bytes live in object storage; this is the

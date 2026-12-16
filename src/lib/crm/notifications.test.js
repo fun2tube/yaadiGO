@@ -39,6 +39,12 @@ vi.mock("@/lib/crm/events", () => ({
   on: (type, handler) => handlers.set(type, handler),
 }));
 
+vi.mock("@/lib/partners/agents", () => ({
+  getAgent: vi.fn(async (id) =>
+    id === "a1" ? { id, status: "approved", businessName: "Himalayan Trails", phone: "9810000001", email: "ravi@example.com" } : null
+  ),
+}));
+
 vi.mock("nodemailer", () => ({
   default: {
     createTransport: () => ({
@@ -98,5 +104,44 @@ describe("team email alerts", () => {
     });
     expect(sent).toHaveLength(0);
     expect(store.notifications.length).toBeGreaterThan(0);
+  });
+});
+
+describe("partner agents", () => {
+  it("get the agent message by WhatsApp and email, and staff are not told", async () => {
+    await handlers.get("payout.recorded")({
+      type: "payout.recorded",
+      payload: { agentId: "a1", agentMessage: "YaadiGo sent you ₹3,000 for Chopta." },
+    });
+    expect(store.notifications).toHaveLength(0);
+    expect(store.outbox.map((r) => [r.channel, r.to])).toEqual([
+      ["whatsapp", "9810000001"],
+      ["email", "ravi@example.com"],
+    ]);
+    expect(store.outbox[0].body).toBe("YaadiGo sent you ₹3,000 for Chopta.");
+    expect(store.outbox[1].subject).toBe("Money sent to you");
+  });
+
+  it("hear about a traveller's booking alongside the traveller", async () => {
+    await handlers.get("booking.confirmed")({
+      type: "booking.confirmed",
+      bookingId: "b1",
+      payload: {
+        agentId: "a1",
+        agentMessage: "New booking on Chopta.",
+        customerPhone: "9812345678",
+        customerMessage: "Your seats are booked.",
+      },
+    });
+    const whatsapp = store.outbox.filter((r) => r.channel === "whatsapp").map((r) => [r.to, r.body]);
+    expect(whatsapp).toEqual([
+      ["9810000001", "New booking on Chopta."],
+      ["9812345678", "Your seats are booked."],
+    ]);
+  });
+
+  it("are skipped when the event names nobody", async () => {
+    await handlers.get("departure.approved")({ type: "departure.approved", payload: { agentId: "gone", agentMessage: "x" } });
+    expect(store.outbox).toHaveLength(0);
   });
 });

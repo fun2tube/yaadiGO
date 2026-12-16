@@ -71,6 +71,16 @@ export const MODULES = [
     write: "catalogue.write",
   },
   {
+    // Outside travel companies who run YaadiGo trips. Write covers checking
+    // their papers, approving them and giving them trips, so it sits with
+    // whoever owns the catalogue rather than with sales.
+    key: "partners",
+    label: "Partner agents",
+    blurb: "Check partner papers, approve partners, assign them to trips.",
+    read: "partners.read",
+    write: "partners.write",
+  },
+  {
     key: "content",
     label: "Website content",
     blurb: "Edit text, images and styling on the live site.",
@@ -135,7 +145,7 @@ export const ROLES = {
     // quotations.read added 2026-10-14: ops needs to see what the customer
     // was promised (the register and the quotation itself). Read-only; the
     // register hides cost and margin from anyone without team.read.
-    permissions: ["bookings.read", "services.write", "catalogue.read", "leads.read", "quotations.read"],
+    permissions: ["bookings.read", "services.write", "catalogue.read", "leads.read", "quotations.read", "partners.read"],
   },
   /**
    * Accounts.
@@ -167,6 +177,8 @@ export const ROLES = {
       "services.write",
       "catalogue.read",
       "catalogue.write",
+      "partners.read",
+      "partners.write",
       "reports.read",
       // Read, deliberately not write. A manager can see every invoice and
       // chase one that is missing; raising it stays with accounts, or the
@@ -542,11 +554,19 @@ export const NOTIFICATION_EVENTS = {
   // money changed, no new booking was made (convert.js, one booking per lead).
   "booking.updated": { audience: ["owner"], title: "Booking updated from an approved quotation" },
   "booking.confirmed": {
-    audience: ["ops", "customer"],
+    audience: ["ops", "customer", "agent"],
     title: "Booking confirmed",
     customerTitle: "Your booking is confirmed",
+    agentTitle: "New booking on your trip",
   },
   "booking.paid": { audience: ["ops", "admin"], title: "Booking paid in full" },
+  // Money from an online checkout that arrived after its 15-minute window,
+  // on a batch that filled meanwhile. Someone has to call: another date or a
+  // refund (lib/marketplace/checkout.js).
+  "booking.paid_without_seats": { audience: ["admin", "sales"], title: "Paid online, but the batch is full" },
+  // The same, refunded automatically (MARKETPLACE_AUTO_REFUND). Told so the
+  // desk can call with another date if the traveller still wants to go.
+  "booking.refunded_batch_full": { audience: ["admin", "sales"], title: "Paid late for a full batch, refunded" },
   "booking.handover": { audience: ["ops"], title: "Booking handed to operations" },
   "payment.received": { audience: ["owner", "admin"], title: "Payment received" },
   // The customer is the only audience that matters here — the link is for them,
@@ -565,6 +585,25 @@ export const NOTIFICATION_EVENTS = {
   },
   "service.confirmed": { audience: ["owner"], title: "A service was confirmed" },
   "departure.soon": { audience: ["ops"], title: "Departure approaching" },
+  // Partner departures. "agent" is the agent named in the payload: they hear
+  // by WhatsApp and email (outbox) and see it on their own home screen.
+  "departure.submitted": { audience: ["admin"], title: "An agent sent a departure for review" },
+  "departure.approved": { audience: ["agent"], title: "Partner departure approved", agentTitle: "Your departure is live" },
+  "departure.returned": { audience: ["agent"], title: "Partner departure sent back", agentTitle: "Your departure needs a change" },
+  "payout.recorded": { audience: ["agent"], title: "Payout recorded", agentTitle: "Money sent to you" },
+  // Custom-trip leads sold to agents.
+  "lead.offered": { audience: ["agent"], title: "Lead offered to an agent first", agentTitle: "A new lead for you" },
+  "lead.bought": { audience: ["admin"], title: "An agent bought a lead" },
+  "lead.credited": { audience: ["admin"], title: "Lead credited back to an agent" },
+  // Marketplace automations (lib/marketplace/trip-reminders.js).
+  "trip.upcoming": {
+    audience: ["customer", "agent"],
+    title: "Trip starting soon",
+    customerTitle: "Your trip is coming up",
+    agentTitle: "A traveller leaves soon",
+  },
+  "trip.review_ask": { audience: ["customer"], title: "Asked a traveller how the trip went", customerTitle: "How was your trip?" },
+  "payout.due": { audience: ["admin"], title: "A payout to an agent is due" },
 };
 
 export const NOTIFICATION_EVENT_VALUES = Object.keys(NOTIFICATION_EVENTS);

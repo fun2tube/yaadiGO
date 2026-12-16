@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/cms/auth";
 import { buildReport } from "@/lib/crm/reports";
+import { databaseConfigured } from "@/db";
+import { marketplaceReport } from "@/lib/marketplace/reports";
 import { userCan, money } from "@/lib/crm/schema";
 import { PERIOD_OPTIONS, resolvePeriod } from "@/lib/crm/periods";
 import BarChart from "@/components/cms/bar-chart";
@@ -46,9 +48,11 @@ function Kpi({ label, value, delta, lowerIsBetter, sub }) {
     <div className="rounded-2xl border border-paper-line bg-card px-3.5 py-3">
       <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-paper-text-faint">{label}</p>
       <p className="mt-1 font-display text-[20px] font-bold leading-tight text-paper-text">{value}</p>
-      <div className="mt-0.5">
-        <Delta value={delta} lowerIsBetter={lowerIsBetter} />
-      </div>
+      {delta === false ? null : (
+        <div className="mt-0.5">
+          <Delta value={delta} lowerIsBetter={lowerIsBetter} />
+        </div>
+      )}
       {sub ? <p className="mt-0.5 text-[11px] text-paper-text-muted">{sub}</p> : null}
     </div>
   );
@@ -80,7 +84,15 @@ export default async function ReportsPage({ searchParams }) {
   const raw = (await searchParams) ?? {};
   const params = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
   const period = resolvePeriod(params.period ?? "month", { from: params.from, to: params.to });
-  const report = await buildReport({ period });
+  const [report, market] = await Promise.all([
+    buildReport({ period }),
+    databaseConfigured()
+      ? marketplaceReport({ since: period.since, until: period.until }).catch((error) => {
+          console.error("[reports] marketplace numbers", error);
+          return null;
+        })
+      : null,
+  ]);
   const h = report.headline;
   const d = report.deltas;
 
@@ -181,6 +193,20 @@ export default async function ReportsPage({ searchParams }) {
           <span className="text-paper-text-muted">still owed on live bookings</span>
         </p>
       </div>
+
+      {market ? (
+        <Section title="Marketplace" hint="From the money journal. Held, unspent and tax are as of now; the rest is this period.">
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <Kpi delta={false} label="Seats sold online" value={num(market.seatsSold)} sub={`${market.onlineBookings} booking${market.onlineBookings === 1 ? "" : "s"}`} />
+            <Kpi delta={false} label="Fees earned" value={money(market.feesEarned)} sub="booked when a payout settles" />
+            <Kpi delta={false} label="Lead sales" value={money(market.leadSales)} sub={`${money(market.creditsBought)} of credits bought`} />
+            <Kpi delta={false} label="Paid to agents" value={money(market.paidOut)} />
+            <Kpi delta={false} label="Held for travellers" value={money(market.heldForTravellers)} />
+            <Kpi delta={false} label="Unspent lead credits" value={money(market.creditsUnspent)} />
+            <Kpi delta={false} label="GST and TCS owed" value={money(market.taxOwed)} sub="for your CA to confirm" />
+          </div>
+        </Section>
+      ) : null}
 
       {/* Funnel */}
       <Section title="From enquiry to money" hint="This period's enquiries, and how far each has got so far.">

@@ -4,6 +4,7 @@ import { createRecord, listRecords, updateRecord } from "@/lib/cms/records";
 import { listUsers } from "@/lib/cms/users";
 import { NOTIFICATION_EVENTS } from "@/lib/crm/schema";
 import { on } from "@/lib/crm/events";
+import { getAgent } from "@/lib/partners/agents";
 import { SITE_URL } from "@/lib/site";
 
 /**
@@ -184,6 +185,10 @@ export async function sendSmtpMail({ to, subject, text }) {
  */
 export async function deliverQueued(row) {
   if (!row?.channel) throw new Error("Outbox row has no channel");
+  if (row.channel === "webhook") {
+    const { deliverWebhook } = await import("@/lib/partners/techyaadi");
+    return deliverWebhook(row);
+  }
   const configured = row.channel === "email" ? emailConfigured() : whatsappConfigured();
   if (!configured) throw new Error(`No ${row.channel} provider configured`);
   return deliver(row.channel, row);
@@ -270,7 +275,7 @@ async function resolveAudience(audience, event) {
   const staff = await listUsers();
 
   for (const target of audience) {
-    if (target === "customer") continue;
+    if (target === "customer" || target === "agent") continue;
     if (target === "owner") {
       if (event.ownerId) ids.add(event.ownerId);
       continue;
@@ -354,9 +359,10 @@ export function register() {
         );
       }
 
+      const p = event.payload ?? {};
+      if (spec.audience.includes("agent") && p.agentId) await tellAgent(type, spec, event);
       if (!spec.audience.includes("customer")) return;
 
-      const p = event.payload ?? {};
       if (p.customerEmail) {
         await queueForCustomer({
           to: p.customerEmail,
@@ -376,6 +382,32 @@ export function register() {
           meta: { leadId: event.leadId, bookingId: event.bookingId },
         });
       }
+    });
+  }
+}
+
+/**
+ * The partner agent named on the event. Agents have no staff account, so the
+ * message goes to their phone and email through the same outbox as customer
+ * messages (pending until a provider is set). They also see it on their home
+ * screen, which reads their activity log.
+ */
+async function tellAgent(type, spec, event) {
+  const p = event.payload ?? {};
+  const agent = await getAgent(p.agentId);
+  if (!agent || agent.status === "removed" || !p.agentMessage) return;
+  const meta = { bookingId: event.bookingId };
+  if (agent.phone) {
+    await queueForCustomer({ to: agent.phone, channel: "whatsapp", body: p.agentMessage, event: type, meta });
+  }
+  if (agent.email) {
+    await queueForCustomer({
+      to: agent.email,
+      channel: "email",
+      subject: spec.agentTitle ?? spec.title,
+      body: `${p.agentMessage}\n\nYour partner app: ${SITE_URL}/partner`,
+      event: type,
+      meta,
     });
   }
 }

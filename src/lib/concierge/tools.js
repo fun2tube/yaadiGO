@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { groupTours, formatDepartureRange } from "@/lib/tours";
+import { groupTours, formatDepartureRange, sharingFor } from "@/lib/tours";
 import { packages } from "@/lib/packages";
 import { encodeTrip } from "@/lib/trip-link";
 
@@ -156,6 +156,13 @@ export const conciergeTools = [
         pricePerPerson: d.price,
         seatsLeft: d.seatsLeft,
         status: d.status,
+        // A batch a partner runs has its own sharing prices and booking amount.
+        ...(d.prices
+          ? {
+              sharingOptions: sharingFor(tour, d).map((o) => ({ label: o.label, extraPerPerson: o.delta })),
+              advanceToHoldASeat: d.bookingAmount,
+            }
+          : {}),
       }));
 
       return {

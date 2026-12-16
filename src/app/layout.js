@@ -2,6 +2,7 @@ import "./globals.css";
 import ConciergeProvider from "@/components/concierge/concierge-provider";
 import PublicChrome from "@/components/public-chrome";
 import AdminShell from "@/components/cms/admin-shell";
+import ServiceWorkerRegister from "@/components/sw-register";
 import { isAdmin } from "@/lib/cms/auth";
 import { describeStorage } from "@/lib/cms/store";
 import {
@@ -29,8 +30,8 @@ export const viewport = {
   // bar and reel panels both depend on.
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f3ee" },
-    { media: "(prefers-color-scheme: dark)", color: "#1a1917" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f5ef" },
+    { media: "(prefers-color-scheme: dark)", color: "#06290f" },
   ],
 };
 
@@ -106,7 +107,7 @@ export default async function RootLayout({ children }) {
             rule targets the Pages Router's per-page _document.js; here it's
             in the App Router's ROOT layout, so it already applies site-wide */}
         <link
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&family=JetBrains+Mono:wght@400;500;600&family=Public+Sans:wght@400..800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..800&family=JetBrains+Mono:wght@400;500;600&family=Public+Sans:wght@400..800&display=swap"
           rel="stylesheet"
         />
         {/* Without JavaScript the Reveal observer never runs, and every
@@ -137,6 +138,7 @@ export default async function RootLayout({ children }) {
             )}
           />
           {admin && <AdminShell storage={describeStorage()} />}
+          <ServiceWorkerRegister />
         </ConciergeProvider>
       </body>
     </html>

@@ -2,57 +2,60 @@
 
 @theme {
   /* ---------------------------------------------------------------------
-   * Palette — research-lab
+   * Palette — Pulse (2026-12-15, replacing the clay "research-lab" set)
    *
-   * Taken from how AI labs present themselves: a warm bone ground rather
-   * than a blue-grey one, a warm near-black rather than #000, and exactly
-   * one accent — a clay/terracotta that reads as considered rather than
-   * "brand blue". No emerald, no slate, no violet, and no raw framework
-   * hexes, because those are what a template looks like.
+   * The owner asked for a fresher, younger look across the site, the
+   * partner app and the admin, and approved Pulse on the partner screens
+   * first. Rather than restyle every component, the semantic names below now
+   * carry Pulse values, so everything built on bg-ink, text-accent-deep,
+   * border-paper-line moves with them. Raw Pulse names (night, mist, lime,
+   * iris, flare) follow further down for screens built on it directly.
    *
-   * FLAT ONLY. There is not one gradient in this stylesheet or anywhere in
-   * the components. Depth comes from value steps and hairline borders.
-   *
-   * These are SEMANTIC names. Components use bg-ink, text-accent-deep,
-   * border-paper-line — so the whole site re-themes from this block.
+   * Ink is a blue-black, paper a cool mist, and the accent is iris: it holds
+   * 6.1:1 against white, so white button text on it passes AA. On ink, the
+   * mark colour is lime, which only ever carries dark text.
    * ------------------------------------------------------------------- */
 
   /* Ground */
-  --color-ink: #1a1917;           /* warm near-black — dark sections, footer */
-  --color-ink-soft: #262522;      /* raised surface on dark */
-  --color-ink-softer: #32302c;    /* hairline blocks, inset panels */
-  --color-paper: #f5f3ee;         /* warm bone */
-  --color-paper-dim: #edeae2;     /* alternating bands */
-  --color-card: #fdfcfa;
+  --color-ink: #06290f;           /* dark sections, footer */
+  --color-ink-soft: #0c3818;      /* raised surface on dark */
+  --color-ink-softer: #144522;    /* hairline blocks, inset panels */
+  --color-paper: #f7f5ef;         /* warm sand */
+  --color-paper-dim: #eeebe2;     /* alternating bands */
+  --color-card: #ffffff;
 
-  /* Clay — the only accent.
-     `accent` is the fill: 5.0:1 against white, so bold 14px button text
-     passes AA. `bright` is for strokes and marks on dark ink, where the
-     fill colour goes muddy. `deep` is accent text on paper: 6.2:1. */
-  --color-accent: #b4512f;
-  --color-accent-bright: #d2724e;
-  --color-accent-deep: #93401f;
-  --color-accent-soft: #f2e4dd;
+  /* The accent is the logo's forest green (#00390a, measured from
+     public/brand/yaadigo-logo.png); its red (#a40e00) becomes flare.
+     `accent` is the fill (white text on it, 6.7:1). `bright` and lime are
+     marigold (#ffb21f): the one warm spark per screen, always with dark
+     green text on it (7.3:1), and a light mark on the dark green ground. `deep` is the logo
+     green itself, for accent text on paper. Pankaj, Dec 15: "Look at your
+     logo and color" — no purple. Ink and night are the logo green taken
+     dark, so no surface is black. */
+  --color-accent: #0b6b25;
+  --color-accent-bright: #ffb21f;
+  --color-accent-deep: #00390a;
+  --color-accent-soft: #e3f3e6;
 
-  /* States. Muted on purpose — one loud colour per screen is the budget. */
-  --color-warn: #a87c2e;
-  --color-warn-soft: #f2e8d4;
-  --color-good: #4a7c59;
-  --color-danger: #a33a28;
+  /* States. Text-safe on white: each holds at least 4.5:1. */
+  --color-warn: #8a5800;
+  --color-warn-soft: #fff1d1;
+  --color-good: #1f7a3a;
+  --color-danger: #b3160b;
 
   /* Type on dark */
-  --color-ink-text: #f5f3ee;
-  --color-ink-text-muted: #bdb8ae;
-  --color-ink-text-faint: #8b857b;
-  --color-ink-line: rgb(245 243 238 / 0.11);
-  --color-ink-line-strong: rgb(245 243 238 / 0.24);
+  --color-ink-text: #f7f5ef;
+  --color-ink-text-muted: #b9c6bb;
+  --color-ink-text-faint: #8e9c90;
+  --color-ink-line: rgb(255 255 255 / 0.09);
+  --color-ink-line-strong: rgb(255 255 255 / 0.2);
 
   /* Type on paper */
-  --color-paper-text: #1a1917;
-  --color-paper-text-muted: #55514a;
-  --color-paper-text-faint: #8b857b;
-  --color-paper-line: rgb(26 25 23 / 0.1);
-  --color-paper-line-strong: rgb(26 25 23 / 0.16);
+  --color-paper-text: #13221a;
+  --color-paper-text-muted: #4d5a51;
+  --color-paper-text-faint: #677169;
+  --color-paper-line: rgb(19 34 26 / 0.09);
+  --color-paper-line-strong: rgb(19 34 26 / 0.16);
 
   /* ---------------------------------------------------------------------
    * Type
@@ -65,10 +68,47 @@
    * heading, so display is now a clear, friendly sans. Public Sans stays
    * last in the display stack: it carries the ₹ sign wherever the display
    * face does not.
+   *
+   * 2026-12-15: headings move to Bricolage Grotesque with Pulse. It stays
+   * open and readable at every size; Jakarta is kept behind it as the
+   * fallback while the webfont loads.
    * ------------------------------------------------------------------- */
-  --font-display: "Plus Jakarta Sans", "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* ---------------------------------------------------------------------
+   * Pulse — the marketplace look (partner app first, then admin and site).
+   *
+   * Night and mist grounds, one electric lime for the thing that matters
+   * on a screen, iris for links and selection, flare for anything that
+   * needs a person now. Lime is a FILL with night text on it; as text on
+   * mist use lime-ink, which keeps AA contrast.
+   * ------------------------------------------------------------------- */
+  --color-night: #06290f;
+  --color-night-soft: #0c3818;
+  --color-night-raised: #144522;
+  --color-night-line: rgb(255 255 255 / 0.09);
+  --color-night-text: #f6f5fa;
+  --color-night-mute: #a9a7b5;
+  --color-mist: #f7f5ef;
+  --color-mist-card: #ffffff;
+  --color-haze: rgb(19 34 26 / 0.08);
+  --color-haze-strong: rgb(19 34 26 / 0.15);
+  --color-graphite: #13221a;
+  --color-graphite-mute: #56635a;
+  --color-graphite-faint: #879188;
+  --color-lime: #ffb21f;
+  --color-lime-soft: #e3f3e6;
+  --color-lime-ink: #00390a;
+  --color-iris: #0b6b25;
+  --color-iris-soft: #e3f3e6;
+  --color-flare: #b3160b;
+  --color-flare-soft: #fde7e4;
+  --color-sun: #a86a00;
+  --color-sun-soft: #fff1d1;
+
+  --font-grotesk: "Bricolage Grotesque", "Plus Jakarta Sans", "Public Sans", system-ui, sans-serif;
 
   --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -95,7 +135,7 @@ body {
 }
 
 ::selection {
-  background: rgb(180 81 47 / 0.2);
+  background: rgb(91 61 245 / 0.18);
 }
 
 /* --------------------------------------------------------------------------
@@ -224,7 +264,7 @@ body {
     background-color: var(--color-paper-dim);
   }
   50% {
-    background-color: rgb(26 25 23 / 0.09);
+    background-color: rgb(19 34 26 / 0.09);
   }
 }
 
@@ -384,4 +424,105 @@ html[data-reel] {
   .quote-simple {
     font-size: 0.96em;
   }
+}
+
+/* --------------------------------------------------------------------------
+ * Pulse utilities
+ *
+ * Tap feedback is a 3% press, not a bounce: the app answers the thumb at
+ * once without moving the layout. Screens arrive with a 200ms rise. Both
+ * switch off for people who ask the system for less motion.
+ * ------------------------------------------------------------------------ */
+.font-grotesk {
+  font-family: var(--font-grotesk);
+  letter-spacing: -0.025em;
+  font-optical-sizing: auto;
+}
+
+.tap {
+  transition: transform 120ms var(--ease-out-soft), background-color 150ms, color 150ms, box-shadow 150ms;
+  -webkit-tap-highlight-color: transparent;
+}
+.tap:active {
+  transform: scale(0.97);
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise-in {
+  animation: rise-in 220ms var(--ease-out-soft) both;
+}
+
+.glass {
+  background: rgb(255 255 255 / 0.78);
+  backdrop-filter: saturate(1.6) blur(18px);
+  -webkit-backdrop-filter: saturate(1.6) blur(18px);
+}
+.glass-night {
+  background: rgb(6 41 15 / 0.96);
+  backdrop-filter: saturate(1.4) blur(18px);
+  -webkit-backdrop-filter: saturate(1.4) blur(18px);
+}
+
+/* The partner app owns the whole page, overscroll and short screens included. */
+body:has([data-surface="partner"]) {
+  background-color: var(--color-mist);
+}
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tap:active {
+    transform: none;
+  }
+  .rise-in {
+    animation: none;
+  }
+}
+
+/*
+ * No black in the panels (Pankaj, Dec 15: "No, no black.").
+ *
+ * The admin and partner screens keep the light look: what used to be a solid
+ * ink or night block (primary buttons, selected chips, dark stat cards) is
+ * iris instead, with its deep shade on hover. Scoped to the two panel
+ * surfaces, so the public site's approved dark sections are untouched, and
+ * left unlayered so it wins over the utilities whatever their order. Tinted
+ * scrims (bg-ink/40 behind a sheet) stay neutral: they are shade, not design.
+ */
+:where([data-surface="admin"], [data-surface="partner"]) :is(.bg-ink, .bg-night) {
+  background-color: var(--color-accent);
+}
+:where([data-surface="admin"], [data-surface="partner"]) :is(.bg-ink-soft, .bg-ink-softer, .bg-night-soft, .bg-night-raised) {
+  background-color: var(--color-accent-deep);
+}
+:where([data-surface="admin"], [data-surface="partner"]) :is(.hover\:bg-ink-soft, .hover\:bg-ink-softer, .hover\:bg-night-raised):hover {
+  background-color: var(--color-accent-deep);
+}
+:where([data-surface="admin"], [data-surface="partner"]) .border-ink {
+  border-color: var(--color-accent);
+}
+
+/* Admin and agent panels: one font, Manrope, for text, headings and figures.
+   Pankaj asked for the smartest font (2026-12-15): it is light, open and
+   reads well small, and its figures line up in columns. */
+:where([data-surface="admin"], [data-surface="partner"]) {
+  --font-body: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+:where([data-surface="admin"], [data-surface="partner"]) .font-display {
+  letter-spacing: -0.025em;
 }

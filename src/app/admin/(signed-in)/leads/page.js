@@ -6,6 +6,7 @@ import { listUsers } from "@/lib/cms/users";
 import { userCan } from "@/lib/crm/schema";
 import LeadFilters from "@/components/cms/lead-filters";
 import LeadList from "@/components/cms/lead-list";
+import LeadBoard from "@/components/cms/lead-board";
 
 export const metadata = { title: "Leads" };
 export const dynamic = "force-dynamic";
@@ -30,6 +31,13 @@ export default async function LeadsPage({ searchParams }) {
   });
 
   const staff = canSeeEveryone ? await listUsers() : [];
+  const board = params?.view === "board";
+  const toggle = (view) => {
+    const q = new URLSearchParams(Object.entries(params ?? {}).filter(([k, v]) => k !== "view" && typeof v === "string"));
+    if (view === "board") q.set("view", "board");
+    const s = q.toString();
+    return `/admin/leads${s ? `?${s}` : ""}`;
+  };
 
   return (
     <>
@@ -56,9 +64,16 @@ export default async function LeadsPage({ searchParams }) {
         staff={staff.filter((u) => u.role !== "ops")}
       />
 
-      <div className="mt-4">
-        <LeadList leads={leads} />
+      <div className="mt-4 flex gap-1 text-[12.5px] font-semibold">
+        <Link href={toggle("list")} className={`rounded-lg px-2.5 py-1 ${board ? "text-paper-text-muted" : "bg-card shadow-sm"}`}>
+          List
+        </Link>
+        <Link href={toggle("board")} className={`rounded-lg px-2.5 py-1 ${board ? "bg-card shadow-sm" : "text-paper-text-muted"}`}>
+          Board
+        </Link>
       </div>
+
+      <div className="mt-3">{board ? <LeadBoard leads={JSON.parse(JSON.stringify(leads))} /> : <LeadList leads={leads} />}</div>
     </>
   );
 }

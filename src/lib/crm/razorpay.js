@@ -94,6 +94,11 @@ export async function createPaymentLink({
   description,
   kind = "advance",
   expiresInDays = 7,
+  // Online checkout: a short window, a page to come back to, and the hold
+  // the money is for. Razorpay refuses an expiry under 15 minutes away.
+  expiresInMinutes = null,
+  callbackUrl = null,
+  notes = {},
 }) {
   if (!razorpayConfigured()) {
     return { error: "Razorpay is not configured. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET." };
@@ -127,10 +132,13 @@ export async function createPaymentLink({
         // for the same money reads as a scam.
         notify: { sms: false, email: false },
         reminder_enable: true,
-        expire_by: Math.floor(Date.now() / 1000) + expiresInDays * 86400,
+        expire_by:
+          Math.floor(Date.now() / 1000) + (expiresInMinutes ? Math.max(16, expiresInMinutes) * 60 : expiresInDays * 86400),
+        ...(callbackUrl ? { callback_url: callbackUrl, callback_method: "get" } : {}),
         // Echoed back on the webhook. This is how a payment finds its booking
         // without trusting anything the customer could edit.
         notes: {
+          ...notes,
           bookingId: String(booking.id),
           bookingReference: String(booking.reference),
           kind,
@@ -165,6 +173,28 @@ export async function createPaymentLink({
  * `timingSafeEqual` because a plain `===` on a signature leaks, byte by byte,
  * how much of a forged signature was right.
  */
+/**
+ * Give a payment back, in full or in part. `amountPaise` is in PAISE here
+ * because it is always a gateway amount read back from a payment. Razorpay
+ * refuses a second refund beyond what was paid, so a retry cannot pay out twice.
+ */
+export async function refundPayment({ paymentId, amountPaise, receipt, notes = {} }) {
+  if (!razorpayConfigured()) return { error: "Razorpay is not configured." };
+  const blocked = liveKeyGuard();
+  if (blocked) return { error: blocked };
+  if (!/^pay_[A-Za-z0-9]+$/.test(String(paymentId ?? ""))) return { error: "Not a Razorpay payment id." };
+  const amount = Math.round(Number(amountPaise) || 0);
+  if (amount <= 0) return { error: "Nothing to refund." };
+  try {
+    const refund = await call(`/payments/${paymentId}/refund`, {
+      body: { amount, speed: "normal", receipt: receipt ? String(receipt).slice(0, 40) : undefined, notes },
+    });
+    return { refund };
+  } catch (error) {
+    return { error: error.message };
+  }
+}
+
 export function verifyWebhook(rawBody, signature) {
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
   if (!secret) return { ok: false, reason: "RAZORPAY_WEBHOOK_SECRET is not set." };

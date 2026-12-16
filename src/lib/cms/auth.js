@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 
 import { userCan } from "@/lib/crm/schema";
 import { findForSignIn, getUser, recordSignIn, verifyPassword } from "@/lib/cms/users";
+import { mfaRequired } from "@/lib/cms/totp-shared";
 
 /**
  * Staff authentication.
@@ -133,6 +134,47 @@ export async function signIn(email, password) {
   return { user };
 }
 
+// The step between a good password and a session, when the account has
+// two-step sign-in on: a short-lived signed cookie naming who passed the first
+// step. Its own purpose prefix, so it can never be replayed as a session.
+export const MFA_COOKIE = "yaadigo_admin_mfa";
+const MFA_TICKET_SECONDS = 5 * 60;
+
+export function createMfaTicketValue(userId, now = Date.now()) {
+  const payload = `${userId}.${now + MFA_TICKET_SECONDS * 1000}`;
+  return `${payload}.${sign(`mfa:${payload}`)}`;
+}
+
+export function readMfaTicketValue(value, now = Date.now()) {
+  if (!value || !secret()) return null;
+  const parts = String(value).split(".");
+  if (parts.length !== 3) return null;
+  const [userId, expires, signature] = parts;
+  if (!safeEqual(signature, sign(`mfa:${userId}.${expires}`))) return null;
+  if (Number(expires) < now) return null;
+  return { userId };
+}
+
+export async function startMfaTicket(userId) {
+  const jar = await cookies();
+  jar.set(MFA_COOKIE, createMfaTicketValue(userId), { ...SESSION_OPTIONS, maxAge: MFA_TICKET_SECONDS });
+}
+
+export async function readMfaTicket() {
+  const jar = await cookies();
+  return readMfaTicketValue(jar.get(MFA_COOKIE)?.value);
+}
+
+export async function endMfaTicket() {
+  const jar = await cookies();
+  jar.delete(MFA_COOKIE);
+}
+
+/** True when this user still has to set up two-step sign-in before working. */
+export function mustSetUpMfa(user) {
+  return Boolean(user) && mfaRequired() && !user.mfaEnabled;
+}
+
 export async function startSession(userId) {
   const jar = await cookies();
   jar.set(SESSION_COOKIE, createSessionValue(userId), SESSION_OPTIONS);
@@ -168,6 +210,11 @@ export async function authorise(permission) {
   const user = await currentUser();
   if (!user) {
     return { denied: Response.json({ message: "Not signed in." }, { status: 401 }) };
+  }
+  if (mustSetUpMfa(user)) {
+    return {
+      denied: Response.json({ message: "Set up two-step sign-in first." }, { status: 403 }),
+    };
   }
   if (permission && !userCan(user, permission)) {
     return {

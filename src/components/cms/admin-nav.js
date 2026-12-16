@@ -14,7 +14,7 @@ import { TABS, groupTabs, groupForPath } from "@/components/cms/admin-nav-items"
  * where each device puts navigation. Written once rather than as two
  * components, so a new section can never appear in one and not the other.
  */
-export default function AdminNav({ user, unread = 0 }) {
+export default function AdminNav({ user }) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -69,37 +69,40 @@ export default function AdminNav({ user, unread = 0 }) {
 
   return (
     <>
-      {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-52 shrink-0 flex-col gap-1 border-r border-paper-line py-6 lg:flex">
-        <Link href="/admin" className="mb-4 flex shrink-0 items-center gap-2.5 px-3" aria-label="YaadiGo admin home">
-          <BrandLogo height={40} />
-          <span className="font-mono text-[9px] uppercase leading-none tracking-[0.14em] text-paper-text-faint">
+      {/* Desktop sidebar: light, with iris marking where you are. */}
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-paper-line bg-card px-3 py-5 lg:flex">
+        <Link href="/admin" className="mb-6 flex shrink-0 items-center gap-2.5 px-2.5" aria-label="YaadiGo admin home">
+          <BrandLogo height={34} />
+          <span className="rounded-md bg-accent-soft px-1.5 py-0.5 font-mono text-[9px] uppercase leading-none tracking-[0.14em] text-accent-deep">
             Admin
           </span>
         </Link>
 
-        <nav aria-label="Admin sections" className="-mr-1 flex min-h-0 flex-1 flex-col overflow-y-auto pr-1">
+        <nav aria-label="Admin sections" className="-mr-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pr-1">
           {groupTabs(visible).map((group) => {
             const link = (tab, nested) => (
               <Link
                 key={tab.href}
                 href={tab.href}
                 aria-current={isActive(tab) ? "page" : undefined}
-                className={`flex items-center gap-2.5 rounded-xl py-2 text-[13.5px] font-semibold transition-colors ${
+                className={`relative flex items-center gap-2.5 rounded-xl py-2 text-[13.5px] font-semibold transition-colors ${
                   nested ? "pl-9 pr-3" : "px-3"
                 } ${
                   isActive(tab)
-                    ? "bg-accent/12 text-accent-deep"
-                    : "text-paper-text-muted hover:bg-paper-line/40 hover:text-paper-text"
+                    ? "bg-accent-soft text-accent-deep"
+                    : "text-paper-text-muted hover:bg-paper hover:text-paper-text"
                 }`}
               >
+                {isActive(tab) && (
+                  <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-accent" aria-hidden="true" />
+                )}
                 {!nested && <tab.Icon size={16} />}
                 {tab.label}
               </Link>
             );
             if (!group.label) {
               return (
-                <div key="home" className="mb-1 flex flex-col gap-0.5">
+                <div key="home" className="mb-2 flex flex-col gap-0.5">
                   {group.tabs.map((tab) => link(tab, false))}
                 </div>
               );
@@ -115,7 +118,7 @@ export default function AdminNav({ user, unread = 0 }) {
                   onClick={() => setOpenGroup((current) => (current === group.label ? null : group.label))}
                   aria-expanded={open}
                   aria-controls={panelId}
-                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] font-semibold transition-colors hover:bg-paper-line/40 ${
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13.5px] font-semibold transition-colors hover:bg-paper ${
                     holdsCurrent && !open ? "text-accent-deep" : open ? "text-paper-text" : "text-paper-text-muted hover:text-paper-text"
                   }`}
                 >
@@ -133,20 +136,23 @@ export default function AdminNav({ user, unread = 0 }) {
           })}
         </nav>
 
-        <div className="mt-2 flex shrink-0 flex-col gap-1 border-t border-paper-line px-1 pt-2">
-          <div className="px-1.5 pb-1">
-            <NotificationBell initialUnread={unread} />
-          </div>
+        <div className="mt-2 flex shrink-0 flex-col gap-0.5 border-t border-paper-line pt-3">
           <Link
             href="/"
-            className="flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-[13px] font-semibold text-paper-text-muted hover:text-paper-text"
+            className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[13px] font-semibold text-paper-text-muted hover:text-paper-text"
           >
             View site <ChevronIcon size={12} />
+          </Link>
+          <Link
+            href="/admin/security"
+            className="rounded-xl px-3 py-2 text-[13px] font-semibold text-paper-text-muted hover:text-paper-text"
+          >
+            Sign-in security
           </Link>
           <button
             type="button"
             onClick={signOut}
-            className="rounded-xl px-2.5 py-2 text-left text-[13px] font-semibold text-paper-text-faint hover:text-danger"
+            className="rounded-xl px-3 py-2 text-left text-[13px] font-semibold text-paper-text-faint hover:text-flare"
           >
             Sign out
           </button>
@@ -169,6 +175,9 @@ export default function AdminNav({ user, unread = 0 }) {
             View site
           </Link>
           <NotificationBell />
+          <Link href="/admin/security" className="rounded-lg px-2 py-1.5 text-[12px] font-semibold text-paper-text-faint">
+            Security
+          </Link>
           <button
             type="button"
             onClick={signOut}
@@ -178,7 +187,6 @@ export default function AdminNav({ user, unread = 0 }) {
           </button>
         </div>
       </header>
-      <div className="h-[52px] lg:hidden" aria-hidden="true" />
 
       {/* Mobile bottom tabs */}
       <nav

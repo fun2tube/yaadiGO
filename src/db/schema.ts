@@ -12,6 +12,7 @@ import {
   check,
   date,
   type AnyPgColumn,
+  customType,
 } from "drizzle-orm/pg-core";
 import { sql, relations } from "drizzle-orm";
 
@@ -211,6 +212,14 @@ export const users = pgTable(
     resetExpiresAt: timestamp("reset_expires_at", { withTimezone: true }),
 
     monthlyTargetPaise: bigint("monthly_target_paise", { mode: "bigint" }),
+
+    // Two-step sign-in (lib/cms/mfa.js). The authenticator secret is sealed
+    // with YAADIGO_SECRETS_KEY; recovery codes are SHA-256 digests, used once.
+    mfaSecretEnc: text("mfa_secret_enc"),
+    mfaPendingEnc: text("mfa_pending_enc"),
+    mfaEnabledAt: timestamp("mfa_enabled_at", { withTimezone: true }),
+    mfaLastStep: bigint("mfa_last_step", { mode: "number" }),
+    mfaRecovery: jsonb("mfa_recovery").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
 
     // Denormalised names, on purpose: "invited by Priya" must still read
     // correctly after Priya's account is deleted.
@@ -570,6 +579,11 @@ export const payments = pgTable(
   (t) => [
     index("payments_booking_idx").on(t.bookingId, t.receivedAt),
     index("payments_lead_idx").on(t.leadId),
+    // A Razorpay payment id can be recorded once. Re-delivered webhooks that
+    // race each other are refused here, not only by the check in the route.
+    uniqueIndex("payments_gateway_ref_unique")
+      .on(t.reference)
+      .where(sql`${t.reference} like 'pay\\_%'`),
     check(
       "payments_refunds_negative",
       sql`(${t.kind} = 'refund' and ${t.amountPaise} < 0) or (${t.kind} <> 'refund' and ${t.amountPaise} > 0)`
@@ -1133,6 +1147,407 @@ export const catalogueOverrides = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Partner agents (marketplace phase 1, step 1: agents and trip assignment)
+// ---------------------------------------------------------------------------
+
+/** Raw bytes. KYC papers live in Postgres so they are private and backed up with everything else. */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return "bytea";
+  },
+});
+
+/**
+ * A travel company that runs YaadiGo trips on the ground.
+ *
+ * Not a staff `users` row on purpose: agents are outside the company, sign in
+ * at /partner with their own cookie, and must never appear on the Team screen
+ * or be one permission tick away from the CRM.
+ *
+ * Lifecycle: applied -> approved (papers checked) -> suspended | removed.
+ */
+export const agents = pgTable(
+  "agents",
+  {
+    id: id(),
+    businessName: text("business_name").notNull(),
+    contactName: text("contact_name").notNull(),
+    email: text("email").notNull(),
+    phone: text("phone").notNull(),
+    city: text("city"),
+    // Where they run trips, as they describe it ("Uttarakhand", "Spiti").
+    regions: jsonb("regions").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    yearsInBusiness: integer("years_in_business"),
+    website: text("website"),
+    about: text("about"),
+    // GST: a GSTIN, or their word that they are under the threshold. Either
+    // is needed before the first payout (agents-shared gstReadyForPayout).
+    gstin: text("gstin"),
+    gstStatus: text("gst_status").notNull().default("unknown"),
+
+    status: text("status").notNull().default("applied"),
+    statusNote: text("status_note"),
+    // Their usual rate; each trip assignment carries its own copy.
+    commissionBps: integer("commission_bps").notNull().default(1500),
+
+    passwordHash: text("password_hash"),
+    resetTokenHash: text("reset_token_hash"),
+    resetExpiresAt: timestamp("reset_expires_at", { withTimezone: true }),
+    lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
+
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    approvedByName: text("approved_by_name"),
+    // When the agent said they want a TechYaadi website and CRM. Null = not asked.
+    techyaadiInterestAt: timestamp("techyaadi_interest_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("agents_email_unique").on(sql`lower(${t.email})`),
+    index("agents_status_idx").on(t.status),
+    check("agents_status", sql`${t.status} in ('applied', 'approved', 'suspended', 'removed')`),
+    check("agents_commission_range", sql`${t.commissionBps} between 1500 and 2000`),
+    uniqueIndex("agents_gstin_unique").on(t.gstin).where(sql`${t.gstin} is not null`),
+    check("agents_gst_status", sql`${t.gstStatus} in ('registered', 'below_threshold', 'unknown')`),
+    // A GSTIN is exactly what "registered" means; the two cannot drift apart.
+    check("agents_gstin_matches_status", sql`(${t.gstStatus} = 'registered') = (${t.gstin} is not null)`),
+  ]
+);
+
+/**
+ * One KYC paper. The bytes sit in `data`; lists select every column but that.
+ * A paper is checked by staff (verified / rejected with a reason) and can
+ * carry an expiry date, so a lapsed registration shows up before a trip runs.
+ */
+export const agentDocuments = pgTable(
+  "agent_documents",
+  {
+    id: id(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    fileName: text("file_name").notNull(),
+    mime: text("mime").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    data: bytea("data").notNull(),
+    expiresOn: date("expires_on"),
+    status: text("status").notNull().default("pending"),
+    reviewNote: text("review_note"),
+    reviewedByName: text("reviewed_by_name"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index("agent_documents_agent_idx").on(t.agentId, t.kind),
+    check("agent_documents_status", sql`${t.status} in ('pending', 'verified', 'rejected')`),
+    check("agent_documents_size", sql`${t.sizeBytes} > 0 and ${t.sizeBytes} <= 5242880`),
+  ]
+);
+
+/**
+ * Who runs a trip. One main agent and at most one backup per trip at a time,
+ * enforced by Postgres. Rows are never deleted: ending an assignment stamps
+ * `ended_at`, so the history of who ran a trip survives a hand-over.
+ *
+ * An assignment starts `pending` and becomes `active` only when the agent
+ * accepts the trip agreement in their dashboard.
+ */
+export const tripAgents = pgTable(
+  "trip_agents",
+  {
+    id: id(),
+    tripSlug: text("trip_slug").notNull(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "restrict" }),
+    role: text("role").notNull(), // main | backup
+    status: text("status").notNull().default("pending"), // pending | active | ended
+    commissionBps: integer("commission_bps").notNull(),
+    // Set when YaadiGo and the agent agree a fixed fee per booking for this
+    // trip instead of a percentage (rupees). Null means commissionBps applies.
+    commissionFixed: integer("commission_fixed"),
+    startsOn: date("starts_on"),
+    endsOn: date("ends_on"),
+    note: text("note"),
+
+    agreementVersion: text("agreement_version").notNull(),
+    agreementAcceptedAt: timestamp("agreement_accepted_at", { withTimezone: true }),
+    agreementAcceptedByName: text("agreement_accepted_by_name"),
+    agreementAcceptedIp: text("agreement_accepted_ip"),
+
+    assignedByName: text("assigned_by_name"),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    endedByName: text("ended_by_name"),
+    endedReason: text("ended_reason"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("trip_agents_one_live_per_role")
+      .on(t.tripSlug, t.role)
+      .where(sql`${t.endedAt} is null`),
+    // The backup cannot be the main agent: a backup who is also the main
+    // covers nothing.
+    uniqueIndex("trip_agents_one_live_seat_per_agent")
+      .on(t.tripSlug, t.agentId)
+      .where(sql`${t.endedAt} is null`),
+    index("trip_agents_agent_idx").on(t.agentId, t.status),
+    check("trip_agents_role", sql`${t.role} in ('main', 'backup')`),
+    check("trip_agents_status", sql`${t.status} in ('pending', 'active', 'ended')`),
+    check("trip_agents_commission_range", sql`${t.commissionBps} between 1500 and 2000`),
+    check("trip_agents_ended_consistent", sql`(${t.status} = 'ended') = (${t.endedAt} is not null)`),
+    check(
+      "trip_agents_active_has_agreement",
+      sql`${t.status} <> 'active' or ${t.agreementAcceptedAt} is not null`
+    ),
+    check("trip_agents_dates", sql`${t.endsOn} is null or ${t.startsOn} is null or ${t.endsOn} >= ${t.startsOn}`),
+  ]
+);
+
+/** What happened to an agent, in order: applied, paper checked, approved, assigned... */
+export const agentActivity = pgTable(
+  "agent_activity",
+  {
+    id: id(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "cascade" }),
+    tripSlug: text("trip_slug"),
+    type: text("type").notNull(),
+    actorName: text("actor_name"),
+    note: text("note"),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("agent_activity_agent_idx").on(t.agentId, t.at)]
+);
+
+/**
+ * A partner agent's new departure, or a change to one, waiting for YaadiGo.
+ *
+ * Dates, sharing prices, the booking amount and the policy change what a
+ * traveller pays or agrees to, so staff see them before they go live. Seats
+ * and the run rules skip this queue. The departure itself stays in the trip's
+ * document (lib/cms/seats.js); this row is the proposal and its outcome, kept
+ * after review as the record of who changed what.
+ */
+export const departureChanges = pgTable(
+  "departure_changes",
+  {
+    id: id(),
+    tripSlug: text("trip_slug").notNull(),
+    // Null for a new departure until it is approved and given its id.
+    departureId: text("departure_id"),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "restrict" }),
+    kind: text("kind").notNull(), // add | edit
+    status: text("status").notNull().default("pending"), // pending | approved | returned | withdrawn
+    proposed: jsonb("proposed").notNull(),
+    // What was live when the change was proposed, for the side-by-side view.
+    previous: jsonb("previous"),
+    commissionBps: integer("commission_bps").notNull(),
+    commissionFixed: integer("commission_fixed"),
+    note: text("note"),
+    reviewedByName: text("reviewed_by_name"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index("departure_changes_status_idx").on(t.status, t.createdAt),
+    index("departure_changes_trip_idx").on(t.tripSlug),
+    // One open change per departure, and one open new date per trip and
+    // start day: two drafts of the same thing would be reviewed twice.
+    uniqueIndex("departure_changes_one_pending_edit")
+      .on(t.tripSlug, t.departureId)
+      .where(sql`${t.status} = 'pending' and ${t.departureId} is not null`),
+    uniqueIndex("departure_changes_one_pending_add")
+      .on(t.tripSlug, sql`(${t.proposed} ->> 'start')`)
+      .where(sql`${t.status} = 'pending' and ${t.kind} = 'add'`),
+    check("departure_changes_kind", sql`${t.kind} in ('add', 'edit')`),
+    check("departure_changes_status", sql`${t.status} in ('pending', 'approved', 'returned', 'withdrawn')`),
+    check("departure_changes_edit_has_departure", sql`${t.kind} <> 'edit' or ${t.departureId} is not null`),
+    check("departure_changes_approved_has_departure", sql`${t.status} <> 'approved' or ${t.departureId} is not null`),
+    // Sent back means told why.
+    check("departure_changes_returned_has_note", sql`${t.status} <> 'returned' or ${t.note} is not null`),
+    check("departure_changes_reviewed", sql`${t.status} not in ('approved', 'returned') or ${t.reviewedAt} is not null`),
+  ]
+);
+
+/**
+ * Money YaadiGo has sent to an agent for one departure (lib/marketplace).
+ *
+ * What is OWED is derived from bookings and payments, like seats; this table
+ * is only what was actually transferred, with the bank's reference, so the
+ * statement can show paid against owed. A transfer is made in the bank, by a
+ * person, and recorded here afterwards: nothing in the app moves money.
+ * A mistaken entry is reversed by a negative one, never edited away.
+ */
+export const agentPayouts = pgTable(
+  "agent_payouts",
+  {
+    id: id(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "restrict" }),
+    tripSlug: text("trip_slug").notNull(),
+    departureId: text("departure_id").notNull(),
+    tranche: text("tranche").notNull(), // before | after
+    amountPaise: bigint("amount_paise", { mode: "bigint" }).notNull(),
+    reference: text("reference").notNull(),
+    paidOn: date("paid_on").notNull(),
+    note: text("note"),
+    recordedByName: text("recorded_by_name").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index("agent_payouts_agent_idx").on(t.agentId, t.paidOn),
+    index("agent_payouts_departure_idx").on(t.tripSlug, t.departureId),
+    check("agent_payouts_tranche", sql`${t.tranche} in ('before', 'after')`),
+    check("agent_payouts_not_zero", sql`${t.amountPaise} <> 0`),
+    // A reversal says why.
+    check("agent_payouts_reversal_has_note", sql`${t.amountPaise} > 0 or ${t.note} is not null`),
+  ]
+);
+
+// ---------------------------------------------------------------------------
+// Custom-trip leads sold to agents (marketplace phase 1, step 7)
+// ---------------------------------------------------------------------------
+
+/**
+ * Keys an agent's own systems (the TechYaadi CRM, or their own) use to read
+ * their YaadiGo bookings, leads and payouts. Only a SHA-256 of the key is
+ * kept; the key itself is shown once, when it is made.
+ */
+export const agentApiKeys = pgTable(
+  "agent_api_keys",
+  {
+    id: id(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    prefix: text("prefix").notNull(),
+    keyHash: text("key_hash").notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("agent_api_keys_hash_unique").on(t.keyHash), index("agent_api_keys_agent_idx").on(t.agentId)]
+);
+
+/**
+ * Where YaadiGo sends an agent's events (a booking, a payout, a lead), signed
+ * with HMAC-SHA256. One address per agent. The signing secret is stored
+ * encrypted with YAADIGO_SECRETS_KEY, because signing needs it back.
+ */
+export const agentWebhooks = pgTable(
+  "agent_webhooks",
+  {
+    id: id(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    secretEnc: text("secret_enc").notNull(),
+    status: text("status").notNull().default("active"), // active | paused
+    lastDeliveredAt: timestamp("last_delivered_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("agent_webhooks_agent_unique").on(t.agentId),
+    check("agent_webhooks_status", sql`${t.status} in ('active', 'paused')`),
+  ]
+);
+
+/**
+ * An enquiry YaadiGo chose to sell rather than run itself. What agents see
+ * before buying is `request`, written for them with no contact details; the
+ * lead's name, phone and email unlock only on purchase.
+ */
+export const leadListings = pgTable(
+  "lead_listings",
+  {
+    id: id(),
+    leadId: text("lead_id")
+      .notNull()
+      .references(() => leads.id, { onDelete: "restrict" }),
+    status: text("status").notNull().default("listed"), // listed | withdrawn
+    priceCredits: integer("price_credits").notNull(),
+    maxBuyers: integer("max_buyers").notNull(),
+    firstName: text("first_name").notNull(),
+    destination: text("destination").notNull(),
+    request: text("request").notNull(),
+    // The agent tied up for this destination sees it alone until then.
+    firstLookAgentId: text("first_look_agent_id").references(() => agents.id, { onDelete: "set null" }),
+    firstLookUntil: timestamp("first_look_until", { withTimezone: true }),
+    listedByName: text("listed_by_name").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    // One live listing per lead; a withdrawn one can be listed again.
+    uniqueIndex("lead_listings_one_live").on(t.leadId).where(sql`${t.status} = 'listed'`),
+    index("lead_listings_status_idx").on(t.status, t.createdAt),
+    check("lead_listings_status", sql`${t.status} in ('listed', 'withdrawn')`),
+    check("lead_listings_price", sql`${t.priceCredits} > 0`),
+    check("lead_listings_buyers", sql`${t.maxBuyers} between 1 and 10`),
+  ]
+);
+
+export const leadPurchases = pgTable(
+  "lead_purchases",
+  {
+    id: id(),
+    listingId: text("listing_id")
+      .notNull()
+      .references(() => leadListings.id, { onDelete: "restrict" }),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "restrict" }),
+    priceCredits: integer("price_credits").notNull(),
+    // Where the agent has got to with the traveller.
+    progress: text("progress").notNull().default("new"), // new | contacted | quoted | won | lost
+    // A bad lead reported in time is credited back; the reason stays.
+    creditReason: text("credit_reason"),
+    creditedAt: timestamp("credited_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("lead_purchases_once").on(t.listingId, t.agentId),
+    index("lead_purchases_agent_idx").on(t.agentId, t.createdAt),
+    check("lead_purchases_progress", sql`${t.progress} in ('new', 'contacted', 'quoted', 'won', 'lost')`),
+  ]
+);
+
+/**
+ * An agent's lead credits, as entries. The balance is their sum, so it can
+ * never drift from what happened. One credit is one rupee.
+ */
+export const agentWallet = pgTable(
+  "agent_wallet",
+  {
+    id: id(),
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "restrict" }),
+    credits: integer("credits").notNull(),
+    kind: text("kind").notNull(), // topup | bonus | purchase | creditback | adjustment
+    purchaseId: text("purchase_id").references(() => leadPurchases.id, { onDelete: "restrict" }),
+    paidPaise: bigint("paid_paise", { mode: "bigint" }),
+    reference: text("reference"),
+    note: text("note"),
+    recordedByName: text("recorded_by_name"),
+    ...timestamps,
+  },
+  (t) => [
+    index("agent_wallet_agent_idx").on(t.agentId, t.createdAt),
+    check("agent_wallet_kind", sql`${t.kind} in ('topup', 'bonus', 'purchase', 'creditback', 'adjustment')`),
+    check("agent_wallet_not_zero", sql`${t.credits} <> 0`),
+    check("agent_wallet_sign", sql`(${t.kind} = 'purchase') = (${t.credits} < 0) or ${t.kind} = 'adjustment'`),
+    check("agent_wallet_purchase_link", sql`${t.kind} not in ('purchase', 'creditback') or ${t.purchaseId} is not null`),
+  ]
+);
+
+// ---------------------------------------------------------------------------
 // Relations
 // ---------------------------------------------------------------------------
 
@@ -1173,3 +1588,141 @@ export const invoicesRelations = relations(invoices, ({ one }) => ({
 export const bookingServicesRelations = relations(bookingServices, ({ one }) => ({
   booking: one(bookings, { fields: [bookingServices.bookingId], references: [bookings.id] }),
 }));
+
+/**
+ * Seats kept off sale for a while: a salesperson's hold for a lead (48 hours)
+ * or an online checkout waiting for payment (minutes). A real table since
+ * 2026-12-15; it used to be a document collection. Written only under the
+ * trip's lock (lib/cms/seats.js). Expiry needs no job: a hold past
+ * `expires_at` stops counting.
+ */
+export const seatHolds = pgTable(
+  "seat_holds",
+  {
+    id: id(),
+    ref: text("ref").notNull(),
+    kind: text("kind").notNull().default("sales"), // sales | checkout
+    // The secret in a traveller's ticket link (checkout holds only).
+    token: text("token"),
+    tripSlug: text("trip_slug").notNull(),
+    departureId: text("departure_id").notNull(),
+    seats: integer("seats").notNull(),
+    status: text("status").notNull().default("active"), // active | released | converted
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    name: text("name").notNull().default(""),
+    phone: text("phone").notNull().default(""),
+    note: text("note"),
+    leadId: text("lead_id"),
+    bookingId: text("booking_id").references(() => bookings.id, { onDelete: "set null" }),
+    // Checkout holds snapshot the trip's agent and YaadiGo's fee.
+    agentId: text("agent_id"),
+    commissionBps: integer("commission_bps"),
+    commissionFixed: integer("commission_fixed"),
+    payInFull: boolean("pay_in_full").notNull().default(false),
+    payUrl: text("pay_url"),
+    paymentLinkId: text("payment_link_id"),
+    heldById: text("held_by_id"),
+    heldByName: text("held_by_name"),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    releasedByName: text("released_by_name"),
+    convertedAt: timestamp("converted_at", { withTimezone: true }),
+    // Paid after the hold had run out, and seats were still free.
+    late: boolean("late").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("seat_holds_ref_unique").on(t.ref),
+    uniqueIndex("seat_holds_token_unique").on(t.token),
+    index("seat_holds_trip_idx").on(t.tripSlug, t.status),
+    index("seat_holds_booking_idx").on(t.bookingId),
+    check("seat_holds_seats_positive", sql`${t.seats} > 0`),
+    check("seat_holds_kind", sql`${t.kind} in ('sales', 'checkout')`),
+    check("seat_holds_status", sql`${t.status} in ('active', 'released', 'converted')`),
+  ]
+);
+
+/**
+ * The money journal: every rupee that moves, as balanced lines that can only
+ * be added, never changed. Each posting is a set of lines sharing
+ * `posting_key` whose amounts sum to zero (a deferred trigger checks this at
+ * commit). Positive is a debit, negative a credit: a payment is +X on
+ * gateway and -X on traveller_held (held for the traveller).
+ *
+ * Payments and agent payouts post themselves through database triggers
+ * (drizzle/0017), so no code path can record money and forget the journal.
+ * A mistake is fixed with a reversing posting, never an edit.
+ */
+export const LEDGER_ACCOUNTS = [
+  "gateway", // money sitting with Razorpay
+  "bank", // YaadiGo's bank account
+  "cash", // cash in hand
+  "traveller_held", // travellers' money YaadiGo holds until it is earned or paid on
+  "agent_payable", // owed to agents
+  "agent_receivable", // owed by agents
+  "platform_fee", // YaadiGo's earnings
+  "lead_wallet", // agents' prepaid lead money
+  "gst_payable", // GST charged on YaadiGo's commission, owed to the government
+  "tcs_payable", // GST TCS kept from agents, owed to the government
+] as const;
+
+export const ledgerEntries = pgTable(
+  "ledger_entries",
+  {
+    id: text("id").primaryKey().default(sql`gen_random_uuid()::text`),
+    postingKey: text("posting_key").notNull(),
+    line: integer("line").notNull(),
+    kind: text("kind").notNull(), // payment | payment_removed | payout | adjustment | reversal | ...
+    account: text("account").notNull(),
+    amountPaise: bigint("amount_paise", { mode: "bigint" }).notNull(),
+    bookingId: text("booking_id"),
+    paymentId: text("payment_id"),
+    payoutId: text("payout_id"),
+    agentId: text("agent_id"),
+    tripSlug: text("trip_slug"),
+    departureId: text("departure_id"),
+    reversalOf: text("reversal_of"),
+    memo: text("memo"),
+    createdByName: text("created_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("ledger_entries_posting_line").on(t.postingKey, t.line),
+    index("ledger_entries_account_idx").on(t.account, t.createdAt),
+    index("ledger_entries_booking_idx").on(t.bookingId),
+    index("ledger_entries_agent_idx").on(t.agentId, t.departureId),
+    check("ledger_entries_not_zero", sql`${t.amountPaise} <> 0`),
+    check(
+      "ledger_entries_account",
+      sql`${t.account} in ('gateway', 'bank', 'cash', 'traveller_held', 'agent_payable', 'agent_receivable', 'platform_fee', 'lead_wallet', 'gst_payable', 'tcs_payable')`
+    ),
+  ]
+);
+
+
+// ---------------------------------------------------------------------------
+// Audit log — who did what to accounts, access and money. Append-only: a
+// trigger (migration 0022) refuses updates and deletes, so nobody, staff or
+// code, can tidy away an entry.
+// ---------------------------------------------------------------------------
+
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: text("id").primaryKey().default(sql`gen_random_uuid()::text`),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    action: text("action").notNull(),
+    // Who: a staff user, or nobody yet (a failed sign-in names only the email typed).
+    actorId: text("actor_id"),
+    actorName: text("actor_name"),
+    // What it touched: a kind ("user", "agent", "payout") and its id.
+    targetType: text("target_type"),
+    targetId: text("target_id"),
+    detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    ip: text("ip"),
+  },
+  (t) => [
+    index("audit_log_at_idx").on(t.at),
+    index("audit_log_actor_idx").on(t.actorId, t.at),
+    index("audit_log_target_idx").on(t.targetType, t.targetId),
+  ]
+);

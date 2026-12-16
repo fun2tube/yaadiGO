@@ -1,3 +1,4 @@
+import { audit } from "@/lib/cms/audit";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import {
@@ -77,6 +78,7 @@ export async function PATCH(request) {
 
     const signInUrl = new URL("/admin/login", request.url).toString();
     const delivery = await sendApproved({ user: result.user, signInUrl });
+    await audit({ action: "team.approved", actor, target: { type: "user", id }, detail: { role: result.user.role }, request });
 
     await emit(
       "team.approved",
@@ -90,6 +92,7 @@ export async function PATCH(request) {
   if (action === "suspend" || action === "reactivate") {
     const result = await setStatus(id, action === "suspend" ? "suspended" : "active");
     if (result.error) return Response.json({ message: result.error }, { status: 400 });
+    await audit({ action: action === "suspend" ? "team.suspended" : "team.reactivated", actor, target: { type: "user", id }, request });
 
     await emit(
       "team.status",
@@ -101,6 +104,13 @@ export async function PATCH(request) {
 
   const result = await updateUser(id, patch);
   if (result.error) return Response.json({ message: result.error }, { status: 400 });
+  await audit({
+    action: "team.changed",
+    actor,
+    target: { type: "user", id },
+    detail: { role: result.user.role, permissions: result.user.permissions },
+    request,
+  });
 
   await emit(
     "team.updated",

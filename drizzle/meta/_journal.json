@@ -71,6 +71,97 @@
       "when": 1793682069913,
       "tag": "0009_trips_table",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797313470342,
+      "tag": "0010_marketplace_agents",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797315604368,
+      "tag": "0011_marketplace_departure_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797344240812,
+      "tag": "0012_marketplace_agent_gstin",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797347674616,
+      "tag": "0013_marketplace_agent_payouts",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797348640776,
+      "tag": "0014_marketplace_lead_sales",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797349080744,
+      "tag": "0015_marketplace_fee_options",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797349818505,
+      "tag": "0016_marketplace_typed_holds",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797351974544,
+      "tag": "0017_marketplace_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797440000000,
+      "tag": "0018_wallet_journal",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797389434678,
+      "tag": "0019_techyaadi_link",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797389712203,
+      "tag": "0020_ledger_tax_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797390440194,
+      "tag": "0021_admin_mfa",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797390526339,
+      "tag": "0022_audit_log",
+      "breakpoints": true
     }
   ]
 }

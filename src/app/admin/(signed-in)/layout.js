@@ -1,9 +1,10 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { currentUser } from "@/lib/cms/auth";
+import { currentUser, mustSetUpMfa } from "@/lib/cms/auth";
 import { storageIsDurable } from "@/lib/cms/records";
 import { inboxFor } from "@/lib/crm/notifications";
 import AdminNav from "@/components/cms/admin-nav";
+import AdminTopBar from "@/components/cms/admin-topbar";
+import AdminFont from "@/components/cms/admin-font";
 import { AlertIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: { default: "Admin", template: "%s · YaadiGo Admin" },
   robots: { index: false, follow: false },
+  manifest: "/admin/manifest.webmanifest",
 };
 
 /**
@@ -36,13 +38,16 @@ export default async function AdminLayout({ children }) {
   // 403 the moment they tapped it.
   const user = await currentUser();
   if (!user) redirect("/admin/login");
+  // YAADIGO_ADMIN_MFA=required: no admin until two-step sign-in is on.
+  if (mustSetUpMfa(user)) redirect("/admin/security");
 
   const durable = storageIsDurable();
   // Server-rendered so the badge is right on first paint, with no effect.
   const { unread } = await inboxFor(user.id, { limit: 1 });
 
   return (
-    <div className="min-h-dvh bg-paper-dim">
+    <div data-surface="admin" className="min-h-dvh bg-paper">
+      <AdminFont />
       {!durable && (
         <div className="flex items-start gap-2 bg-warn/15 px-4 py-2.5 text-[12px] leading-snug text-paper-text">
           <span className="mt-0.5 shrink-0 text-warn">
@@ -55,19 +60,18 @@ export default async function AdminLayout({ children }) {
         </div>
       )}
 
-      <div className="mx-auto flex max-w-6xl gap-0 lg:gap-8 lg:px-6">
-        <AdminNav user={user} unread={unread} />
+      <div className="flex">
+        <AdminNav user={user} />
 
-        <main className="min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 lg:px-0 lg:pb-12">
-          {children}
-        </main>
+        <div className="min-w-0 flex-1">
+          <AdminTopBar user={user} unread={unread} />
+          {/* The phone header is fixed, so the page starts below it (header height plus breathing room). */}
+          <main className="mx-auto max-w-[1480px] px-4 pb-28 pt-[76px] sm:px-6 lg:px-8 lg:pb-12 lg:pt-10">
+            {children}
+          </main>
+        </div>
       </div>
 
-      <footer className="hidden px-6 pb-8 text-center lg:block">
-        <Link href="/" className="font-mono text-[11px] text-paper-text-faint hover:text-paper-text">
-          ← back to the site
-        </Link>
-      </footer>
     </div>
   );
 }

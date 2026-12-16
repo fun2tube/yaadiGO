@@ -1,4 +1,5 @@
 import { SITE_NAME, ORG_LEGAL_NAME } from "@/lib/site";
+import { siteManifest } from "@/lib/pwa/manifests";
 
 export const dynamic = "force-static";
 
@@ -15,21 +16,5 @@ export const dynamic = "force-static";
  * address bar and the splash screen agree with each other.
  */
 export default function manifest() {
-  return {
-    name: `${SITE_NAME} — ${ORG_LEGAL_NAME}`,
-    short_name: SITE_NAME,
-    description:
-      "Fixed-departure group tours, customized private trips, and a corporate travel desk.",
-    start_url: "/",
-    display: "standalone",
-    background_color: "#f5f3ee",
-    theme_color: "#f5f3ee",
-    lang: "en-IN",
-    categories: ["travel", "lifestyle"],
-    // Android wants 192 and 512 PNGs for the home screen and splash.
-    icons: [
-      { src: "/brand/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/brand/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-    ],
-  };
+  return siteManifest({ name: `${SITE_NAME} — ${ORG_LEGAL_NAME}`, shortName: SITE_NAME });
 }

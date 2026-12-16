@@ -121,3 +121,15 @@ export async function timelineFor({ leadId, bookingId, quotationId }) {
     )
     .sort((a, b) => String(a.at).localeCompare(String(b.at)));
 }
+
+/** Everything that happened across a customer's enquiries and bookings, newest first. */
+export async function timelineForMany({ leadIds = [], bookingIds = [] }, { limit = 60 } = {}) {
+  const leads = new Set(leadIds.filter(Boolean));
+  const bookings = new Set(bookingIds.filter(Boolean));
+  if (!leads.size && !bookings.size) return [];
+  const rows = await listRecords(EVENTS);
+  return rows
+    .filter((e) => leads.has(e.leadId) || bookings.has(e.bookingId))
+    .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+    .slice(0, limit);
+}

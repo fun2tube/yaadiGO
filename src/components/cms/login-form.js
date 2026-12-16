@@ -37,10 +37,11 @@ function GoogleMark() {
   );
 }
 
-export default function LoginForm({ googleEnabled, initialError }) {
+export default function LoginForm({ googleEnabled, initialError, initialStep = null }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [mode, setMode] = useState("signin"); // signin | forgot
+  const [mode, setMode] = useState(initialStep === "code" ? "code" : "signin"); // signin | forgot | code
+  const [code, setCode] = useState("");
   const [error, setError] = useState(ERRORS[initialError] ?? null);
   const [sent, setSent] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -51,8 +52,9 @@ export default function LoginForm({ googleEnabled, initialError }) {
     setBusy(true);
     setError(null);
 
-    const endpoint = mode === "forgot" ? "/api/admin/auth/reset" : "/api/admin/login";
-    const body = mode === "forgot" ? { email } : { email, password };
+    const endpoint =
+      mode === "forgot" ? "/api/admin/auth/reset" : mode === "code" ? "/api/admin/login/code" : "/api/admin/login";
+    const body = mode === "forgot" ? { email } : mode === "code" ? { code } : { email, password };
 
     const response = await fetch(endpoint, {
       method: "POST",
@@ -65,6 +67,14 @@ export default function LoginForm({ googleEnabled, initialError }) {
 
     if (!response?.ok) {
       setError(data?.message ?? "Couldn't reach the server.");
+      // The five-minute window for the code ran out: start again.
+      if (mode === "code" && response?.status === 401 && /timed out/.test(data?.message ?? "")) setMode("signin");
+      return;
+    }
+
+    if (data?.mfa) {
+      setPassword("");
+      setMode("code");
       return;
     }
 
@@ -122,6 +132,24 @@ export default function LoginForm({ googleEnabled, initialError }) {
       )}
 
       <form onSubmit={submit} className="flex flex-col gap-3">
+        {mode === "code" ? (
+          <>
+            <p className="text-[13.5px] leading-relaxed text-paper-text-muted">
+              Enter the 6-digit code from your authenticator app, or one of your recovery codes.
+            </p>
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="123 456"
+              inputMode="text"
+              autoComplete="one-time-code"
+              autoFocus
+              required
+              maxLength={12}
+              className={`${field} text-center font-mono text-[20px] tracking-[0.3em]`}
+            />
+          </>
+        ) : (
         <input
           type="email"
           value={email}
@@ -132,6 +160,7 @@ export default function LoginForm({ googleEnabled, initialError }) {
           required
           className={field}
         />
+        )}
 
         {mode === "signin" && (
           <PasswordInput
@@ -155,7 +184,7 @@ export default function LoginForm({ googleEnabled, initialError }) {
 
         <button
           type="submit"
-          disabled={busy || !email || (mode === "signin" && !password)}
+          disabled={busy || (mode === "code" ? code.trim().length < 6 : !email || (mode === "signin" && !password))}
           className="rounded-xl bg-accent px-6 py-3.5 text-[15px] font-bold text-white disabled:opacity-50"
         >
           {busy
@@ -171,12 +200,12 @@ export default function LoginForm({ googleEnabled, initialError }) {
       <button
         type="button"
         onClick={() => {
-          setMode(mode === "forgot" ? "signin" : "forgot");
+          setMode(mode === "signin" ? "forgot" : "signin");
           setError(null);
         }}
         className="mt-3 w-full text-center text-[13px] font-semibold text-paper-text-muted hover:text-accent-deep"
       >
-        {mode === "forgot" ? "Back to sign in" : "Forgot your password?"}
+        {mode === "forgot" ? "Back to sign in" : mode === "code" ? "Start again" : "Forgot your password?"}
       </button>
     </div>
   );

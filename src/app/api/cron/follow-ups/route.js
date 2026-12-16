@@ -2,6 +2,8 @@ import "@/lib/crm";
 import { runFollowUps } from "@/lib/crm/follow-ups";
 import { runSlaChecks } from "@/lib/crm/sla";
 import { runOutbox } from "@/lib/crm/outbox-worker";
+import { databaseConfigured } from "@/db";
+import { runTripReminders } from "@/lib/marketplace/trip-reminders";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -52,11 +54,21 @@ export async function GET(request) {
     runSlaChecks({ now: Date.now() }),
     runOutbox(),
   ]);
+  // Marketplace reminders: at most once in the first minutes of each hour,
+  // since the worker calls this every minute and they read every ledger.
+  const trips =
+    databaseConfigured() && new Date().getUTCMinutes() < 2
+      ? await runTripReminders().catch((error) => {
+          console.error("[cron] trip reminders failed", error);
+          return { error: String(error) };
+        })
+      : { skipped: true };
 
   const result = {
     quotations: chases.status === "fulfilled" ? chases.value : { error: String(chases.reason) },
     leads: sla.status === "fulfilled" ? sla.value : { error: String(sla.reason) },
     outbox: outbox.status === "fulfilled" ? outbox.value : { error: String(outbox.reason) },
+    trips,
   };
 
   if (chases.status === "rejected") console.error("[cron] follow-ups failed", chases.reason);

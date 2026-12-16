@@ -169,7 +169,7 @@ function ChaseRow({ quote }) {
   );
 }
 
-export default function MyDay({ day, name }) {
+export default function MyDay({ day, name, embedded = false }) {
   const firstWithWork = TABS.find((t) => day.counts[t.key] > 0)?.key ?? "today";
   const [tab, setTab] = useState(firstWithWork);
 
@@ -179,9 +179,13 @@ export default function MyDay({ day, name }) {
   return (
     <>
       <header className="mb-4">
-        <h1 className="font-display text-[26px] font-bold tracking-tight text-paper-text">
-          {name ? `${greeting()}, ${name.split(" ")[0]}` : "Today"}
-        </h1>
+        {embedded ? (
+          <h2 className="font-display text-[17px] font-bold text-paper-text">Your calls</h2>
+        ) : (
+          <h1 className="font-display text-[26px] font-bold tracking-tight text-paper-text">
+            {name ? `${greeting()}, ${name.split(" ")[0]}` : "Today"}
+          </h1>
+        )}
         <p className="mt-1 text-[13.5px] text-paper-text-muted">
           {nothingAtAll
             ? "No open leads."

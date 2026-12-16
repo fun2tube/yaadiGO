@@ -1,6 +1,8 @@
 import "server-only";
 
+import { on } from "@/lib/crm/events";
 import { register } from "@/lib/crm/notifications";
+import { queueAgentWebhook } from "@/lib/partners/techyaadi";
 
 /**
  * The CRM's wiring point.
@@ -19,6 +21,8 @@ let registered = false;
 
 if (!registered) {
   register();
+  // Agents' own systems (TechYaadi CRM) get each event about them, signed.
+  on("*", queueAgentWebhook);
   registered = true;
 }
 
