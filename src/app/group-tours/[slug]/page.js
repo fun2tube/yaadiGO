@@ -9,6 +9,8 @@ import SocialVideo from "@/components/social-video";
 import SiteFooter from "@/components/site-footer";
 import TourDetail from "@/components/tour-detail";
 import { getSiteSettings } from "@/lib/cms/site-settings";
+import TripReviews from "@/components/reviews/trip-reviews";
+import { tripReviews } from "@/lib/reviews";
 import JsonLd from "@/components/json-ld";
 import { tripSchema as buildTripSchema } from "@/lib/seo/trip-schema";
 import { SITE_URL } from "@/lib/site";
@@ -98,6 +100,7 @@ export default async function TourDetailPage({ params }) {
       <SiteNav />
       <main className="pt-[84px]">
         <TourDetail tour={tour} related={related} seatsNote={(await getSiteSettings()).nudges.seats} />
+        <TripReviews reviews={await tripReviews(tour.slug).catch(() => [])} />
       </main>
       <SocialVideo tripSlug={tour.slug} heading="On this trip" />
       <SiteFooter />

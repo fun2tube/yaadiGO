@@ -133,6 +133,7 @@ const TABLES = {
   posts: { table: schema.documents, money: {}, dates: [], document: true, keyField: "slug" },
   siteSettings: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },
   coupons: { table: schema.documents, money: {}, dates: [], document: true, keyField: "code" },
+  reviews: { table: schema.documents, money: {}, dates: [], document: true, keyField: "bookingId" },
   adConversions: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },
   leadSettings: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },
   interests: { table: schema.documents, money: {}, dates: [], document: true, keyField: "conversationId" },

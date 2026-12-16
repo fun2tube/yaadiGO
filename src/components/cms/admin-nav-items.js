@@ -47,6 +47,8 @@ export const TABS = [
   { href: "/admin/blog", label: "Blog", Icon: GridIcon, permission: "content.read", alsoPermission: ["content.write"] },
   // Offer codes for checkout and the home page promo banners.
   { href: "/admin/offers", label: "Offers", Icon: ReceiptIcon, permission: "content.read", alsoPermission: ["content.write"] },
+  // Travellers' reviews, approved before they show.
+  { href: "/admin/reviews", label: "Reviews", Icon: StarIcon, permission: "content.read", alsoPermission: ["content.write"] },
   // Hotel, trip and activity photos — uploaded once, picked into any quotation.
   { href: "/admin/media", label: "Media", Icon: ImageIcon, permission: "quotations.read", alsoPermission: ["catalogue.read", "content.write"] },
   // Visible to anyone who can read a booking, so sales can answer "has the
@@ -73,7 +75,7 @@ export const GROUPS = [
     label: "Trips & operations",
     hrefs: ["/admin/trips", "/admin/departures", "/admin/partners", "/admin/hotels", "/admin/operations", "/admin/invoices"],
   },
-  { label: "Website", hrefs: ["/admin/pages", "/admin/blog", "/admin/offers", "/admin/media"] },
+  { label: "Website", hrefs: ["/admin/pages", "/admin/blog", "/admin/offers", "/admin/reviews", "/admin/media"] },
   { label: "Reports", hrefs: ["/admin/reports", "/admin/traffic"] },
   { label: "Settings", hrefs: ["/admin/team", "/admin/settings"] },
 ];

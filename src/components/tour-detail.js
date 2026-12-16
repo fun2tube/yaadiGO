@@ -1,6 +1,7 @@
 "use client";
 
 import ShareTrip from "@/components/share-trip";
+import SaveTrip from "@/components/site/save-trip";
 import { SeatsNote } from "@/components/site/nudges";
 import { track } from "@/lib/analytics/track";
 import { useEffect, useState } from "react";
@@ -88,8 +89,9 @@ export default function TourDetail({ tour, related, seatsNote = null }) {
                 <UsersIcon size={14} /> {tour.groupSize}
               </span>
             </div>
-            <div className="mt-4">
+            <div className="mt-4 flex flex-wrap items-center gap-2">
               <ShareTrip path={`/group-tours/${tour.slug}`} title={tour.title} price={tour.price} tone="dark" />
+              <SaveTrip slug={tour.slug} tone="dark" />
             </div>
           </div>
         </div>

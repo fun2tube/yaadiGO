@@ -48,6 +48,7 @@ export const DEFAULT_FOOTER = [
       { href: "/customized-tours", label: "Custom trip" },
       { href: "/plan", label: "AI trip planner" },
       { href: "/offers", label: "Offers" },
+      { href: "/saved", label: "Saved trips" },
       { href: "/my-trips", label: "My tickets" },
     ],
   },

@@ -10,6 +10,9 @@ import {
   policyLines,
 } from "@/lib/partners/offers-shared";
 import TicketLive from "@/components/booking/ticket-live";
+import ReviewForm from "@/components/reviews/review-form";
+import { reviewForBooking } from "@/lib/reviews";
+import { tripEnded } from "@/lib/reviews/shared";
 import { getCoupon, getDeals, referralCodeFor } from "@/lib/offers";
 import { DEAL_LABELS } from "@/lib/offers/shared";
 import { CheckIcon } from "@/components/icons";
@@ -60,6 +63,8 @@ export default async function TicketPage({ params, searchParams }) {
   const { hold, booking, tour, departure, state } = ticket;
   // The traveller's own invite code, shown only while invites are switched on.
   const deals = state === "confirmed" ? await getDeals() : null;
+  const canReview = state === "confirmed" && tripEnded(departure);
+  const myReview = canReview ? await reviewForBooking(booking.id) : null;
   const invite = deals?.referral.on && hold.bookingId ? await getCoupon(referralCodeFor(hold.bookingId)) : null;
   const agent = hold.agentId
     ? await getAgent(hold.agentId).catch(() => null)
@@ -197,6 +202,11 @@ export default async function TicketPage({ params, searchParams }) {
             will call you on {booking.phone} before departure with the meeting
             point and kit list.
           </p>
+        )}
+        {canReview && (
+          <div className="mt-3">
+            <ReviewForm token={token} existing={myReview ? { rating: myReview.rating, text: myReview.text } : null} />
+          </div>
         )}
         {state === "confirmed" && invite && (
           <p className="mt-3 rounded-2xl bg-[#ffb21f]/25 px-4 py-3 text-[13.5px] leading-relaxed text-[#00390a]">
