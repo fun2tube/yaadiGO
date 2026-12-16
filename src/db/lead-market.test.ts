@@ -84,4 +84,17 @@ describe("lead market", () => {
     expect(await sum("account = 'platform_fee'")).toBe(0);
     expect(await sum("true")).toBe(0);
   });
+
+  it("adds up in the marketplace report", async () => {
+    const { marketplaceReport } = await import("../lib/marketplace/reports");
+    const listing = await list();
+    await s.addCredits("a1", { paid: 1000, bonus: 100, reference: "UTR33333" }, { by: "Staff" });
+    await s.buyLead("a1", listing.id);
+    const r = await marketplaceReport({ since: new Date(Date.now() - 3_600_000), until: new Date(Date.now() + 3_600_000) });
+    expect(r.creditsBought).toBe(1000);
+    // One ₹300 lead sold; the ₹100 bonus is not a sale.
+    expect(r.leadSales).toBe(300);
+    expect(r.creditsUnspent).toBe(800);
+    expect(r.seatsSold).toBe(0);
+  });
 });
