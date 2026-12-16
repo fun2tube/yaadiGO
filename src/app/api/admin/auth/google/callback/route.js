@@ -1,5 +1,7 @@
+import { audit } from "@/lib/cms/audit";
+import { mfaEnabledFor } from "@/lib/cms/mfa";
 import { exchange, isConfigured, readState } from "@/lib/cms/google";
-import { startSession } from "@/lib/cms/auth";
+import { startSession, startMfaTicket } from "@/lib/cms/auth";
 import { ensureBootstrapAdmin, findForGoogle, recordSignIn } from "@/lib/cms/users";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +50,12 @@ export async function GET(request) {
   if (user.status !== "active") return back(request, "pending");
 
   await recordSignIn(user.id);
+  if (await mfaEnabledFor(user.id)) {
+    await startMfaTicket(user.id);
+    return Response.redirect(new URL("/admin/login?step=code", request.url), 303);
+  }
   await startSession(user.id);
+  await audit({ action: "signin.ok", actor: user, detail: { method: "google" }, request });
 
   return Response.redirect(new URL(state.next, request.url), 303);
 }

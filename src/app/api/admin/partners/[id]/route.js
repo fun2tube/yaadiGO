@@ -1,3 +1,4 @@
+import { audit } from "@/lib/cms/audit";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import { approveAgent, PartnerError, removeAgent, setAgentCommission, suspendAgent } from "@/lib/partners/agents";
@@ -21,6 +22,13 @@ export async function POST(request, { params }) {
     if (!parsed.success) throw new PartnerError("That isn't something a partner can be changed by.");
     const body = parsed.data;
     const by = user.name ?? user.email;
+    await audit({
+      action: "partner.changed",
+      actor: user,
+      target: { type: "agent", id },
+      detail: { change: body.action ?? "commission", commissionBps: body.commissionBps ?? null, reason: body.reason ?? null },
+      request,
+    });
 
     if (body.action === "approve") return { agent: await approveAgent(id, { by, commissionBps: body.commissionBps }) };
     if (body.action === "suspend") return { agent: await suspendAgent(id, { by, reason: body.reason }) };

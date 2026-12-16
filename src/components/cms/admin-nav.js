@@ -143,6 +143,12 @@ export default function AdminNav({ user }) {
           >
             View site <ChevronIcon size={12} />
           </Link>
+          <Link
+            href="/admin/security"
+            className="rounded-xl px-3 py-2 text-[13px] font-semibold text-paper-text-muted hover:text-paper-text"
+          >
+            Sign-in security
+          </Link>
           <button
             type="button"
             onClick={signOut}
@@ -169,6 +175,9 @@ export default function AdminNav({ user }) {
             View site
           </Link>
           <NotificationBell />
+          <Link href="/admin/security" className="rounded-lg px-2 py-1.5 text-[12px] font-semibold text-paper-text-faint">
+            Security
+          </Link>
           <button
             type="button"
             onClick={signOut}

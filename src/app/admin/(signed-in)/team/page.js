@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import TeamBoard from "@/components/cms/team-board";
 import { currentUser } from "@/lib/cms/auth";
@@ -25,6 +26,9 @@ export default async function TeamPage() {
         <p className="mt-1 text-[13.5px] leading-relaxed text-paper-text-muted">
           Invite people, approve them, and choose exactly which modules each person can open.
         </p>
+        <Link href="/admin/team/log" className="mt-2 inline-block text-[13px] font-bold text-accent-deep">
+          Audit log →
+        </Link>
       </header>
 
       {!emailConfigured() && (

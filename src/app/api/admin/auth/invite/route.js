@@ -1,3 +1,4 @@
+import { audit } from "@/lib/cms/audit";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import { acceptInvite, findByInviteToken, inviteUser } from "@/lib/cms/users";
@@ -53,6 +54,9 @@ export async function POST(request) {
   }
 
   const result = await inviteUser({ ...parsed.data, invitedBy: actor });
+  if (!result.error) {
+    await audit({ action: "team.invited", actor, target: { type: "user", id: result.user?.id ?? null }, detail: { email: parsed.data.email, role: parsed.data.role }, request });
+  }
   if (result.error) return Response.json({ message: result.error }, { status: 400 });
 
   // The link is built here, where the request's own origin is known, so it

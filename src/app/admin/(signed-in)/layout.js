@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { currentUser } from "@/lib/cms/auth";
+import { currentUser, mustSetUpMfa } from "@/lib/cms/auth";
 import { storageIsDurable } from "@/lib/cms/records";
 import { inboxFor } from "@/lib/crm/notifications";
 import AdminNav from "@/components/cms/admin-nav";
@@ -37,6 +37,8 @@ export default async function AdminLayout({ children }) {
   // 403 the moment they tapped it.
   const user = await currentUser();
   if (!user) redirect("/admin/login");
+  // YAADIGO_ADMIN_MFA=required: no admin until two-step sign-in is on.
+  if (mustSetUpMfa(user)) redirect("/admin/security");
 
   const durable = storageIsDurable();
   // Server-rendered so the badge is right on first paint, with no effect.

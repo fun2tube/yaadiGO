@@ -213,6 +213,14 @@ export const users = pgTable(
 
     monthlyTargetPaise: bigint("monthly_target_paise", { mode: "bigint" }),
 
+    // Two-step sign-in (lib/cms/mfa.js). The authenticator secret is sealed
+    // with YAADIGO_SECRETS_KEY; recovery codes are SHA-256 digests, used once.
+    mfaSecretEnc: text("mfa_secret_enc"),
+    mfaPendingEnc: text("mfa_pending_enc"),
+    mfaEnabledAt: timestamp("mfa_enabled_at", { withTimezone: true }),
+    mfaLastStep: bigint("mfa_last_step", { mode: "number" }),
+    mfaRecovery: jsonb("mfa_recovery").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+
     // Denormalised names, on purpose: "invited by Priya" must still read
     // correctly after Priya's account is deleted.
     invitedById: text("invited_by_id"),
@@ -1690,3 +1698,31 @@ export const ledgerEntries = pgTable(
   ]
 );
 
+
+// ---------------------------------------------------------------------------
+// Audit log — who did what to accounts, access and money. Append-only: a
+// trigger (migration 0022) refuses updates and deletes, so nobody, staff or
+// code, can tidy away an entry.
+// ---------------------------------------------------------------------------
+
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: text("id").primaryKey().default(sql`gen_random_uuid()::text`),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    action: text("action").notNull(),
+    // Who: a staff user, or nobody yet (a failed sign-in names only the email typed).
+    actorId: text("actor_id"),
+    actorName: text("actor_name"),
+    // What it touched: a kind ("user", "agent", "payout") and its id.
+    targetType: text("target_type"),
+    targetId: text("target_id"),
+    detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    ip: text("ip"),
+  },
+  (t) => [
+    index("audit_log_at_idx").on(t.at),
+    index("audit_log_actor_idx").on(t.actorId, t.at),
+    index("audit_log_target_idx").on(t.targetType, t.targetId),
+  ]
+);

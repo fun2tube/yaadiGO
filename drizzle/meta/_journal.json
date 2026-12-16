@@ -148,6 +148,20 @@
       "when": 1797389712203,
       "tag": "0020_ledger_tax_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797390440194,
+      "tag": "0021_admin_mfa",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797390526339,
+      "tag": "0022_audit_log",
+      "breakpoints": true
     }
   ]
 }

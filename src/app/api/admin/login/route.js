@@ -1,9 +1,12 @@
+import { audit } from "@/lib/cms/audit";
 import {
   adminConfigured,
   adminConfigError,
   signIn,
   startSession,
+  startMfaTicket,
 } from "@/lib/cms/auth";
+import { mfaEnabledFor } from "@/lib/cms/mfa";
 import { ensureBootstrapAdmin } from "@/lib/cms/users";
 
 export const dynamic = "force-dynamic";
@@ -76,12 +79,20 @@ export async function POST(request) {
   if (result.error) {
     recordAttempt(key);
     recordAttempt(ip);
+    await audit({ action: "signin.failed", detail: { email: String(email ?? "").slice(0, 200), reason: result.error }, request });
     const { status, message } = MESSAGES[result.error] ?? MESSAGES.credentials;
     return Response.json({ message }, { status });
   }
 
   attempts.delete(key);
+  // Password right, but the account has two-step sign-in: no session yet,
+  // only a five-minute ticket for the code step.
+  if (await mfaEnabledFor(result.user.id)) {
+    await startMfaTicket(result.user.id);
+    return Response.json({ mfa: true });
+  }
   await startSession(result.user.id);
+  await audit({ action: "signin.ok", actor: result.user, detail: { method: "password" }, request });
   return Response.json({
     ok: true,
     user: { id: result.user.id, name: result.user.name, role: result.user.role },

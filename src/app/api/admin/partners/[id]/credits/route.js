@@ -1,3 +1,4 @@
+import { audit } from "@/lib/cms/audit";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import { addCredits } from "@/lib/marketplace/lead-sales";
@@ -20,6 +21,8 @@ export async function POST(request, { params }) {
     const { id } = await params;
     const parsed = Body.safeParse(await readJson(request));
     if (!parsed.success) throw new PartnerError("Enter the rupees paid and the payment reference.");
-    return addCredits(id, parsed.data, { by: user.name ?? user.email });
+    const result = await addCredits(id, parsed.data, { by: user.name ?? user.email });
+    await audit({ action: "partner.credits", actor: user, target: { type: "agent", id }, detail: parsed.data, request });
+    return result;
   });
 }

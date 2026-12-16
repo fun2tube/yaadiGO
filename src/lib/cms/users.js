@@ -89,8 +89,8 @@ export function passwordProblem(password) {
 /** Never let a hash or a token digest leave this module. */
 export function publicUser(user) {
   if (!user) return null;
-  const { passwordHash, inviteTokenHash, resetTokenHash, ...rest } = user;
-  return rest;
+  const { passwordHash, inviteTokenHash, resetTokenHash, mfaSecretEnc, mfaPendingEnc, mfaRecovery, mfaLastStep, ...rest } = user;
+  return { ...rest, mfaEnabled: Boolean(user.mfaEnabledAt && mfaSecretEnc), recoveryLeft: (mfaRecovery ?? []).length };
 }
 
 export async function listUsers({ includeInactive = false } = {}) {

@@ -26,7 +26,11 @@ export default async function AdminLoginPage({ searchParams }) {
         </p>
 
         {adminConfigured() ? (
-          <LoginForm googleEnabled={googleConfigured()} initialError={params?.error ?? null} />
+          <LoginForm
+            googleEnabled={googleConfigured()}
+            initialError={params?.error ?? null}
+            initialStep={params?.step === "code" ? "code" : null}
+          />
         ) : (
           <div className="mt-6 rounded-xl border border-warn/40 bg-warn/10 p-4">
             <p className="text-[13px] font-bold text-paper-text">Not configured</p>

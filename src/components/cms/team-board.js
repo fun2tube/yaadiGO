@@ -351,6 +351,16 @@ function MemberCard({ member, onPatch, busy, error }) {
                 Reactivate
               </button>
             ) : null}
+            {member.mfaEnabled && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onPatch(member.id, { action: "mfa-reset" })}
+                className="rounded-xl border border-paper-line-strong px-4 py-2.5 text-[13px] font-semibold text-paper-text-muted disabled:opacity-40"
+              >
+                Reset two-step sign-in
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -374,17 +384,20 @@ export default function TeamBoard({ initialUsers }) {
     setBusyId(id);
     setErrors((prev) => ({ ...prev, [id]: null }));
     try {
-      const response = await fetch("/api/admin/team", {
-        method: "PATCH",
+      // A lost phone: turn their two-step sign-in off so they can set it up again.
+      const reset = body.action === "mfa-reset";
+      const response = await fetch(reset ? "/api/admin/team/mfa" : "/api/admin/team", {
+        method: reset ? "DELETE" : "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, ...body }),
+        body: JSON.stringify(reset ? { userId: id } : { id, ...body }),
       });
       const data = await response.json();
       if (!response.ok) {
         setErrors((prev) => ({ ...prev, [id]: data.message ?? "That didn't save." }));
         return;
       }
-      setUsers((prev) => prev.map((u) => (u.id === id ? data.user : u)));
+      if (reset) await refresh();
+      else setUsers((prev) => prev.map((u) => (u.id === id ? data.user : u)));
     } catch {
       setErrors((prev) => ({ ...prev, [id]: "Couldn't reach the server." }));
     } finally {

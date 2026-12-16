@@ -1,3 +1,4 @@
+import { audit } from "@/lib/cms/audit";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import "@/lib/crm";
@@ -58,6 +59,13 @@ export async function POST(request) {
     return Response.json({ needsConfirmation: true, message: result.message }, { status: 409 });
   }
   if (result.error) return Response.json({ message: result.error }, { status: 400 });
+  await audit({
+    action: "payment.recorded",
+    actor: user,
+    target: { type: "booking", id: parsed.data.bookingId ?? null },
+    detail: { amount: parsed.data.amount, kind: parsed.data.kind ?? null, method: parsed.data.method },
+    request,
+  });
 
   return Response.json({ payment: result.payment, booking: result.booking });
 }

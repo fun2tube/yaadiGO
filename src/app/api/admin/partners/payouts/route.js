@@ -1,3 +1,4 @@
+import { audit } from "@/lib/cms/audit";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import { PartnerError } from "@/lib/partners/agents";
@@ -28,6 +29,7 @@ export async function POST(request) {
     const parsed = Body.safeParse(await readJson(request));
     if (!parsed.success) throw new PartnerError("Fill in the amount, the bank reference and the date.");
     const payout = await recordPayout(parsed.data, { by: user.name ?? user.email });
+    await audit({ action: "payout.recorded", actor: user, target: { type: "payout", id: payout?.id ?? null }, detail: parsed.data, request });
     return { payout };
   });
 }
