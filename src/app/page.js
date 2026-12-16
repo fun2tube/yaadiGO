@@ -5,6 +5,8 @@ import SiteFooter from "@/components/site-footer";
 import Reveal from "@/components/reveal";
 import Editable from "@/components/cms/editable";
 import AskBar from "@/components/ask-bar";
+import { VerifiedMark } from "@/components/tour-card";
+import { vibesFor } from "@/lib/site/trip-picks";
 import BuiltPage from "@/components/builder/render";
 import TripIdeas from "@/components/motion/trip-ideas";
 import { getPublishedLayout } from "@/lib/cms/pages";
@@ -28,7 +30,8 @@ import {
 } from "@/components/icons";
 
 // The plan behind this page: docs/design/homepage-clear.md (2026-10-11).
-// In one line: the AI planner is the front door, the two ways to travel
+// In one line (updated Dec 2026): open departures are the front door, the
+// AI planner second, the two ways to travel
 // follow, and nothing on the page moves unless it helps someone decide.
 
 // Matched to PROOF_POINTS by position; that module stays server/browser
@@ -120,6 +123,11 @@ export default async function Home() {
         .map((d) => ({ tour, d }))
     )
     .sort((a, b) => a.d.start.localeCompare(b.d.start));
+  // Vibe chips in the hero: the ones that find a trip today, "All" left out
+  // because the button beside them already says that.
+  const heroVibes = vibesFor(groupTours)
+    .filter((v) => v.key !== "all")
+    .map(({ key, label, count }) => ({ key, label, count }));
   const groupFrom = Math.min(...groupTours.map((x) => x.price));
   const customFrom = Math.min(...destinations.map((x) => x.fromPrice));
 
@@ -226,7 +234,7 @@ export default async function Home() {
       <SiteNav />
 
       <main className="bg-white">
-        {/* 1 — Hero: the AI planner, first ------------------------------------ */}
+        {/* 1 — Hero: open dates first, the AI planner second ------------------- */}
         <section className="relative isolate overflow-hidden bg-ink">
           {hero && (
             <Image
@@ -249,43 +257,66 @@ export default async function Home() {
 
           <div className="mx-auto flex min-h-[640px] max-w-7xl flex-col justify-center px-5 pb-16 pt-28 sm:px-6 sm:pb-20 sm:pt-32 lg:min-h-[86svh] lg:px-8">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-[13px] font-semibold text-white ring-1 ring-white/30 backdrop-blur-sm">
-                <SparkleIcon size={14} />
-                <Editable id="home.hero.badge" as="span">Free AI Trip Planner</Editable>
+              <span className="inline-flex items-center gap-2 rounded-full bg-[#ffb21f] px-3.5 py-1.5 text-[13px] font-bold text-[#00390a]">
+                <VerifiedMark />
+                <Editable id="home.hero2.badge" as="span">YaadiGo Verified Departures</Editable>
               </span>
 
               <Editable
-                id="home.hero.heading"
+                id="home.hero2.heading"
                 as="h1"
-                className="mt-5 font-display text-[38px] font-extrabold leading-[1.08] text-white [text-wrap:balance] sm:text-[54px] lg:text-[62px]"
+                className="mt-5 font-display text-[40px] font-extrabold leading-[1.04] text-white [text-wrap:balance] sm:text-[58px] lg:text-[68px]"
               >
-                Plan your dream trip in a minute
+                Your crew. Real dates. Go.
               </Editable>
 
               <Editable
-                id="home.hero.body"
+                id="home.hero2.body"
                 as="p"
                 multiline
                 className="mt-4 max-w-xl text-[16.5px] leading-relaxed text-white/90 sm:text-[18px]"
               >
-                Tell us where you want to go. Our free AI planner writes your day-by-day itinerary,
-                then a YaadiGo travel expert turns it into a trip you can book.
+                Group trips with fixed dates, checked by YaadiGo and run by local teams. Pick a
+                date, hold your seat with a small booking amount, pay the rest later.
               </Editable>
 
-              <div className="mt-8">
-                <AskBar />
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                <a
+                  href="#departures"
+                  className="inline-flex h-12 items-center gap-2 rounded-full bg-[#ffb21f] px-6 text-[15px] font-bold text-[#00390a] transition-transform active:scale-95"
+                >
+                  <Editable id="home.hero2.cta" as="span">See trips leaving soon</Editable>
+                  <ArrowIcon size={16} />
+                </a>
+                <Link
+                  href="/group-tours"
+                  className="inline-flex h-12 items-center rounded-full bg-white/15 px-5 text-[14.5px] font-semibold text-white ring-1 ring-white/40 backdrop-blur-sm"
+                >
+                  All {groupTours.length} trips
+                </Link>
               </div>
 
-              <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[14px] font-medium text-white/90">
-                {["Free, no sign-up", "Day-by-day plan in about a minute", "A real expert checks every trip"].map(
-                  (point) => (
-                    <li key={point} className="flex items-center gap-2">
-                      <CheckIcon size={15} color="currentColor" className="text-white" />
-                      {point}
-                    </li>
-                  )
-                )}
+              <ul aria-label="Pick a vibe" className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+                {heroVibes.map((v) => (
+                  <li key={v.key} className="flex-shrink-0">
+                    <Link
+                      href={`/group-tours?vibe=${v.key}`}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[13px] font-semibold text-[#00390a]"
+                    >
+                      {v.label}
+                      <span className="rounded-full bg-[#00390a]/10 px-1.5 text-[11px]">{v.count}</span>
+                    </Link>
+                  </li>
+                ))}
               </ul>
+
+              <div className="mt-8 max-w-xl rounded-2xl bg-white/10 p-3 ring-1 ring-white/25 backdrop-blur-sm">
+                <p className="mb-2 flex items-center gap-2 px-1 text-[13px] font-semibold text-white">
+                  <SparkleIcon size={14} />
+                  <Editable id="home.hero2.ask" as="span">Or plan your own trip with our free AI planner</Editable>
+                </p>
+                <AskBar />
+              </div>
             </div>
           </div>
         </section>

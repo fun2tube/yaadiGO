@@ -1,103 +1,120 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { groupTours } from "@/lib/tours";
+import { byVibe, fromPrice, inMonth, monthLabel, openDepartures, openMonths, vibesFor } from "@/lib/site/trip-picks";
 import TourCard from "./tour-card";
 
-// Themes and regions are derived from what was actually passed in, so an
-// unpublished trip cannot leave a filter behind that matches nothing.
-
+/**
+ * The group-trip shelf. Two quick ways in, both thumb-sized and scrollable
+ * sideways on a phone: a vibe (weekend, budget, filling fast, a theme) and a
+ * month. A home-page chip lands here already set, through ?vibe=.
+ */
 export default function GroupToursListing({ tours: allTours = groupTours }) {
-  const THEMES = ["All", ...new Set(allTours.map((t) => t.theme))];
-  const REGIONS = ["All", ...new Set(allTours.map((t) => t.region))];
-
-  const [theme, setTheme] = useState("All");
-  const [region, setRegion] = useState("All");
+  const vibes = useMemo(() => vibesFor(allTours), [allTours]);
+  const months = useMemo(() => openMonths(allTours), [allTours]);
+  const [vibe, setVibe] = useState("all");
+  const [month, setMonth] = useState("");
   const [sort, setSort] = useState("departure");
 
+  // Read once on arrival, so a shared or home-page link opens on its vibe.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const wanted = params.get("vibe");
+    const wantedMonth = params.get("month");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of the address on arrival
+    if (wanted && vibes.some((v) => v.key === wanted)) setVibe(wanted);
+    if (wantedMonth && months.includes(wantedMonth)) setMonth(wantedMonth);
+  }, [vibes, months]);
+
+  // Keep the address in step, so the filtered shelf is the link that gets shared.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (vibe === "all") params.delete("vibe");
+    else params.set("vibe", vibe);
+    if (month) params.set("month", month);
+    else params.delete("month");
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+  }, [vibe, month]);
+
   const tours = useMemo(() => {
-    let list = allTours.filter(
-      (t) =>
-        (theme === "All" || t.theme === theme) && (region === "All" || t.region === region)
-    );
-    if (sort === "price-asc") list = [...list].sort((a, b) => a.price - b.price);
-    if (sort === "price-desc") list = [...list].sort((a, b) => b.price - a.price);
+    let list = byVibe(allTours, vibe).filter((t) => inMonth(t, month));
+    const next = (t) => String(openDepartures(t)[0]?.start ?? "9999");
+    if (sort === "departure") list = [...list].sort((a, b) => next(a).localeCompare(next(b)));
+    if (sort === "price-asc") list = [...list].sort((a, b) => fromPrice(a) - fromPrice(b));
+    if (sort === "price-desc") list = [...list].sort((a, b) => fromPrice(b) - fromPrice(a));
     return list;
-  }, [allTours, theme, region, sort]);
+  }, [allTours, vibe, month, sort]);
+
+  const chip = (on) =>
+    `tap shrink-0 rounded-full px-4 py-2 text-[13.5px] font-bold transition-colors ${
+      on ? "bg-accent-deep text-white" : "bg-card text-paper-text ring-1 ring-paper-line-strong hover:ring-accent/50"
+    }`;
 
   return (
-    <section className="mx-auto max-w-6xl px-6 py-10 sm:px-10">
-      <div className="flex flex-wrap items-center gap-3 pb-4">
-        <span className="eyebrow text-paper-text-faint">Region</span>
-        <div className="flex flex-wrap gap-2">
-          {REGIONS.map((r) => (
-            <button
-              key={r}
-              type="button"
-              onClick={() => setRegion(r)}
-              className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-all ${
-                region === r
-                  ? "border-ink bg-ink text-ink-text"
-                  : "border-paper-line-strong text-paper-text-muted hover:border-ink/40 hover:text-paper-text"
-              }`}
-            >
-              {r}
+    <section className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
+      <div className="-mx-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
+        <div role="group" aria-label="Pick a vibe" className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
+          {vibes.map((v) => (
+            <button key={v.key} type="button" aria-pressed={vibe === v.key} onClick={() => setVibe(v.key)} className={chip(vibe === v.key)}>
+              {v.label}
+              {v.key !== "all" ? <span className="ml-1.5 opacity-55">{v.count}</span> : null}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 border-b border-paper-line pb-6">
-        <span className="eyebrow text-paper-text-faint">Theme</span>
-        <div className="flex flex-wrap gap-2">
-          {THEMES.map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTheme(t)}
-              className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-all ${
-                theme === t
-                  ? "border-accent bg-accent text-white shadow-sm shadow-accent/30"
-                  : "border-paper-line-strong text-paper-text-muted hover:border-accent/50 hover:text-paper-text"
-              }`}
-            >
-              {t}
-            </button>
-          ))}
+      {months.length > 1 ? (
+        <div className="-mx-4 mt-3 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+          <div role="group" aria-label="Pick a month" className="flex w-max items-center gap-1 rounded-full bg-paper-dim p-1">
+            {["", ...months].map((m) => (
+              <button
+                key={m || "any"}
+                type="button"
+                aria-pressed={month === m}
+                onClick={() => setMonth(m)}
+                className={`tap rounded-full px-3.5 py-1.5 text-[12.5px] font-bold transition-colors ${
+                  month === m ? "bg-card text-accent-deep shadow-sm" : "text-paper-text-muted hover:text-paper-text"
+                }`}
+              >
+                {m ? monthLabel(m) : "Any month"}
+              </button>
+            ))}
+          </div>
         </div>
+      ) : null}
 
-        <div className="ml-auto flex items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-paper-text-faint">
-            Sort
-          </span>
+      <div className="mt-5 flex items-center justify-between gap-3">
+        <p className="text-[13px] font-semibold text-paper-text-muted" aria-live="polite">
+          {tours.length} {tours.length === 1 ? "trip" : "trips"}
+        </p>
+        <label className="flex items-center gap-2 text-[12px] font-semibold text-paper-text-faint">
+          Sort
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value)}
-            className="rounded-lg border border-paper-line-strong bg-card px-3 py-1.5 text-[13px] text-paper-text"
+            className="rounded-full border border-paper-line-strong bg-card px-3 py-1.5 text-[13px] font-semibold text-paper-text"
           >
-            <option value="departure">Next departure</option>
+            <option value="departure">Leaving soonest</option>
             <option value="price-asc">Price: low to high</option>
             <option value="price-desc">Price: high to low</option>
           </select>
-        </div>
+        </label>
       </div>
 
-      <p className="mt-4 text-[13px] text-paper-text-faint">
-        {tours.length} {tours.length === 1 ? "tour" : "tours"}
-      </p>
-
       {tours.length === 0 && (
-        <p className="mt-10 rounded-2xl border border-dashed border-paper-line-strong p-10 text-center text-[14px] text-paper-text-muted">
-          No departures match those filters right now.{" "}
+        <p className="mt-8 rounded-3xl border border-dashed border-paper-line-strong p-10 text-center text-[14px] text-paper-text-muted">
+          Nothing open for that pick right now.{" "}
           <button
             type="button"
             onClick={() => {
-              setTheme("All");
-              setRegion("All");
+              setVibe("all");
+              setMonth("");
             }}
             className="font-bold text-accent-deep underline"
           >
-            Show every tour
+            Show every trip
           </button>
         </p>
       )}

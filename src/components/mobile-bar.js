@@ -64,6 +64,10 @@ export default function MobileBar({ whatsappHref }) {
     };
   }, []);
 
+  // A trip page has its own bottom bar (price, share, Lock my seat), so the
+  // site nav steps aside there and the phone never shows two bars.
+  if (/^\/group-tours\/[^/]+\/?$/.test(pathname || "")) return null;
+
   const isWhatsApp = whatsappHref.startsWith("http");
 
   return (

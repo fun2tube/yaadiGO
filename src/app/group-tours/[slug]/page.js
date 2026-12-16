@@ -11,6 +11,7 @@ import TourDetail from "@/components/tour-detail";
 import JsonLd from "@/components/json-ld";
 import { tripSchema as buildTripSchema } from "@/lib/seo/trip-schema";
 import { SITE_URL } from "@/lib/site";
+import { getImage } from "@/lib/media";
 
 export function generateStaticParams() {
   return groupTours.map((t) => ({ slug: t.slug }));
@@ -22,12 +23,22 @@ export async function generateMetadata({ params }) {
   // title and price here, not just the trips that started in code.
   const tour = await getTrip(slug);
   if (!tour) return {};
+  const cover = getImage(tour.coverImageId || tour.cardImageId || tour.slug);
   const description = `${tour.heroNote} Fixed departure ${tour.nextDeparture}, starting at ₹${tour.price.toLocaleString("en-IN")} per person.`;
   return {
     title: `${tour.title} — ${tour.duration}`,
     description,
     alternates: { canonical: `/group-tours/${tour.slug}` },
-    openGraph: { type: "website", title: tour.title, description },
+    // The trip's own photo, so a link pasted into WhatsApp or Instagram shows
+    // the place, not a bare URL. Sharing is how most of these seats sell.
+    openGraph: {
+      type: "website",
+      title: tour.title,
+      description,
+      url: `/group-tours/${tour.slug}`,
+      ...(cover ? { images: [{ url: cover.src, alt: cover.alt }] } : {}),
+    },
+    twitter: { card: "summary_large_image", title: tour.title, description },
   };
 }
 

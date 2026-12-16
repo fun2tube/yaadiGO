@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import BookingPanel from "./booking/booking-panel";
+import TripStickyBar from "./trip-sticky-bar";
 import Img from "./img";
 import { getImage } from "@/lib/media";
 import { quickEnquiryHref, whatsappLink } from "@/lib/site";
@@ -167,7 +168,7 @@ export default function TourDetail({ tour, related }) {
           )}
         </div>
 
-        <aside className="w-full flex-shrink-0 lg:sticky lg:top-24 lg:w-[380px]">
+        <aside id="book" className="w-full flex-shrink-0 scroll-mt-20 pb-24 lg:sticky lg:top-24 lg:w-[380px] lg:pb-0">
           <BookingPanel tour={tour} />
 
           <a
@@ -181,6 +182,7 @@ export default function TourDetail({ tour, related }) {
           </a>
         </aside>
       </div>
+      <TripStickyBar tour={tour} />
     </>
   );
 }
