@@ -1,6 +1,8 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import Link from "next/link";
-import { posts, getPostBySlug, formatPostDate } from "@/lib/posts";
+import { formatPostDate } from "@/lib/posts";
+import { getPublishedPost, postRedirect, publishedPosts } from "@/lib/blog";
+import { categoryLabel, readingMinutes } from "@/lib/blog/shared";
 import SiteNav from "@/components/site-nav";
 import Reveal from "@/components/reveal";
 import ScrollProgress from "@/components/scroll-progress";
@@ -9,9 +11,7 @@ import JsonLd from "@/components/json-ld";
 import { SITE_URL, SITE_NAME } from "@/lib/site";
 import { ChevronIcon } from "@/components/icons";
 
-export function generateStaticParams() {
-  return posts.map((p) => ({ slug: p.slug }));
-}
+export const dynamic = "force-dynamic";
 
 /**
  * One block of a post body.
@@ -66,25 +66,31 @@ function Block({ block }) {
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const post = getPostBySlug(slug);
+  const post = await getPublishedPost(slug);
   if (!post) return {};
   return {
-    title: post.title,
-    description: post.excerpt,
+    title: post.seoTitle || post.title,
+    description: post.seoDescription || post.excerpt,
     alternates: { canonical: `/blog/${post.slug}` },
     openGraph: {
       type: "article",
-      title: post.title,
-      description: post.excerpt,
+      title: post.seoTitle || post.title,
+      description: post.seoDescription || post.excerpt,
       publishedTime: post.date,
+      ...(post.cover ? { images: [{ url: post.cover, alt: post.coverAlt ?? post.title }] } : {}),
     },
   };
 }
 
 export default async function BlogPostPage({ params }) {
   const { slug } = await params;
-  const post = getPostBySlug(slug);
-  if (!post) notFound();
+  const post = await getPublishedPost(slug);
+  if (!post) {
+    const moved = await postRedirect(slug);
+    if (moved) permanentRedirect(`/blog/${moved}`);
+    notFound();
+  }
+  const more = (await publishedPosts()).filter((p) => p.slug !== post.slug && p.category === post.category).slice(0, 2);
 
   const articleSchema = {
     "@context": "https://schema.org",
@@ -92,8 +98,11 @@ export default async function BlogPostPage({ params }) {
     headline: post.title,
     description: post.excerpt,
     datePublished: post.date,
-    dateModified: post.date,
-    author: { "@type": "Organization", name: SITE_NAME },
+    dateModified: post.updatedAt ? String(post.updatedAt).slice(0, 10) : post.date,
+    ...(post.cover ? { image: post.cover.startsWith("/") ? `${SITE_URL}${post.cover}` : post.cover } : {}),
+    articleSection: categoryLabel(post.category),
+    ...(post.tags?.length ? { keywords: post.tags.join(", ") } : {}),
+    author: post.author ? { "@type": "Person", name: post.author } : { "@type": "Organization", name: SITE_NAME },
     publisher: { "@type": "Organization", name: SITE_NAME },
     mainEntityOfPage: `${SITE_URL}/blog/${post.slug}`,
   };
@@ -147,12 +156,15 @@ export default async function BlogPostPage({ params }) {
           <h1 className="font-display text-[28px] font-medium leading-[1.25] text-paper-text sm:text-[34px]">
             {post.title}
           </h1>
-          <time
-            dateTime={post.date}
-            className="mt-3 block text-[13px] text-paper-text-faint"
-          >
-            {formatPostDate(post.date)}
-          </time>
+          <p className="mt-3 text-[13px] text-paper-text-faint">
+            <span className="font-semibold text-[#b3160b]">{categoryLabel(post.category)}</span> ·{" "}
+            <time dateTime={post.date}>{formatPostDate(post.date)}</time> · {readingMinutes(post)} min read
+            {post.author ? ` · ${post.author}` : ""}
+          </p>
+          {post.cover && (
+            // eslint-disable-next-line @next/next/no-img-element -- covers come from the media library or a URL set in admin
+            <img src={post.cover} alt={post.coverAlt ?? ""} className="mt-6 aspect-[16/9] w-full rounded-[24px] object-cover" />
+          )}
           <div className="mt-8 flex flex-col gap-4">
             {post.body.map((block, i) => (
               <Block key={i} block={block} />
@@ -174,6 +186,21 @@ export default async function BlogPostPage({ params }) {
                   </div>
                 ))}
               </dl>
+            </section>
+          )}
+
+          {more.length > 0 && (
+            <section className="mt-12 border-t border-paper-line pt-8">
+              <h2 className="font-display text-[18px] font-bold text-paper-text">More {categoryLabel(post.category).toLowerCase()}</h2>
+              <ul className="mt-4 flex flex-col gap-3">
+                {more.map((p) => (
+                  <li key={p.slug}>
+                    <Link href={`/blog/${p.slug}`} className="text-[15px] font-semibold text-[#0b6b25] hover:underline">
+                      {p.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
         </article>

@@ -130,6 +130,7 @@ const TABLES = {
   pages: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },
   navigation: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },
   // Lead market settings: pack prices, buyers per lead, bad-lead window.
+  posts: { table: schema.documents, money: {}, dates: [], document: true, keyField: "slug" },
   leadSettings: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },
   interests: { table: schema.documents, money: {}, dates: [], document: true, keyField: "conversationId" },
   contentOverrides: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },

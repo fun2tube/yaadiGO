@@ -1,5 +1,5 @@
 import { getDestinations, getTrips } from "@/lib/cms/catalogue";
-import { sortedPosts } from "@/lib/posts";
+import { publishedPosts } from "@/lib/blog";
 import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME, CONTACT, formattedAddress } from "@/lib/site";
 
 // Hourly, not frozen at build: trips are now created and edited in the admin,
@@ -85,7 +85,7 @@ export async function GET() {
   lines.push("");
   lines.push("Written answers to the questions people ask before booking.");
   lines.push("");
-  for (const post of sortedPosts()) {
+  for (const post of await publishedPosts()) {
     lines.push(`- [${post.title}](${SITE_URL}/blog/${post.slug})`);
   }
   lines.push("");

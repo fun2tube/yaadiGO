@@ -1,5 +1,5 @@
 import { getTrips } from "@/lib/cms/catalogue";
-import { posts } from "@/lib/posts";
+import { publishedPosts } from "@/lib/blog";
 import { getDestinations } from "@/lib/cms/catalogue";
 import { SITE_URL } from "@/lib/site";
 
@@ -43,9 +43,10 @@ export default async function sitemap() {
     priority: 0.8,
   }));
 
+  const posts = await publishedPosts();
   const postRoutes = posts.map((post) => ({
     url: `${SITE_URL}/blog/${post.slug}`,
-    lastModified: new Date(post.date),
+    lastModified: new Date(post.updatedAt ?? post.date),
     changeFrequency: "monthly",
     priority: 0.6,
   }));

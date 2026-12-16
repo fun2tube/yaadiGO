@@ -13,6 +13,7 @@ import {
   LinkIcon,
   StarIcon,
   HotelIcon,
+  GridIcon,
 } from "@/components/icons";
 
 /**
@@ -41,6 +42,8 @@ export const TABS = [
   // Secondary, not a primary tab: building pages is an occasional job, and the
   // five thumb-reachable slots belong to the work done every day.
   { href: "/admin/pages", label: "Pages", Icon: MapIcon, permission: "content.write" },
+  // Guides, stories and journals: the pages Google and AI answers find first.
+  { href: "/admin/blog", label: "Blog", Icon: GridIcon, permission: "content.read", alsoPermission: ["content.write"] },
   // Hotel, trip and activity photos — uploaded once, picked into any quotation.
   { href: "/admin/media", label: "Media", Icon: ImageIcon, permission: "quotations.read", alsoPermission: ["catalogue.read", "content.write"] },
   // Visible to anyone who can read a booking, so sales can answer "has the
@@ -66,7 +69,7 @@ export const GROUPS = [
     label: "Trips & operations",
     hrefs: ["/admin/trips", "/admin/departures", "/admin/partners", "/admin/hotels", "/admin/operations", "/admin/invoices"],
   },
-  { label: "Website", hrefs: ["/admin/pages", "/admin/media"] },
+  { label: "Website", hrefs: ["/admin/pages", "/admin/blog", "/admin/media"] },
   { label: "Reports", hrefs: ["/admin/reports", "/admin/traffic"] },
   { label: "Settings", hrefs: ["/admin/team"] },
 ];

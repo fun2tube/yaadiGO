@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
-import { getPostBySlug, formatPostDate } from "@/lib/posts";
+import { formatPostDate } from "@/lib/posts";
+import { getPublishedPost } from "@/lib/blog";
 import { OgCard, OG_SIZE, OG_RESPONSE } from "@/components/og-card";
 
 export const alt = "YaadiGo travel notes";
@@ -8,7 +9,7 @@ export const contentType = "image/png";
 
 export default async function Image({ params }) {
   const { slug } = await params;
-  const post = getPostBySlug(slug);
+  const post = await getPublishedPost(slug);
 
   if (!post) {
     return new ImageResponse(

@@ -24,6 +24,7 @@ describe("admin menu groups", () => {
       "/admin/hotels": "catalogue.read|quotations.read",
       "/admin/departures": "bookings.read",
       "/admin/pages": "content.write",
+      "/admin/blog": "content.read|content.write",
       "/admin/partners": "partners.read",
       "/admin/media": "quotations.read|catalogue.read|content.write",
       "/admin/invoices": "bookings.read",
