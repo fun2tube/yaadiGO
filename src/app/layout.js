@@ -6,6 +6,8 @@ import ServiceWorkerRegister from "@/components/sw-register";
 import { isAdmin } from "@/lib/cms/auth";
 import { describeStorage } from "@/lib/cms/store";
 import TrackingTags from "@/components/tracking-tags";
+import { ExitNudge } from "@/components/site/nudges";
+import { siteCoupons } from "@/lib/offers";
 import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME } from "@/lib/site";
 import { getSiteSettings } from "@/lib/cms/site-settings";
 import { contactFrom, socialLinks } from "@/lib/site-settings-shared";
@@ -126,6 +128,9 @@ export default async function RootLayout({ children }) {
     ? `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent("Hi YaadiGo, I'd like help planning a trip.")}`
     : "/contact#enquire";
   const { gtmId, ga4Id, metaPixelId, clarityId } = settings.seo;
+  // The exit note shows a code only while that code is live and marked "show on site".
+  const exit = settings.nudges.exit;
+  const exitCode = exit.on && exit.code ? ((await siteCoupons().catch(() => [])).find((c) => c.code === exit.code)?.code ?? "") : "";
 
   return (
     <html lang="en" className="h-full antialiased">
@@ -167,6 +172,7 @@ export default async function RootLayout({ children }) {
           {/* Tags load only once an ID is saved in Site settings and the
               visitor accepts cookies; not for a signed-in admin, so staff
               clicks don't count as visits. */}
+          {!admin && exit.on && <ExitNudge line={exit.line} code={exitCode} />}
           {!admin && <TrackingTags gtmId={gtmId} ga4Id={ga4Id} metaPixelId={metaPixelId} clarityId={clarityId} />}
         </ConciergeProvider>
       </body>

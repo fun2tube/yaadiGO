@@ -3,6 +3,7 @@ import { getTrips } from "@/lib/cms/catalogue";
 import { getNavigation } from "@/lib/cms/navigation";
 import { getSiteSettings } from "@/lib/cms/site-settings";
 import { socialLinks } from "@/lib/site-settings-shared";
+import { bookingsTicker } from "@/lib/site/recent-bookings";
 
 /**
  * Server wrapper around the navigation.
@@ -22,5 +23,6 @@ export default async function SiteNav() {
   // Socials go down as plain { key, label, url }: the host rules in
   // SOCIAL_NETWORKS are regexes and can't cross to the client.
   const socials = socialLinks(settings).map(({ key, label, url }) => ({ key, label, url }));
-  return <SiteNavClient trips={trips} links={nav.links} mobileLinks={nav.mobileLinks} edited={nav.edited} socials={socials} />;
+  const ticker = await bookingsTicker(settings.ticker);
+  return <SiteNavClient trips={trips} links={nav.links} mobileLinks={nav.mobileLinks} edited={nav.edited} socials={socials} ticker={ticker} />;
 }

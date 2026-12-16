@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import BookingsTicker from "@/components/site/bookings-ticker";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronIcon,
@@ -70,7 +71,7 @@ const EXAMPLES = [
   "Honeymoon in Kashmir",
 ];
 
-export default function SiteNavClient({ trips, links, mobileLinks, edited, socials = [] }) {
+export default function SiteNavClient({ trips, links, mobileLinks, edited, socials = [], ticker = null }) {
   const pathname = usePathname() || "/";
   const router = useRouter();
   const { openPanel } = useConcierge();
@@ -172,7 +173,9 @@ export default function SiteNavClient({ trips, links, mobileLinks, edited, socia
   const scrolled = scrollY > 12;
 
   return (
+    <>
     <header className="no-print fixed inset-x-0 top-0 z-50">
+      {ticker?.length > 0 && <BookingsTicker lines={ticker} />}
       <div
         className={`border-b bg-[#f7f5ef]/90 backdrop-blur-xl transition-shadow duration-300 ${
           scrolled ? "border-paper-line shadow-[0_6px_24px_-12px_rgb(0_57_10/0.25)]" : "border-transparent"
@@ -338,6 +341,9 @@ export default function SiteNavClient({ trips, links, mobileLinks, edited, socia
         </div>
       </div>
     </header>
+    {/* The header is fixed, so the ticker's height is given back to the page here. */}
+    {ticker?.length > 0 && <div aria-hidden="true" className="h-5" />}
+    </>
   );
 }
 

@@ -8,6 +8,7 @@ import ScrollProgress from "@/components/scroll-progress";
 import SocialVideo from "@/components/social-video";
 import SiteFooter from "@/components/site-footer";
 import TourDetail from "@/components/tour-detail";
+import { getSiteSettings } from "@/lib/cms/site-settings";
 import JsonLd from "@/components/json-ld";
 import { tripSchema as buildTripSchema } from "@/lib/seo/trip-schema";
 import { SITE_URL } from "@/lib/site";
@@ -96,7 +97,7 @@ export default async function TourDetailPage({ params }) {
       <Reveal />
       <SiteNav />
       <main className="pt-[84px]">
-        <TourDetail tour={tour} related={related} />
+        <TourDetail tour={tour} related={related} seatsNote={(await getSiteSettings()).nudges.seats} />
       </main>
       <SocialVideo tripSlug={tour.slug} heading="On this trip" />
       <SiteFooter />

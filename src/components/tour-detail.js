@@ -1,6 +1,7 @@
 "use client";
 
 import ShareTrip from "@/components/share-trip";
+import { SeatsNote } from "@/components/site/nudges";
 import { track } from "@/lib/analytics/track";
 import { useEffect, useState } from "react";
 import TicketBooking from "./booking/ticket-booking";
@@ -42,12 +43,13 @@ function ItineraryDay({ day, first = false }) {
   );
 }
 
-export default function TourDetail({ tour, related }) {
+export default function TourDetail({ tour, related, seatsNote = null }) {
   useEffect(() => {
     track("trip_viewed", { trip: tour.slug, price: tour.price });
   }, [tour.slug, tour.price]);
   return (
     <>
+      {seatsNote?.on && <SeatsNote departures={tour.departures} maxSeats={seatsNote.maxSeats} tripSlug={tour.slug} />}
       {/* Hero: the place, big, on a rounded photo card. Name, length and the
           seal up front; everything else is below the booking. */}
       <section className="px-3 pt-20 sm:px-6 sm:pt-24">
