@@ -29,8 +29,10 @@ admin have to be entered again.
 Razorpay keys go in Admin → Site settings → Payments (stored encrypted,
 admin only). Test keys first, live keys after one test booking. Keys in the
 server environment, if ever set, win over the admin ones. Razorpay dashboard
-→ Webhooks: `https://www.yaadigo.com/api/webhooks/razorpay`, event
-`payment_link.paid`, with the same webhook secret.
+→ Webhooks: `https://www.yaadigo.com/api/webhooks/razorpay`, events
+`payment_link.paid`, `payment_link.expired`, `payment.captured`, `payment.failed`,
+`refund.processed`, `qr_code.credited` and `qr_code.closed`, with the same webhook secret.
+QR payments need QR codes switched on in the Razorpay account.
 
 In admin after go-live (Site settings → Tracking): GTM, GA4, Pixel and
 Clarity IDs; Meta Conversions API token; Google Ads IDs and keys. Then the

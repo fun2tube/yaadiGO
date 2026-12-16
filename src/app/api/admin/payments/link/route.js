@@ -4,7 +4,7 @@ import "@/lib/crm";
 import { getRecord, updateRecord } from "@/lib/cms/records";
 import { BOOKINGS, getBookingFor } from "@/lib/cms/bookings";
 import { ledgerFor } from "@/lib/crm/payments";
-import { createPaymentLink, razorpayConfigured } from "@/lib/crm/razorpay";
+import { createPaymentLink, createPaymentQr, razorpayConfigured } from "@/lib/crm/razorpay";
 import { emit } from "@/lib/crm/events";
 import { bookingHoldsSeats } from "@/lib/crm/schema";
 
@@ -25,6 +25,8 @@ const Schema = z.object({
   amount: z.number().min(1).max(100000000).optional(),
   kind: z.enum(["advance", "instalment", "balance"]).optional(),
   expiresInDays: z.number().int().min(1).max(30).optional(),
+  // "qr": a single-use UPI QR for the same amount, matched the same way.
+  via: z.enum(["link", "qr"]).optional(),
 });
 
 export async function POST(request) {
@@ -90,6 +92,21 @@ export async function POST(request) {
       },
       { status: 409 }
     );
+  }
+
+  if (parsed.data.via === "qr") {
+    const made = await createPaymentQr({
+      booking,
+      amount,
+      kind: kind ?? (ledger?.collected > 0 ? "balance" : "advance"),
+      expiresInDays,
+    });
+    if (made.error) return Response.json({ message: made.error }, { status: 502 });
+    // Kept on the booking so the desk can see it and the webhook can mark it closed.
+    await updateRecord(BOOKINGS, bookingId, {
+      paymentQrs: [...(booking.paymentQrs ?? []), { ...made.qr, sentAt: new Date().toISOString() }],
+    });
+    return Response.json({ qr: made.qr });
   }
 
   const result = await createPaymentLink({
