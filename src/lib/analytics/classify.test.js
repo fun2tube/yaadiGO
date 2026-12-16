@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { classifySource, parseUserAgent, isBot, normalisePath, isTrackedPath } from "./classify";
 
-const OWN = "www.yaadigo.com";
+const OWN = "yaadigo.com";
 const classify = (referrer, query = "") =>
   classifySource({ referrer, params: new URLSearchParams(query), ownHost: OWN });
 
@@ -25,7 +25,7 @@ describe("classifySource", () => {
   });
 
   it("treats our own site and no referrer as direct", () => {
-    expect(classify("https://www.yaadigo.com/group-tours")).toMatchObject({ channel: "direct", source: "direct", referrerHost: null });
+    expect(classify("https://yaadigo.com/group-tours")).toMatchObject({ channel: "direct", source: "direct", referrerHost: null });
     expect(classify("https://yaadigo.com/")).toMatchObject({ channel: "direct" });
     expect(classify("")).toMatchObject({ channel: "direct", source: "direct" });
   });

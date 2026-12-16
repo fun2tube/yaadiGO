@@ -56,7 +56,7 @@ exists: one unresolvable name fails the certificate for all of them.
    ssh root@72.60.202.179 'bash /opt/yaadigo-os/deploy/setup-vps.sh cutover'
    ```
    To undo: `setup-vps.sh rollback`.
-4. **Sign in** at `https://www.yaadigo.com/admin/login` with `ADMIN_EMAIL` /
+4. **Sign in** at `https://yaadigo.com/admin/login` with `ADMIN_EMAIL` /
    `ADMIN_PASSWORD`, then change the password in Team.
 
 ## Updating

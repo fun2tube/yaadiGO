@@ -158,7 +158,7 @@ export default function SiteSettingsForm({ initial, trips, canWrite }) {
 
         <Section
           title="Payments: Razorpay"
-          hint="Booking amounts are paid into YaadiGo's Razorpay account; agents are settled by hand under Partners → Money. Use test keys (rzp_test_…) for one test booking first, then live keys. In Razorpay → Webhooks, add https://www.yaadigo.com/api/webhooks/razorpay with the same webhook secret and the payment_link.paid event."
+          hint="Booking amounts are paid into YaadiGo's Razorpay account; agents are settled by hand under Partners → Money. Use test keys (rzp_test_…) for one test booking first, then live keys. In Razorpay → Webhooks, add https://yaadigo.com/api/webhooks/razorpay with the same webhook secret and the payment_link.paid event."
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <SecretInput name="razorpayKeyId" label="Key id" s={s} putSecret={putSecret} clearSecret={clearSecret} />

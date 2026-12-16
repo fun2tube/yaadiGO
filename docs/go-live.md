@@ -29,7 +29,7 @@ admin have to be entered again.
 Razorpay keys go in Admin → Site settings → Payments (stored encrypted,
 admin only). Test keys first, live keys after one test booking. Keys in the
 server environment, if ever set, win over the admin ones. Razorpay dashboard
-→ Webhooks: `https://www.yaadigo.com/api/webhooks/razorpay`, event
+→ Webhooks: `https://yaadigo.com/api/webhooks/razorpay`, event
 `payment_link.paid`, with the same webhook secret.
 
 In admin after go-live (Site settings → Tracking): GTM, GA4, Pixel and
@@ -51,7 +51,7 @@ and every other record as it is. Wait until both names resolve to Bluehost.
 
 Actions → Deploy to Bluehost → stage `cutover`, then stage `schedule`
 (nightly backup, weekly restore check, hourly follow-ups). Check
-`https://www.yaadigo.com`, `/admin/login`, one trip page, `/sitemap.xml`.
+`https://yaadigo.com`, `/admin/login`, one trip page, `/sitemap.xml`.
 
 ## Rollback
 
