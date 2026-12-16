@@ -2,66 +2,102 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { ChevronIcon, SparkleIcon } from "./icons";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  ChevronIcon,
+  SparkleIcon,
+  CompassIcon,
+  MapIcon,
+  ReceiptIcon,
+  GridIcon,
+  BriefcaseIcon,
+  ChatIcon,
+  StarIcon,
+  UsersIcon,
+} from "./icons";
 import BrandLogo from "./brand-logo";
 import { useConcierge } from "./concierge/concierge-provider";
 import NavMegaMenu from "./nav-mega-menu";
 import { CORPORATE_URL } from "@/lib/site";
 
-// Leisure products only (see docs/design/homepage-content-strategy.md):
-// one name per product, used everywhere. Corporate is a different audience
-// with its own landing page, so it sits apart on the right as "For Corporate".
-const NAV_LINKS = [
-  { href: "/group-tours", label: "Group Tours", index: "01", mega: true },
-  { href: "/customized-tours", label: "Customized Tours", index: "02" },
-  { href: "/plan", label: "AI Planner", index: "03" },
-  { href: "/blog", label: "Journal", index: "04" },
-];
-
-const MOBILE_LINKS = [
-  ...NAV_LINKS,
-  { href: "/about", label: "About", index: "05" },
-  { href: "/contact", label: "Contact", index: "06" },
-  { href: "/corporate", label: "For Corporate", index: "07" },
-];
-
 /**
- * The links are passed in rather than read from the constants above, so an
- * admin can rename and reorder the menu. The constants remain the fallback —
- * if nothing is saved, the server hands back exactly these.
+ * The header works like a booking app, not a row of links: three "modes"
+ * (group trips, a custom trip, the tickets you already hold), a box that
+ * takes a trip in plain words and hands it to the Yaadi chat, and a More
+ * button for everything else.
+ *
+ * The admin can still rename and reorder the menu: the saved links name the
+ * modes where their addresses match (once the menu has been edited), and every other saved link shows under
+ * More. With nothing saved, the defaults below are used.
  */
-export default function SiteNavClient({ trips, links, mobileLinks }) {
-  const navLinks = links?.length ? links : NAV_LINKS;
-  const mobileNavLinks = mobileLinks?.length ? mobileLinks : MOBILE_LINKS;
+const MODES = [
+  { href: "/group-tours", label: "Group trips", Icon: CompassIcon, mega: true },
+  { href: "/customized-tours", label: "Custom trip", Icon: MapIcon },
+  { href: "/my-trips", label: "My tickets", Icon: ReceiptIcon },
+];
 
-  const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [mega, setMega] = useState(false);
+const MORE_LINKS = [
+  { href: "/plan", label: "AI Planner" },
+  { href: "/blog", label: "Journal" },
+  { href: "/about", label: "About" },
+  { href: "/contact", label: "Contact" },
+  { href: "/corporate", label: "For Corporate" },
+];
 
-  const pathname = usePathname();
+const MORE_ICONS = {
+  "/plan": SparkleIcon,
+  "/blog": StarIcon,
+  "/about": UsersIcon,
+  "/contact": ChatIcon,
+  "/corporate": BriefcaseIcon,
+};
+
+// Shown in turn in the empty search box, so the box says what it can do.
+const EXAMPLES = [
+  "Manali in Feb for 4",
+  "Goa under ₹15k",
+  "Weekend trip from Delhi",
+  "Kedarnath in May",
+  "Honeymoon in Kashmir",
+];
+
+export default function SiteNavClient({ trips, links, mobileLinks, edited }) {
+  const pathname = usePathname() || "/";
+  const router = useRouter();
   const { openPanel } = useConcierge();
-  const listRef = useRef(null);
 
-  useEffect(() => {
-    document.body.style.overflow = open ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [open]);
+  const saved = [...(links || []), ...(mobileLinks || [])];
+  const modeHrefs = new Set(MODES.map((m) => m.href));
+  // Only a menu the admin actually edited renames the modes; the coded
+  // defaults keep the short booking-app names.
+  const modes = MODES.map((m) => {
+    const match = edited ? saved.find((l) => l.href === m.href) : null;
+    return match?.label ? { ...m, label: match.label } : m;
+  });
+  const moreLinks = (() => {
+    const list = saved.length ? saved : MORE_LINKS;
+    const seen = new Set();
+    return list.filter((l) => {
+      if (!l?.href || modeHrefs.has(l.href) || seen.has(l.href)) return false;
+      seen.add(l.href);
+      return true;
+    });
+  })();
 
-  // One scroll handler drives both the bar's state and the progress rule.
+  const [more, setMore] = useState(false);
+  const [mega, setMega] = useState(false);
+  const [scrollY, setScrollY] = useState(0);
+  const [query, setQuery] = useState("");
+  const [example, setExample] = useState(0);
+  const megaTimer = useRef(null);
+
   useEffect(() => {
     let frame = 0;
     const onScroll = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        const y = window.scrollY;
-        const max = document.documentElement.scrollHeight - window.innerHeight;
-        setScrolled(y > 12);
-        setProgress(max > 0 ? Math.min(y / max, 1) : 0);
+        setScrollY(window.scrollY);
       });
     };
     onScroll();
@@ -73,20 +109,20 @@ export default function SiteNavClient({ trips, links, mobileLinks }) {
   }, []);
 
   useEffect(() => {
-    const onKey = (event) => {
-      if (event.key === "Escape") setMega(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const id = setInterval(() => setExample((i) => (i + 1) % EXAMPLES.length), 2800);
+    return () => clearInterval(id);
   }, []);
 
-  // Cmd/Ctrl+K opens the concierge. The bar advertises the shortcut, so it
-  // has to actually work — a fake affordance is worse than none.
   useEffect(() => {
     const onKey = (event) => {
+      if (event.key === "Escape") {
+        setMega(false);
+        setMore(false);
+      }
+      // Cmd/Ctrl+K still opens the assistant.
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setOpen(false);
+        setMore(false);
         openPanel();
       }
     };
@@ -94,66 +130,77 @@ export default function SiteNavClient({ trips, links, mobileLinks }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [openPanel]);
 
-  const megaTimer = useRef(null);
+  // Close any open menu when the page changes (set during render, the
+  // React way to reset state on a prop change).
+  const [lastPath, setLastPath] = useState(pathname);
+  if (lastPath !== pathname) {
+    setLastPath(pathname);
+    setMore(false);
+    setMega(false);
+  }
+
+  useEffect(() => () => clearTimeout(megaTimer.current), []);
 
   function openMega() {
     clearTimeout(megaTimer.current);
     setMega(true);
   }
-
   function closeMega() {
     clearTimeout(megaTimer.current);
     megaTimer.current = setTimeout(() => setMega(false), 140);
   }
 
-  useEffect(() => () => clearTimeout(megaTimer.current), []);
+  function ask(event) {
+    event.preventDefault();
+    const q = query.trim().slice(0, 200);
+    setQuery("");
+    router.push(q ? `/chat?q=${encodeURIComponent(q)}` : "/chat");
+  }
+
+  // The home page and the chat page already open on the chat, so the box in
+  // the bar stays out of the way there until the hero has scrolled off.
+  const showAsk = pathname !== "/chat" && (pathname !== "/" || scrollY > 480);
+  const scrolled = scrollY > 12;
 
   return (
     <header className="no-print fixed inset-x-0 top-0 z-50">
-      {/* A solid bar, not a translucent pill over the photo (2026-10-11: the
-          owner could not read the menu over the hero). White, dark text,
-          a hairline and a shadow once the page moves. */}
       <div
         className={`border-b bg-[#f7f5ef]/90 backdrop-blur-xl transition-shadow duration-300 ${
           scrolled ? "border-paper-line shadow-[0_6px_24px_-12px_rgb(0_57_10/0.25)]" : "border-transparent"
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
           <Link href="/" className="flex shrink-0 items-center" aria-label="YaadiGo home">
-            <BrandLogo height={50} priority />
+            <BrandLogo height={46} priority />
           </Link>
 
+          {/* Mode switch, like the bus / train / flight tabs of a booking app. */}
           <nav
-            ref={listRef}
-            onMouseLeave={closeMega}
             aria-label="Main"
-            className="hidden items-center gap-1 lg:flex"
+            onMouseLeave={closeMega}
+            className="hidden items-center gap-0.5 rounded-full border border-paper-line bg-white p-1 lg:flex"
           >
-            {navLinks.map((link) => {
-              const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
-              // The AI planner is the product's front door — it gets a mark.
-              const ai = link.href === "/plan";
+            {modes.map(({ href, label, Icon, mega: hasMega }) => {
+              const active = pathname === href || pathname.startsWith(`${href}/`);
               return (
                 <Link
-                  key={link.href}
-                  href={link.href}
-                  onMouseEnter={() => (link.mega ? openMega() : closeMega())}
-                  onFocus={() => (link.mega ? openMega() : closeMega())}
+                  key={href}
+                  href={href}
+                  onMouseEnter={() => (hasMega ? openMega() : closeMega())}
+                  onFocus={() => (hasMega ? openMega() : closeMega())}
                   aria-current={active ? "page" : undefined}
-                  aria-expanded={link.mega ? mega : undefined}
-                  className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-[15px] font-semibold transition-colors ${
-                    active
-                      ? "bg-accent-soft text-accent-deep"
-                      : "text-paper-text hover:bg-paper-dim"
+                  aria-expanded={hasMega ? mega : undefined}
+                  className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[14px] font-bold transition-colors ${
+                    active ? "bg-[#00390a] text-white" : "text-[#00390a] hover:bg-[#f7f5ef]"
                   }`}
                 >
-                  {ai && <SparkleIcon size={15} className="text-accent" />}
-                  {link.label}
-                  {link.mega && (
+                  <Icon size={16} className={active ? "text-[#ffb21f]" : "text-[#0b6b25]"} />
+                  {label}
+                  {hasMega && (
                     <ChevronIcon
-                      size={12}
+                      size={11}
                       dir="down"
-                      className={`text-paper-text-muted transition-transform ${mega ? "rotate-180" : ""}`}
+                      className={`opacity-60 transition-transform ${mega ? "rotate-180" : ""}`}
                     />
                   )}
                 </Link>
@@ -161,56 +208,76 @@ export default function SiteNavClient({ trips, links, mobileLinks }) {
             })}
           </nav>
 
-          <div className="flex items-center gap-2">
-            <a
-              href={CORPORATE_URL}
-              className="hidden whitespace-nowrap px-2 text-[14px] font-semibold text-paper-text-muted transition-colors hover:text-paper-text xl:block"
-            >
-              For Corporate
-            </a>
-            <Link
-              href="/contact"
-              className="hidden whitespace-nowrap rounded-lg px-3 py-2 text-[14px] font-semibold text-paper-text transition-colors hover:bg-paper-dim lg:block"
-            >
-              Talk to us
-            </Link>
-            <Link
-              href="/chat"
-              className="hidden items-center gap-2 whitespace-nowrap rounded-full bg-[#ffb21f] px-4 py-2.5 text-[14px] font-extrabold text-[#00390a] transition-transform hover:scale-[1.03] sm:flex"
-            >
-              <SparkleIcon size={15} /> Ask Yaadi
-            </Link>
+          {/* Type the trip, Yaadi finds it. */}
+          <div className="flex min-w-0 flex-1 justify-end lg:justify-center">
+            {showAsk && (
+              <form
+                onSubmit={ask}
+                role="search"
+                className="flex w-full max-w-[420px] items-center gap-2 rounded-full border border-paper-line bg-white py-1 pl-3.5 pr-1 transition-shadow focus-within:border-[#0b6b25] focus-within:shadow-[0_0_0_4px_rgb(11_107_37/0.12)]"
+              >
+                <SparkleIcon size={16} className="shrink-0 text-[#0b6b25]" />
+                <label htmlFor="nav-ask" className="sr-only">
+                  Where do you want to go?
+                </label>
+                <input
+                  id="nav-ask"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={`Try "${EXAMPLES[example]}"`}
+                  autoComplete="off"
+                  className="min-w-0 flex-1 bg-transparent py-1.5 text-[16px] font-semibold text-[#00390a] outline-none placeholder:font-medium placeholder:text-paper-text-faint sm:text-[14px]"
+                />
+                <button
+                  type="submit"
+                  className="shrink-0 rounded-full bg-[#ffb21f] px-3.5 py-1.5 text-[13px] font-extrabold text-[#00390a] transition-transform active:scale-95"
+                >
+                  Go
+                </button>
+              </form>
+            )}
+          </div>
 
+          <div className="relative shrink-0">
             <button
               type="button"
-              onClick={() => setOpen((v) => !v)}
-              className="flex h-10 w-10 flex-col items-center justify-center gap-[5px] rounded-lg hover:bg-paper-dim lg:hidden"
-              aria-label={open ? "Close menu" : "Open menu"}
-              aria-expanded={open}
+              onClick={() => setMore((v) => !v)}
+              aria-label={more ? "Close menu" : "More"}
+              aria-expanded={more}
+              className={`flex h-10 items-center gap-1.5 rounded-full border px-3 text-[14px] font-bold transition-colors ${
+                more
+                  ? "border-[#00390a] bg-[#00390a] text-white"
+                  : "border-paper-line bg-white text-[#00390a] hover:bg-[#f7f5ef]"
+              }`}
             >
-              <span
-                className={`h-[2px] w-5 rounded-full bg-paper-text transition-transform duration-300 ${
-                  open ? "translate-y-[3.5px] rotate-45" : ""
-                }`}
-              />
-              <span
-                className={`h-[2px] w-5 rounded-full bg-paper-text transition-transform duration-300 ${
-                  open ? "-translate-y-[3.5px] -rotate-45" : ""
-                }`}
-              />
+              <GridIcon size={17} />
+              <span className="hidden sm:inline">More</span>
             </button>
+
+            {more && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Close menu"
+                  onClick={() => setMore(false)}
+                  className="fixed inset-0 top-16 z-40 cursor-default bg-[#00390a]/20 backdrop-blur-[2px] lg:bg-transparent lg:backdrop-blur-0"
+                />
+                <MoreSheet
+                  modes={modes}
+                  links={moreLinks}
+                  onClose={() => setMore(false)}
+                  onAsk={() => {
+                    setMore(false);
+                    openPanel();
+                  }}
+                />
+              </>
+            )}
           </div>
         </div>
-
-        {/* Reading progress, on the bar's bottom edge. */}
-        <div
-          aria-hidden="true"
-          className="h-[2px] origin-left bg-accent transition-transform duration-150 ease-out"
-          style={{ transform: `scaleX(${progress})` }}
-        />
       </div>
 
-      {/* Destinations mega-panel, under the bar. */}
+      {/* Destinations panel under the Group trips mode. */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div
           onMouseEnter={openMega}
@@ -230,51 +297,68 @@ export default function SiteNavClient({ trips, links, mobileLinks }) {
           />
         </div>
       </div>
-
-      {/* Mobile: a full sheet with large, plain links. */}
-      {open && (
-        <div className="fixed inset-x-0 bottom-0 top-16 z-40 flex flex-col overflow-y-auto bg-white lg:hidden">
-          <nav aria-label="Main" className="flex flex-col px-5 pt-4 sm:px-8">
-            {mobileNavLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={() => setOpen(false)}
-                className="flex items-center gap-2.5 border-b border-paper-line py-4 text-[19px] font-semibold text-paper-text"
-              >
-                {link.href === "/plan" && <SparkleIcon size={17} className="text-accent" />}
-                {link.label}
-                <ChevronIcon size={16} className="ml-auto text-paper-text-faint" />
-              </Link>
-            ))}
-          </nav>
-          <div className="mt-auto flex flex-col gap-2.5 px-5 pb-8 pt-6 sm:px-8">
-            <Link
-              href="/plan"
-              onClick={() => setOpen(false)}
-              className="flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3.5 text-[15px] font-bold text-white"
-            >
-              <SparkleIcon size={16} /> Plan my trip with AI
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                openPanel();
-              }}
-              className="rounded-xl border border-paper-line-strong px-5 py-3.5 text-[15px] font-semibold text-paper-text"
-            >
-              Ask Yaadi a question
-            </button>
-            <a
-              href={CORPORATE_URL}
-              className="py-2 text-center text-[14px] font-semibold text-paper-text-muted"
-            >
-              Booking for a company? For Corporate →
-            </a>
-          </div>
-        </div>
-      )}
     </header>
+  );
+}
+
+/**
+ * Everything that is not a booking mode, as tiles. On a phone it drops in
+ * under the bar as a card and also carries the modes, so nothing is lost
+ * when the mode switch is hidden.
+ */
+function MoreSheet({ modes, links, onClose, onAsk }) {
+  return (
+    <div className="fixed inset-x-3 top-[4.5rem] z-50 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-3xl border border-paper-line bg-white p-3 shadow-2xl shadow-[#00390a]/15 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[340px]">
+      <div className="grid grid-cols-3 gap-2 lg:hidden">
+        {modes.map(({ href, label, Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            onClick={onClose}
+            className="flex flex-col items-center gap-1.5 rounded-2xl bg-[#00390a] px-2 py-3 text-center text-[12px] font-bold text-white active:scale-95"
+          >
+            <Icon size={20} className="text-[#ffb21f]" />
+            {label}
+          </Link>
+        ))}
+      </div>
+
+      <div className="mt-2 grid grid-cols-2 gap-2 lg:mt-0">
+        {links.map((link) => {
+          const Icon = MORE_ICONS[link.href] || CompassIcon;
+          return (
+            <Link
+              key={link.href}
+              href={link.href}
+              onClick={onClose}
+              className="flex items-center gap-2.5 rounded-2xl bg-[#f7f5ef] px-3 py-3 text-[14px] font-bold text-[#00390a] transition-colors hover:bg-[#efeadb] active:scale-[0.98]"
+            >
+              <Icon size={18} className="shrink-0 text-[#0b6b25]" />
+              <span className="truncate">{link.label}</span>
+            </Link>
+          );
+        })}
+      </div>
+
+      <button
+        type="button"
+        onClick={onAsk}
+        className="mt-2 flex w-full items-center justify-between gap-2 rounded-2xl bg-[#ffb21f] px-4 py-3 text-left text-[14px] font-extrabold text-[#00390a] active:scale-[0.98]"
+      >
+        <span className="flex items-center gap-2">
+          <SparkleIcon size={17} /> Ask Yaadi a question
+        </span>
+        <ChevronIcon size={14} />
+      </button>
+
+      {!links.some((l) => l.href === "/corporate") && (
+        <a
+          href={CORPORATE_URL}
+          className="mt-1 block py-2 text-center text-[13px] font-semibold text-paper-text-muted"
+        >
+          Booking for a company? For Corporate →
+        </a>
+      )}
+    </div>
   );
 }

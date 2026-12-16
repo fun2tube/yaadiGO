@@ -17,5 +17,5 @@ import { getNavigation } from "@/lib/cms/navigation";
  */
 export default async function SiteNav() {
   const [trips, nav] = await Promise.all([getTrips(), getNavigation()]);
-  return <SiteNavClient trips={trips} links={nav.links} mobileLinks={nav.mobileLinks} />;
+  return <SiteNavClient trips={trips} links={nav.links} mobileLinks={nav.mobileLinks} edited={nav.edited} />;
 }

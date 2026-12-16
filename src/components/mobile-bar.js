@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  HomeIcon,
+  ReceiptIcon,
   CompassIcon,
   SparkleIcon,
   MapIcon,
@@ -29,10 +29,10 @@ import {
 // The middle tab is the chat, raised like a camera button: on a phone it is
 // the way in for anyone who knows what they want but not which trip.
 const TABS = [
-  { href: "/", label: "Home", Icon: HomeIcon, exact: true },
   { href: "/group-tours", label: "Trips", Icon: CompassIcon },
-  { href: "/chat", label: "Ask Yaadi", Icon: SparkleIcon, center: true },
   { href: "/customized-tours", label: "Custom", Icon: MapIcon },
+  { href: "/chat", label: "Yaadi", Icon: SparkleIcon, center: true },
+  { href: "/my-trips", label: "Tickets", Icon: ReceiptIcon },
 ];
 
 export default function MobileBar({ whatsappHref }) {
@@ -72,24 +72,26 @@ export default function MobileBar({ whatsappHref }) {
 
   const isWhatsApp = whatsappHref.startsWith("http");
 
+  // A floating dock rather than a strip of links: deep green, rounded,
+  // lifted off the edge, the chat raised in the middle like a shutter button.
   return (
     <nav
       aria-label="Primary"
-      className={`no-print fixed inset-x-0 bottom-0 z-50 border-t border-paper-line bg-paper/92 backdrop-blur-xl transition-transform duration-300 md:hidden ${
-        hidden ? "translate-y-full" : "translate-y-0"
+      className={`no-print fixed inset-x-3 bottom-3 z-50 transition-transform duration-300 md:hidden ${
+        hidden ? "translate-y-[calc(100%+24px)]" : "translate-y-0"
       }`}
-      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      style={{ marginBottom: "env(safe-area-inset-bottom)" }}
     >
-      <div className="mx-auto flex max-w-lg items-stretch justify-between px-2">
-        {TABS.map(({ href, label, Icon, exact, highlight, center }) => {
-          const active = exact ? pathname === href : pathname.startsWith(href);
+      <div className="mx-auto flex max-w-md items-end justify-between rounded-[22px] bg-[#00390a] px-1.5 shadow-[0_12px_32px_-10px_rgb(0_57_10/0.6)]">
+        {TABS.map(({ href, label, Icon, center }) => {
+          const active = pathname === href || pathname.startsWith(`${href}/`);
           if (center) {
             return (
-              <Link key={href} href={href} className="relative flex flex-1 flex-col items-center gap-1 px-1 pb-2">
-                <span className="-mt-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#ffb21f] text-[#00390a] shadow-lg shadow-[#ffb21f]/40 ring-4 ring-paper transition-transform active:scale-90">
+              <Link key={href} href={href} className="flex flex-1 flex-col items-center gap-1 pb-2">
+                <span className="-mt-5 flex h-[54px] w-[54px] items-center justify-center rounded-[18px] bg-[#ffb21f] text-[#00390a] shadow-lg shadow-black/20 ring-4 ring-[#00390a] transition-transform active:scale-90">
                   <Icon size={24} />
                 </span>
-                <span className="text-[10px] font-extrabold tracking-tight text-[#00390a]">{label}</span>
+                <span className="text-[10px] font-extrabold tracking-tight text-[#ffb21f]">{label}</span>
               </Link>
             );
           }
@@ -98,45 +100,34 @@ export default function MobileBar({ whatsappHref }) {
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className="relative flex flex-1 flex-col items-center gap-1 px-1 pb-2 pt-2.5"
+              className="flex flex-1 flex-col items-center gap-1 pb-2 pt-2.5"
             >
-              <span
-                className={`flex h-8 w-full max-w-[52px] items-center justify-center rounded-xl transition-all duration-200 ${
-                  active
-                    ? highlight
-                      ? "bg-accent text-white"
-                      : "bg-accent/12 text-accent-deep"
-                    : highlight
-                      ? "text-accent-deep"
-                      : "text-paper-text-faint"
-                }`}
-              >
-                <Icon size={19} />
-              </span>
-              <span
-                className={`text-[10px] font-bold tracking-tight ${
-                  active ? "text-paper-text" : "text-paper-text-faint"
-                }`}
-              >
+              <Icon size={20} className={active ? "text-[#ffb21f]" : "text-white/65"} />
+              <span className={`text-[10px] font-bold tracking-tight ${active ? "text-white" : "text-white/65"}`}>
                 {label}
               </span>
+              <span
+                aria-hidden="true"
+                className={`h-1 w-1 rounded-full ${active ? "bg-[#ffb21f]" : "bg-transparent"}`}
+              />
             </Link>
           );
         })}
 
         {/* The quick-enquiry tab. Falls back to /contact when no WhatsApp
-            number is configured, so the bar is never one tab short. */}
+            number is configured, so the dock is never one tab short. */}
         <a
           href={whatsappHref}
           {...(isWhatsApp ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-          className="relative flex flex-1 flex-col items-center gap-1 px-1 pb-2 pt-2.5"
+          className="flex flex-1 flex-col items-center gap-1 pb-2 pt-2.5"
         >
-          <span className="flex h-8 w-full max-w-[52px] items-center justify-center rounded-xl bg-[#25D366] text-white transition-transform active:scale-95">
-            {isWhatsApp ? <WhatsAppIcon size={18} /> : <ChatIcon size={18} />}
+          <span className="flex h-5 items-center text-[#25D366]">
+            {isWhatsApp ? <WhatsAppIcon size={20} /> : <ChatIcon size={20} />}
           </span>
-          <span className="text-[10px] font-bold tracking-tight text-paper-text">
+          <span className="text-[10px] font-bold tracking-tight text-white/65">
             {isWhatsApp ? "WhatsApp" : "Enquire"}
           </span>
+          <span aria-hidden="true" className="h-1 w-1" />
         </a>
       </div>
     </nav>
