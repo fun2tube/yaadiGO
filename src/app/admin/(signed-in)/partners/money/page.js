@@ -48,7 +48,7 @@ export default async function PartnerMoneyPage() {
         <p className="mt-1 max-w-[62ch] text-[13.5px] text-paper-text-muted">
           Travellers pay agents the balance directly. YaadiGo keeps its fee from the booking amounts and settles the rest after the trip
           {settings ? ` (${settings.heldDaysAfter} days after it ends)` : ""}. Bookings paid in full go to the agent before the trip, once the
-          cancellation policy gives no refund. Make transfers in the bank, then record them here.
+          cancellation policy gives no refund. Pay agents from the bank, then mark each part settled here with the bank reference, so the trail stays in one place.
         </p>
       </header>
 
@@ -56,7 +56,7 @@ export default async function PartnerMoneyPage() {
         {[
           ["Due now", sum("dueNow"), "text-accent-deep"],
           ["Coming up", sum("upcoming"), "text-paper-text"],
-          ["Paid out", sum("paid"), "text-paper-text-muted"],
+          ["Settled", sum("paid"), "text-paper-text-muted"],
         ].map(([label, value, tone]) => (
           <div key={label} className="min-w-0 bg-card px-3 py-3 sm:px-4">
             <dt className="text-[11.5px] font-medium text-paper-text-faint">{label}</dt>
@@ -73,7 +73,7 @@ export default async function PartnerMoneyPage() {
         </p>
       ) : (
         <div className="flex flex-col gap-8">
-          {board.map(({ agent, entries, totals }) => (
+          {board.map(({ agent, entries, totals, payouts }) => (
             <section key={agent.id} aria-labelledby={`agent-${agent.id}`}>
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
                 <h2 id={`agent-${agent.id}`} className="text-[15px] font-semibold text-paper-text">
@@ -83,7 +83,7 @@ export default async function PartnerMoneyPage() {
                 </h2>
                 <p className="text-[12.5px] tabular-nums text-paper-text-muted">
                   {totals.dueNow > 0 ? <strong className="font-semibold text-accent-deep">{inr(totals.dueNow)} due now · </strong> : null}
-                  {inr(totals.upcoming)} coming · {inr(totals.paid)} paid
+                  {inr(totals.upcoming)} coming · {inr(totals.paid)} settled
                 </p>
               </div>
               <ul className="divide-y divide-paper-line border-y border-paper-line">
@@ -111,6 +111,7 @@ export default async function PartnerMoneyPage() {
                           </p>
                         ))}
                         <BookingMoney rows={statement.rows} className="mt-2" />
+                        <SettledTrail payouts={payouts.filter((p) => p.tripSlug === tripSlug && p.departureId === departure.id)} />
                       </div>
                       <ul className="flex flex-col gap-2.5">
                         {statement.tranches.filter((t) => t.paise > 0 || t.paid > 0).map((t) => {
@@ -124,7 +125,7 @@ export default async function PartnerMoneyPage() {
                               <span className="text-right text-[13px] font-semibold tabular-nums text-paper-text">
                                 {inr(t.paise)}
                                 <span className="block text-[11px] font-normal text-paper-text-faint">
-                                  {t.paid > 0 ? `${inr(t.paid)} paid · ` : ""}by {shortDate(t.dueOn)}
+                                  {t.paid > 0 ? `${inr(t.paid)} settled · ` : ""}by {shortDate(t.dueOn)}
                                 </span>
                               </span>
                               {canRecord && t.owed > 0 && statement.missing.length === 0 && (
@@ -149,5 +150,21 @@ export default async function PartnerMoneyPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** The payment trail for one departure: each part marked settled, with its bank reference and who marked it. */
+function SettledTrail({ payouts }) {
+  if (!payouts.length) return null;
+  return (
+    <ul className="mt-2 flex flex-col gap-1 text-[12px] text-paper-text-muted">
+      {payouts.map((p) => (
+        <li key={p.id} className="tabular-nums">
+          <span className={Number(p.amountPaise) < 0 ? "text-danger" : "text-paper-text"}>{inr(Number(p.amountPaise))}</span>
+          {` ${p.tranche === "before" ? "full payments" : "booking amounts"} · sent ${shortDate(p.paidOn)} · UTR ${p.reference} · marked by ${p.recordedByName}`}
+          {p.note ? ` · ${p.note}` : ""}
+        </li>
+      ))}
+    </ul>
   );
 }

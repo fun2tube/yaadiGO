@@ -136,7 +136,7 @@ describe("inr and trancheState", () => {
     expect(trancheState(t, "2027-01-01").word).toBe("Upcoming");
     expect(trancheState({ ...t, due: true }, "2027-01-08").word).toBe("Due now");
     expect(trancheState({ ...t, due: true }, "2027-01-09").word).toBe("Late");
-    expect(trancheState({ ...t, paid: 100, owed: 0 }, "2027-01-09").word).toBe("Paid");
+    expect(trancheState({ ...t, paid: 100, owed: 0 }, "2027-01-09").word).toBe("Settled");
     expect(trancheState({ ...t, paise: 0, owed: 0 }).word).toBe("Nothing yet");
   });
 });
