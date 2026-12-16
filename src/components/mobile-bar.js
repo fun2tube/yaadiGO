@@ -26,11 +26,13 @@ import {
  *   covers what you are reading — but it always returns instantly.
  */
 
+// The middle tab is the chat, raised like a camera button: on a phone it is
+// the way in for anyone who knows what they want but not which trip.
 const TABS = [
   { href: "/", label: "Home", Icon: HomeIcon, exact: true },
-  { href: "/group-tours", label: "Group", Icon: CompassIcon },
+  { href: "/group-tours", label: "Trips", Icon: CompassIcon },
+  { href: "/chat", label: "Ask Yaadi", Icon: SparkleIcon, center: true },
   { href: "/customized-tours", label: "Custom", Icon: MapIcon },
-  { href: "/plan", label: "AI Plan", Icon: SparkleIcon, highlight: true },
 ];
 
 export default function MobileBar({ whatsappHref }) {
@@ -66,7 +68,7 @@ export default function MobileBar({ whatsappHref }) {
 
   // A trip page has its own bottom bar (price, share, Lock my seat), so the
   // site nav steps aside there and the phone never shows two bars.
-  if (/^\/group-tours\/[^/]+\/?$/.test(pathname || "")) return null;
+  if (/^\/group-tours\/[^/]+\/?$/.test(pathname || "") || pathname === "/chat") return null;
 
   const isWhatsApp = whatsappHref.startsWith("http");
 
@@ -79,8 +81,18 @@ export default function MobileBar({ whatsappHref }) {
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <div className="mx-auto flex max-w-lg items-stretch justify-between px-2">
-        {TABS.map(({ href, label, Icon, exact, highlight }) => {
+        {TABS.map(({ href, label, Icon, exact, highlight, center }) => {
           const active = exact ? pathname === href : pathname.startsWith(href);
+          if (center) {
+            return (
+              <Link key={href} href={href} className="relative flex flex-1 flex-col items-center gap-1 px-1 pb-2">
+                <span className="-mt-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#ffb21f] text-[#00390a] shadow-lg shadow-[#ffb21f]/40 ring-4 ring-paper transition-transform active:scale-90">
+                  <Icon size={24} />
+                </span>
+                <span className="text-[10px] font-extrabold tracking-tight text-[#00390a]">{label}</span>
+              </Link>
+            );
+          }
           return (
             <Link
               key={href}

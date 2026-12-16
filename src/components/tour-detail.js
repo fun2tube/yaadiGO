@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import BookingPanel from "./booking/booking-panel";
-import TripStickyBar from "./trip-sticky-bar";
+import TicketBooking from "./booking/ticket-booking";
+import Ticket from "./site/ticket";
+import { slimTrip } from "@/lib/site/slim-trips";
 import Img from "./img";
 import { getImage } from "@/lib/media";
 import { quickEnquiryHref, whatsappLink } from "@/lib/site";
@@ -42,53 +43,53 @@ function ItineraryDay({ day, first = false }) {
 export default function TourDetail({ tour, related }) {
   return (
     <>
-      <section className="relative overflow-hidden bg-ink">
-        {getImage(tour.coverImageId || tour.slug) && (
-          <>
-            <Img
-              id={tour.coverImageId || tour.slug}
-              fill
-              priority
-              sizes="100vw"
-              className="object-cover opacity-45"
-            />
-            <div aria-hidden="true" className="absolute inset-0 bg-ink/55" />
-          </>
-        )}
-        <div
-          className="h-56 w-full sm:h-72"
-          style={{
-            background: "#2C3340",
-          }}
-        />
-        <div className="mx-auto max-w-6xl px-6 pb-8 pt-6 sm:px-10">
-          <nav aria-label="Breadcrumb" className="mb-3 flex items-center gap-1.5 text-[12px] text-ink-text-faint">
-            <Link href="/group-tours" className="hover:text-ink-text">Group Tours</Link>
-            <ChevronIcon size={10} />
-            <span className="truncate text-ink-text-muted">{tour.title}</span>
-          </nav>
-          <span className="text-xs font-semibold uppercase tracking-wide text-ink-text-faint">
-            {tour.destination}
-          </span>
-          <h1 className="mt-1 font-display text-[30px] font-medium text-ink-text sm:text-[36px]">
-            {tour.title}
-          </h1>
-          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[13.5px] text-ink-text-faint">
-            <span className="flex items-center gap-1.5">
-              <CalendarIcon size={14} /> {tour.duration} · Next departure {tour.nextDeparture}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <UsersIcon size={14} /> {tour.seatsLeft} seats left
-            </span>
+      {/* Hero: the place, big, on a rounded photo card. Name, length and the
+          seal up front; everything else is below the booking. */}
+      <section className="px-3 pt-20 sm:px-6 sm:pt-24">
+        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[32px] bg-[#00390a]">
+          {getImage(tour.coverImageId || tour.slug) && (
+            <Img id={tour.coverImageId || tour.slug} fill priority sizes="100vw" className="object-cover" />
+          )}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[#00390a]/80"
+            style={{ maskImage: "linear-gradient(to top, #000 15%, transparent 75%)" }}
+          />
+          <div className="relative flex min-h-[360px] flex-col justify-end p-5 sm:min-h-[440px] sm:p-9">
+            <nav aria-label="Breadcrumb" className="mb-auto flex items-center gap-1.5 text-[12px] font-semibold text-white/85">
+              <Link href="/group-tours" className="rounded-full bg-white/15 px-3 py-1.5 backdrop-blur-sm hover:bg-white/25">
+                ← All trips
+              </Link>
+            </nav>
+            <div className="flex flex-wrap gap-2">
+              <span className="rounded-full bg-[#ffb21f] px-3 py-1 text-[11.5px] font-extrabold uppercase tracking-wide text-[#00390a]">
+                Verified departure
+              </span>
+              <span className="rounded-full bg-white/20 px-3 py-1 text-[11.5px] font-bold text-white backdrop-blur-sm">
+                {tour.duration}
+              </span>
+            </div>
+            <h1 className="mt-3 font-display text-[36px] font-extrabold leading-[1.02] text-white [text-wrap:balance] sm:text-[56px]">
+              {tour.title}
+            </h1>
+            <p className="mt-2 text-[14px] font-medium text-white/85">{tour.destination}</p>
+            <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-semibold text-white/90">
+              <span className="flex items-center gap-1.5">
+                <CalendarIcon size={14} /> Next: {tour.nextDeparture}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <UsersIcon size={14} /> {tour.groupSize}
+              </span>
+            </div>
           </div>
         </div>
       </section>
 
-      <div className="mx-auto flex max-w-6xl flex-col gap-10 px-6 py-10 sm:px-10 lg:flex-row lg:items-start lg:gap-14">
+      <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 pb-32 pt-6 sm:px-6 lg:flex-row lg:items-start lg:gap-12 lg:pb-16">
         <div className="min-w-0 flex-1">
           <section>
-            <h2 className="font-display text-[20px] font-medium text-paper-text">
-              Day-by-day itinerary
+            <h2 className="font-display text-[24px] font-extrabold text-[#00390a]">
+              Day by day
             </h2>
             <div className="mt-3">
               {tour.itinerary.map((day, index) => (
@@ -99,7 +100,7 @@ export default function TourDetail({ tour, related }) {
 
           <section className="mt-10 grid gap-8 sm:grid-cols-2">
             <div>
-              <h2 className="flex items-center gap-2 font-display text-[18px] font-medium text-paper-text">
+              <h2 className="flex items-center gap-2 font-display text-[20px] font-extrabold text-[#00390a]">
                 <CheckIcon size={17} color="var(--color-good)" /> Inclusions
               </h2>
               <ul className="mt-3 flex flex-col gap-2">
@@ -112,7 +113,7 @@ export default function TourDetail({ tour, related }) {
               </ul>
             </div>
             <div>
-              <h2 className="flex items-center gap-2 font-display text-[18px] font-medium text-paper-text">
+              <h2 className="flex items-center gap-2 font-display text-[20px] font-extrabold text-[#00390a]">
                 <AlertIcon size={16} color="var(--color-brass)" /> Exclusions
               </h2>
               <ul className="mt-3 flex flex-col gap-2">
@@ -126,7 +127,7 @@ export default function TourDetail({ tour, related }) {
           </section>
 
           <section className="mt-10">
-            <h2 className="font-display text-[18px] font-medium text-paper-text">
+            <h2 className="font-display text-[20px] font-extrabold text-[#00390a]">
               Questions people ask before booking
             </h2>
             <div className="mt-3 flex flex-col divide-y divide-paper-line">
@@ -144,32 +145,21 @@ export default function TourDetail({ tour, related }) {
 
           {related.length > 0 && (
             <section className="mt-12 border-t border-paper-line pt-8">
-              <h2 className="font-display text-[18px] font-medium text-paper-text">
-                Other tours you might like
+              <h2 className="font-display text-[20px] font-extrabold text-[#00390a]">
+                More trips like this
               </h2>
-              <div className="mt-4 grid gap-4 sm:grid-cols-3">
-                {related.map((r) => (
-                  <Link
-                    key={r.slug}
-                    href={`/group-tours/${r.slug}`}
-                    className="rounded-xl border border-paper-line p-4 transition-colors hover:border-paper-line-strong"
-                  >
-                    <span className="text-[11.5px] font-semibold uppercase tracking-wide text-paper-text-faint">
-                      {r.destination}
-                    </span>
-                    <h3 className="mt-1 text-[14.5px] font-medium text-paper-text">{r.title}</h3>
-                    <span className="mt-2 block font-display text-[15px] font-medium text-paper-text">
-                      ₹{r.price.toLocaleString("en-IN")}
-                    </span>
-                  </Link>
-                ))}
+              <div className="mt-4 flex flex-col gap-3">
+                {related.map((r) => {
+                  const t = slimTrip(r);
+                  return <Ticket key={r.slug} trip={t} departure={t.departures[0]} more={Math.max(0, t.departures.length - 1)} />;
+                })}
               </div>
             </section>
           )}
         </div>
 
-        <aside id="book" className="w-full flex-shrink-0 scroll-mt-20 pb-24 lg:sticky lg:top-24 lg:w-[380px] lg:pb-0">
-          <BookingPanel tour={tour} />
+        <aside className="order-first w-full flex-shrink-0 lg:order-none lg:sticky lg:top-24 lg:w-[400px]">
+          <TicketBooking tour={tour} />
 
           <a
             href={quickEnquiryHref(
@@ -182,7 +172,6 @@ export default function TourDetail({ tour, related }) {
           </a>
         </aside>
       </div>
-      <TripStickyBar tour={tour} />
     </>
   );
 }

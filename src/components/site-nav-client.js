@@ -114,8 +114,8 @@ export default function SiteNavClient({ trips, links, mobileLinks }) {
           owner could not read the menu over the hero). White, dark text,
           a hairline and a shadow once the page moves. */}
       <div
-        className={`border-b bg-white transition-shadow duration-300 ${
-          scrolled ? "border-paper-line shadow-[0_6px_24px_-12px_rgb(26_25_23/0.25)]" : "border-paper-line"
+        className={`border-b bg-[#f7f5ef]/90 backdrop-blur-xl transition-shadow duration-300 ${
+          scrolled ? "border-paper-line shadow-[0_6px_24px_-12px_rgb(0_57_10/0.25)]" : "border-transparent"
         }`}
       >
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
@@ -175,10 +175,10 @@ export default function SiteNavClient({ trips, links, mobileLinks }) {
               Talk to us
             </Link>
             <Link
-              href="/plan"
-              className="hidden items-center gap-2 whitespace-nowrap rounded-lg bg-accent px-4 py-2.5 text-[14px] font-bold text-white transition-colors hover:bg-accent-deep sm:flex"
+              href="/chat"
+              className="hidden items-center gap-2 whitespace-nowrap rounded-full bg-[#ffb21f] px-4 py-2.5 text-[14px] font-extrabold text-[#00390a] transition-transform hover:scale-[1.03] sm:flex"
             >
-              <SparkleIcon size={15} /> Plan my trip
+              <SparkleIcon size={15} /> Ask Yaadi
             </Link>
 
             <button

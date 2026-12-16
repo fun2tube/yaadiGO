@@ -39,11 +39,17 @@ export default function PublicChrome({ whatsappHref }) {
   // headless browser; a WhatsApp button has no business in the file.
   if (pathname?.startsWith("/pdf/")) return null;
 
+  // Where the trip chat is the page's front door, a second floating chat
+  // button would compete with it; on a trip page the booking bar owns the
+  // bottom of the screen. The assistant panel stays, so the chat can open it.
+  const chatPage = pathname === "/" || pathname === "/chat";
+  const tripPage = /^\/group-tours\/[^/]+\/?$/.test(pathname || "");
+
   return (
     <>
       <MobileBar whatsappHref={whatsappHref} />
-      <WhatsAppFab />
-      <ConciergeLauncher />
+      {!chatPage && !tripPage && <WhatsAppFab />}
+      {!chatPage && !tripPage && <ConciergeLauncher />}
       <ConciergePanel />
     </>
   );
