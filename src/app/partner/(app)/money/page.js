@@ -1,3 +1,4 @@
+import BookingMoney from "@/components/partner/booking-money";
 import { Badge, EmptyState } from "@/components/pulse/ui";
 import { agentLedger } from "@/lib/marketplace/ledger";
 import { MISSING_LABELS, inr, trancheState } from "@/lib/marketplace/ledger-shared";
@@ -93,6 +94,8 @@ export default async function PartnerMoney() {
                     {m === "agentGst" ? "Add your GST status on your profile so we can pay you." : MISSING_LABELS[m].replace(" (for your CA)", "")}
                   </p>
                 ))}
+
+                <BookingMoney rows={statement.rows} className="mt-3 border-t border-haze pt-3" />
 
                 <ul className="mt-3 space-y-2">
                   {statement.tranches

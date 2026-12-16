@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { departureStatement, inr, releaseSettings, trancheState } from "./ledger-shared";
+import { departureStatement, feeRecognitionLines, inr, releaseSettings, trancheFees, trancheState } from "./ledger-shared";
 
 const departure = { start: "2027-01-10", end: "2027-01-14" };
 const rates = { commissionGstBps: 1800, gstTcsBps: null };
@@ -138,5 +138,20 @@ describe("inr and trancheState", () => {
     expect(trancheState({ ...t, due: true }, "2027-01-09").word).toBe("Late");
     expect(trancheState({ ...t, paid: 100, owed: 0 }, "2027-01-09").word).toBe("Paid");
     expect(trancheState({ ...t, paise: 0, owed: 0 }).word).toBe("Nothing yet");
+  });
+});
+
+describe("fee recognition", () => {
+  it("sums a part's fees and posts only what changed", () => {
+    const s = departureStatement({ departure, bookings: [booking()], rates, gstStatus: "registered", today: "2027-01-16" });
+    const fees = trancheFees(s, "after");
+    expect(fees).toEqual({ commission: 300000, commission_gst: 54000, gst_tcs: 0 });
+    expect(trancheFees(s, "before")).toEqual({ commission: 0, commission_gst: 0, gst_tcs: 0 });
+    expect(feeRecognitionLines(fees)).toEqual([
+      { account: "traveller_held", paise: 354000 },
+      { account: "platform_fee", paise: -300000 },
+      { account: "gst_payable", paise: -54000 },
+    ]);
+    expect(feeRecognitionLines(fees, { platform_fee: 300000, gst_payable: 54000 })).toEqual([]);
   });
 });

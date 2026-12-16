@@ -1653,6 +1653,8 @@ export const LEDGER_ACCOUNTS = [
   "agent_receivable", // owed by agents
   "platform_fee", // YaadiGo's earnings
   "lead_wallet", // agents' prepaid lead money
+  "gst_payable", // GST charged on YaadiGo's commission, owed to the government
+  "tcs_payable", // GST TCS kept from agents, owed to the government
 ] as const;
 
 export const ledgerEntries = pgTable(
@@ -1683,7 +1685,7 @@ export const ledgerEntries = pgTable(
     check("ledger_entries_not_zero", sql`${t.amountPaise} <> 0`),
     check(
       "ledger_entries_account",
-      sql`${t.account} in ('gateway', 'bank', 'cash', 'traveller_held', 'agent_payable', 'agent_receivable', 'platform_fee', 'lead_wallet')`
+      sql`${t.account} in ('gateway', 'bank', 'cash', 'traveller_held', 'agent_payable', 'agent_receivable', 'platform_fee', 'lead_wallet', 'gst_payable', 'tcs_payable')`
     ),
   ]
 );

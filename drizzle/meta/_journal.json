@@ -141,6 +141,13 @@
       "when": 1797389434678,
       "tag": "0019_techyaadi_link",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797389712203,
+      "tag": "0020_ledger_tax_accounts",
+      "breakpoints": true
     }
   ]
 }

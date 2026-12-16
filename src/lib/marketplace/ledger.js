@@ -11,7 +11,9 @@ import { PartnerError, assignmentsForAgent, getAgent, logActivity } from "@/lib/
 import { taxRatesFrom } from "@/lib/partners/payout-tax";
 import { emit } from "@/lib/crm/events";
 import { shortDate } from "@/lib/partners/view";
-import { departureStatement, inr, paise, releaseSettings } from "@/lib/marketplace/ledger-shared";
+import { departureStatement, feeRecognitionLines, inr, paise, releaseSettings, trancheFees } from "@/lib/marketplace/ledger-shared";
+import { post as postJournal } from "@/lib/marketplace/journal";
+import { ledgerEntries } from "@/db/schema";
 
 /**
  * The partner ledger: for every departure an agent runs, what travellers paid,
@@ -164,6 +166,10 @@ export async function recordPayout(input, { by }) {
       tripSlug: input.tripSlug,
       note: `${inr(amount)} · ${reference}`,
     });
+    // This payout settles the part: what YaadiGo kept on it is now earned.
+    if (amount > 0 && amount === part.owed) {
+      await recogniseFees(tx, { agentId: input.agentId, tripSlug: input.tripSlug, departureId: input.departureId, tranche, statement: entry.statement, by });
+    }
     return { ...row, amountPaise: Number(row.amountPaise) };
   });
 
@@ -192,4 +198,34 @@ export async function departurePayouts(agentId, tripSlug, departureId) {
     .where(and(eq(agentPayouts.agentId, agentId), eq(agentPayouts.tripSlug, tripSlug), eq(agentPayouts.departureId, departureId)))
     .orderBy(desc(agentPayouts.paidOn));
   return rows.map((r) => ({ ...r, amountPaise: Number(r.amountPaise) }));
+}
+
+/**
+ * Move YaadiGo's commission, the GST on it and any TCS out of travellers'
+ * held money into what YaadiGo earned and owes the government. Posts only
+ * the change since last time, so a later booking or cancellation on a part
+ * that was settled before still ends up right.
+ */
+async function recogniseFees(tx, { agentId, tripSlug, departureId, tranche, statement, by }) {
+  const prefix = `fee:${agentId}:${tripSlug}:${departureId}:${tranche}`;
+  const done = await tx
+    .select({ account: ledgerEntries.account, paise: ledgerEntries.amountPaise, key: ledgerEntries.postingKey })
+    .from(ledgerEntries)
+    .where(and(eq(ledgerEntries.agentId, agentId), eq(ledgerEntries.departureId, departureId), eq(ledgerEntries.kind, "fee")));
+  const mine = done.filter((r) => r.key.startsWith(`${prefix}:`));
+  const booked = {};
+  for (const r of mine) booked[r.account] = (booked[r.account] ?? 0) - Number(r.paise);
+  const lines = feeRecognitionLines(trancheFees(statement, tranche), booked);
+  if (lines.length === 0) return null;
+  const n = new Set(mine.map((r) => r.key)).size + 1;
+  return postJournal(
+    {
+      key: `${prefix}:${n}`,
+      kind: "fee",
+      by,
+      memo: tranche === "before" ? "Fees on full payments" : "Fees on booking amounts",
+      lines: lines.map((l) => ({ ...l, agentId, tripSlug, departureId })),
+    },
+    { tx },
+  );
 }

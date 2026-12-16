@@ -330,6 +330,27 @@ describe("the agent's money", () => {
     );
   });
 
+  it("books YaadiGo's fee and the GST on it once a part is paid out in full", async () => {
+    const ledger = await import("../lib/marketplace/ledger");
+    const departure = await approvedDeparture();
+    await paidBooking(departure.id, 16000, { status: "paid" });
+    const base = { agentId: "a1", tripSlug: SLUG, departureId: departure.id, tranche: "before", paidOn: "2026-12-15", reference: "UTR1234" };
+    const fees = async () =>
+      (await ctx.client.query<{ account: string; s: string }>(
+        `select account, sum(amount_paise)::text s from ledger_entries where kind = 'fee' group by account order by account`,
+      )).rows.map((r) => [r.account, Number(r.s)]);
+
+    await ledger.recordPayout({ ...base, amount: 1000 }, { by: "Pankaj" });
+    expect(await fees()).toEqual([]);
+    await ledger.recordPayout({ ...base, amount: (1600000 - 283200) / 100 - 1000 }, { by: "Pankaj" });
+    // 15% of ₹16,000 = ₹2,400 earned; ₹432 GST owed; both out of held money.
+    expect(await fees()).toEqual([
+      ["gst_payable", -43200],
+      ["platform_fee", -240000],
+      ["traveller_held", 283200],
+    ]);
+  });
+
   it("waits when the agent's GST status is unknown", async () => {
     const ledger = await import("../lib/marketplace/ledger");
     await ctx.client.query(`update agents set gst_status = 'unknown', gstin = null where id = 'a1'`);

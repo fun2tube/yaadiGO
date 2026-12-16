@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import BookingMoney from "@/components/partner/booking-money";
 import RecordPayout from "@/components/partner/admin/record-payout";
 import { currentUser } from "@/lib/cms/auth";
 import { userCan } from "@/lib/crm/schema";
@@ -109,6 +110,7 @@ export default async function PartnerMoneyPage() {
                             {MISSING_LABELS[m]}
                           </p>
                         ))}
+                        <BookingMoney rows={statement.rows} className="mt-2" />
                       </div>
                       <ul className="flex flex-col gap-2.5">
                         {statement.tranches.filter((t) => t.paise > 0 || t.paid > 0).map((t) => {

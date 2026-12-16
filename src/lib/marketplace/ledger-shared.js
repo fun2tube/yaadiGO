@@ -85,10 +85,12 @@ export function departureStatement({ departure, bookings, rates = {}, gstStatus,
     const fixed = b.commissionFixed ? Math.min(paise(b.commissionFixed), cancelled ? collected : Infinity) : null;
     const full = !cancelled && total > 0 && collected >= total;
     let net = collected;
+    const fees = {};
     if (value > 0) {
       const one = payoutBreakdown({ tripValuePaise: value, commissionBps: b.commissionBps, commissionPaise: fixed, rates, gstStatus });
       one.missing.forEach((m) => missing.add(m));
       for (const line of one.lines) if (line.kind !== "trip_value") add(line);
+      for (const line of one.lines) if (line.kind !== "trip_value") fees[line.kind] = (fees[line.kind] ?? 0) - line.paise;
       net = collected + one.lines.filter((l) => l.kind !== "trip_value").reduce((s, l) => s + l.paise, 0);
     }
     return {
@@ -104,6 +106,7 @@ export function departureStatement({ departure, bookings, rates = {}, gstStatus,
       net,
       commissionBps: b.commissionBps,
       commissionFixed: b.commissionFixed ?? null,
+      fees,
     };
   });
 
@@ -196,4 +199,34 @@ export function trancheState(tranche, today) {
   if (today && today > tranche.dueOn) return { word: "Late", tone: "danger" };
   if (tranche.due) return { word: "Due now", tone: "warn" };
   return { word: "Upcoming", tone: "muted" };
+}
+
+/**
+ * What YaadiGo kept on one part of a departure, by kind, in paise: its
+ * commission, the GST on it and any GST TCS. Booked to the journal when that
+ * part is paid out in full, since that is when the held money is settled.
+ */
+export function trancheFees(statement, tranche) {
+  const out = { commission: 0, commission_gst: 0, gst_tcs: 0 };
+  for (const r of statement.rows) {
+    if (r.full !== (tranche === "before")) continue;
+    for (const [kind, paise] of Object.entries(r.fees ?? {})) out[kind] = (out[kind] ?? 0) + paise;
+  }
+  return out;
+}
+
+/** Journal lines that move fees out of held money, given what was booked before. */
+export function feeRecognitionLines(fees, booked = {}) {
+  const accountFor = { commission: "platform_fee", commission_gst: "gst_payable", gst_tcs: "tcs_payable" };
+  const lines = [];
+  let total = 0;
+  for (const [kind, account] of Object.entries(accountFor)) {
+    const delta = (fees[kind] ?? 0) - (booked[account] ?? 0);
+    if (delta !== 0) {
+      lines.push({ account, paise: -delta });
+      total += delta;
+    }
+  }
+  const out = [{ account: "traveller_held", paise: total }, ...lines].filter((l) => l.paise !== 0);
+  return out.length >= 2 ? out : [];
 }
