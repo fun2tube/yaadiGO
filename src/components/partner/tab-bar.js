@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CompassIcon, HomeIcon, ShieldIcon, UsersIcon, WalletIcon } from "@/components/icons";
+import { ChatIcon, CompassIcon, HomeIcon, ShieldIcon, UsersIcon, WalletIcon } from "@/components/icons";
 
 const TABS = [
   { href: "/partner", label: "Home", Icon: HomeIcon, exact: true },
   { href: "/partner/trips", label: "Trips", Icon: CompassIcon },
+  { href: "/partner/leads", label: "Leads", Icon: ChatIcon },
   { href: "/partner/money", label: "Money", Icon: WalletIcon },
   { href: "/partner/papers", label: "Papers", Icon: ShieldIcon },
   { href: "/partner/profile", label: "Profile", Icon: UsersIcon },
@@ -14,7 +15,7 @@ const TABS = [
 
 /**
  * A floating bar for the thumb on phones, a rail on wide screens. The same
- * five places either way. `badges` puts a dot on a tab that needs action.
+ * places either way. `badges` puts a dot on a tab that needs action.
  */
 export default function PartnerTabBar({ badges = {} }) {
   const pathname = usePathname();

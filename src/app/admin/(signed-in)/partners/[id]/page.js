@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import DocumentReview from "@/components/partner/admin/document-review";
 import EndAssignment from "@/components/partner/admin/end-assignment";
+import LeadCredits from "@/components/partner/admin/lead-credits";
+import { walletBalance, walletEntries } from "@/lib/marketplace/lead-sales";
 import PartnerStanding from "@/components/partner/admin/partner-standing";
 import { ChevronIcon } from "@/components/icons";
 import { Avatar, Badge, Card, ProgressRing, SectionTitle } from "@/components/pulse/ui";
@@ -97,10 +99,12 @@ export default async function PartnerPage({ params }) {
   const agent = await getAgent(id);
   if (!agent) notFound();
 
-  const [docs, assignments, activity] = await Promise.all([
+  const [docs, assignments, activity, credits, creditEntries] = await Promise.all([
     listDocuments(agent.id),
     assignmentsForAgent(agent.id, { includeEnded: true }),
     agentActivityLog(agent.id, { limit: 30 }),
+    walletBalance(agent.id),
+    walletEntries(agent.id, { limit: 8 }),
   ]);
   const kyc = kycProgress(docs);
   const canWrite = userCan(user, "partners.write");
@@ -240,6 +244,14 @@ export default async function PartnerPage({ params }) {
               ))}
             </ul>
           )}
+
+          <SectionTitle>Leads</SectionTitle>
+          <LeadCredits
+            agentId={agent.id}
+            balance={credits}
+            entries={JSON.parse(JSON.stringify(creditEntries))}
+            canWrite={canWrite && agent.status !== "removed"}
+          />
 
           {agent.about ? (
             <>

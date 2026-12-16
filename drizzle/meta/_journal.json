@@ -127,6 +127,13 @@
       "when": 1797351974544,
       "tag": "0017_marketplace_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797440000000,
+      "tag": "0018_wallet_journal",
+      "breakpoints": true
     }
   ]
 }

@@ -15,6 +15,10 @@ import {
 } from "@/lib/crm/schema";
 import LeadActions from "@/components/cms/lead-actions";
 import TripBrief from "@/components/cms/trip-brief";
+import SellLead from "@/components/partner/admin/sell-lead";
+import { databaseConfigured } from "@/db";
+import { firstLookCandidates, lastListingPrice, listingForLead } from "@/lib/marketplace/lead-sales";
+import { firstLookHours, listingDraft } from "@/lib/marketplace/leads-shared";
 import { WhatsAppIcon, ChevronIcon, SparkleIcon } from "@/components/icons";
 
 export const metadata = { title: "Lead" };
@@ -63,6 +67,19 @@ export default async function LeadPage({ params }) {
   const outstanding = Math.max(0, totalBooked - collected);
 
   const canWrite = userCan(user, "leads.write");
+
+  // Selling the enquiry to agents: only with the database (the lead market
+  // lives there) and for staff who manage partners.
+  const canSell = userCan(user, "partners.write");
+  const market =
+    databaseConfigured() && (canSell || userCan(user, "partners.read"))
+      ? await Promise.all([listingForLead(id), lastListingPrice(), firstLookCandidates(lead.destination)])
+          .then(([current, lastPrice, candidates]) => ({ current, lastPrice, candidates }))
+          .catch((error) => {
+            console.error("[lead] lead market not loaded", error);
+            return null;
+          })
+      : null;
 
   return (
     <>
@@ -145,6 +162,21 @@ export default async function LeadPage({ params }) {
       {canWrite && (
         <div className="mt-5">
           <TripBrief lead={lead} />
+        </div>
+      )}
+
+      {market && (market.current || canSell) && (
+        <div className="mt-5">
+          <SellLead
+            leadId={id}
+            draft={listingDraft(lead)}
+            lastPrice={market.lastPrice}
+            candidates={market.candidates}
+            listing={market.current?.listing ?? null}
+            buyers={market.current?.buyers ?? []}
+            firstLookHours={firstLookHours(process.env)}
+            canWrite={canSell}
+          />
         </div>
       )}
 

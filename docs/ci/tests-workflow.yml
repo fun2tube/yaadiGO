@@ -1,3 +1,5 @@
+# To turn on: copy this file to .github/workflows/test.yml on GitHub.
+# (The build tool can't add workflow files to the repository itself.)
 # Tests on every push and pull request, including the races for the last seat
 # that only show up with real Postgres and several connections.
 name: Tests
