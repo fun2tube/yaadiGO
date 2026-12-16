@@ -194,8 +194,8 @@ export function inr(paiseValue) {
 /** Where one part of a payout stands, in a word and a tone for its chip. */
 export function trancheState(tranche, today) {
   if (tranche.paise <= 0) return { word: "Nothing yet", tone: "muted" };
-  if (tranche.owed === 0) return { word: "Paid", tone: "good" };
-  if (tranche.paid > 0) return { word: "Part paid", tone: "warn" };
+  if (tranche.owed === 0) return { word: "Settled", tone: "good" };
+  if (tranche.paid > 0) return { word: "Part settled", tone: "warn" };
   if (today && today > tranche.dueOn) return { word: "Late", tone: "danger" };
   if (tranche.due) return { word: "Due now", tone: "warn" };
   return { word: "Upcoming", tone: "muted" };
