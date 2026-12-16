@@ -24,7 +24,7 @@ function Input({ label, value, onChange, ...rest }) {
   return (
     <label className="block">
       <span className={lbl}>{label}</span>
-      <input className={field} value={value ?? ""} onChange={(e) => onChange(e.target.value)} {...rest} />
+      <input className={field} autoComplete="off" data-lpignore="true" value={value ?? ""} onChange={(e) => onChange(e.target.value)} {...rest} />
     </label>
   );
 }
@@ -40,7 +40,10 @@ function SecretInput({ name, label, s, putSecret, clearSecret }) {
       <div className="flex gap-2">
         <input
           type="password"
-          autoComplete="off"
+          // "new-password" is the one value Chrome respects: it stops the
+          // browser pasting the admin's own login into these key fields.
+          autoComplete="new-password"
+          data-lpignore="true"
           className={field}
           placeholder={saved ? "Saved. Type to replace it." : ""}
           value={s.secrets?.[name] ?? ""}
