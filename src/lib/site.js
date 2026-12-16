@@ -1,6 +1,6 @@
 // Central place for the site's own identity — swap SITE_URL for the real
 // production domain when this deploys.
-export const SITE_URL = "https://www.yaadigo.com";
+export const SITE_URL = "https://yaadigo.com";
 export const SITE_NAME = "YaadiGo";
 export const ORG_LEGAL_NAME = "YaadiGo Networks Pvt Ltd";
 

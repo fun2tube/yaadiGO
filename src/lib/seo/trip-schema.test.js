@@ -21,7 +21,7 @@ describe("trip schema", () => {
       validThrough: "2027-02-10",
       inventoryLevel: { value: 2 },
     });
-    expect(schema.url).toBe("https://www.yaadigo.com/group-tours/spiti");
+    expect(schema.url).toBe("https://yaadigo.com/group-tours/spiti");
   });
 
   it("marks a trip with nothing open as sold out", () => {

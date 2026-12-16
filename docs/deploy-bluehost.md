@@ -98,7 +98,7 @@ Actions → Deploy to Bluehost → stage **cutover**. It routes yaadigo.com and
 www to the app and the certificate is issued within a minute or two. Then run
 stage **schedule** for the nightly backup and weekly restore check.
 
-Sign in at `https://www.yaadigo.com/admin/login` to check.
+Sign in at `https://yaadigo.com/admin/login` to check.
 
 Undo: stage **rollback** unroutes the app; to fully return, point DNS back at
 72.60.202.179, where the old deploy is untouched.
