@@ -15,7 +15,6 @@ GitHub → fun2tube/yaadiGO → Settings → Secrets and variables → Actions:
 
 | Secret | For |
 |---|---|
-| `YAADIGO_RAZORPAY_KEY_ID`, `YAADIGO_RAZORPAY_KEY_SECRET`, `YAADIGO_RAZORPAY_WEBHOOK_SECRET` | online booking amounts. Test keys first, live keys after one test booking |
 | `YAADIGO_ADMIN_PASSWORD` | first staff sign-in, info@yaadigo.com (no ' or $) |
 | `YAADIGO_GEMINI_API_KEY` | trip planner and Yaadi chat |
 | `YAADIGO_SMTP_PASS` | site email from info@yaadigo.com |
@@ -27,8 +26,11 @@ the server once and never leave it. Keep a private copy of
 `/root/yaadigo.env`: without `YAADIGO_SECRETS_KEY` the tracking keys saved in
 admin have to be entered again.
 
-Razorpay dashboard → Webhooks: `https://www.yaadigo.com/api/webhooks/razorpay`
-with the same webhook secret.
+Razorpay keys go in Admin → Site settings → Payments (stored encrypted,
+admin only). Test keys first, live keys after one test booking. Keys in the
+server environment, if ever set, win over the admin ones. Razorpay dashboard
+→ Webhooks: `https://www.yaadigo.com/api/webhooks/razorpay`, event
+`payment_link.paid`, with the same webhook secret.
 
 In admin after go-live (Site settings → Tracking): GTM, GA4, Pixel and
 Clarity IDs; Meta Conversions API token; Google Ads IDs and keys. Then the

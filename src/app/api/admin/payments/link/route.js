@@ -31,9 +31,9 @@ export async function POST(request) {
   const { user, denied } = await authorise("bookings.write");
   if (denied) return denied;
 
-  if (!razorpayConfigured()) {
+  if (!(await razorpayConfigured())) {
     return Response.json(
-      { message: "Razorpay is not configured. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET." },
+      { message: "Razorpay is not set up. Add the keys in Admin → Site settings → Payments." },
       { status: 503 }
     );
   }

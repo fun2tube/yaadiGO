@@ -24,6 +24,10 @@ export const SECRET_FIELDS = {
   googleAdsClientId: { label: "Google OAuth client ID", pattern: /^[\w.-]{10,150}\.apps\.googleusercontent\.com$/ },
   googleAdsClientSecret: { label: "Google OAuth client secret", pattern: /^[\w-]{10,100}$/ },
   googleAdsRefreshToken: { label: "Google OAuth refresh token", pattern: /^[\w./-]{20,600}$/ },
+  // Online payments. Keys in the server's environment, if any, win over these.
+  razorpayKeyId: { label: "Razorpay key id", pattern: /^rzp_(test|live)_[A-Za-z0-9]{8,40}$/ },
+  razorpayKeySecret: { label: "Razorpay key secret", pattern: /^[A-Za-z0-9]{12,64}$/ },
+  razorpayWebhookSecret: { label: "Razorpay webhook secret", pattern: /^[\x21-\x7e]{8,128}$/ },
 };
 
 export const getSiteSettings = cache(async function getSiteSettings() {

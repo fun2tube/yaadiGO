@@ -18,7 +18,7 @@ import { assignmentsForTrip, getAgent, logActivity } from "@/lib/partners/agents
 import { requireDb } from "@/db";
 import { refusal } from "@/lib/inventory";
 import { emit } from "@/lib/crm/events";
-import { createPaymentLink, razorpayConfigured, refundPayment } from "@/lib/crm/razorpay";
+import { createPaymentLink, razorpayConfigured, razorpayEnvConfigured, refundPayment } from "@/lib/crm/razorpay";
 import { recordPayment } from "@/lib/crm/payments";
 import { SITE_URL } from "@/lib/site";
 import { currentVisitId, trackServerEvent, visitForBooking } from "@/lib/analytics/visit";
@@ -63,7 +63,7 @@ const ref = () => crypto.randomUUID().slice(0, 12);
 export function testPaymentsOn() {
   return (
     process.env.YAADIGO_TEST_PAYMENTS === "1" &&
-    !razorpayConfigured() &&
+    !razorpayEnvConfigured() &&
     process.env.VERCEL_ENV !== "production" &&
     !String(process.env.SITE_URL ?? "").includes("yaadigo.com")
   );
@@ -91,7 +91,8 @@ export async function startCheckout(input = {}) {
   ) {
     return { error: "Pick a room sharing this date offers." };
   }
-  if (!razorpayConfigured() && !testPaymentsOn())
+  const gateway = await razorpayConfigured();
+  if (!gateway && !testPaymentsOn())
     return {
       error:
         "Online payment is not switched on yet. Send a seat request instead.",
@@ -199,7 +200,7 @@ export async function startCheckout(input = {}) {
   });
   if (offer) await trackServerEvent(visitId, "coupon_applied", { code: offer.code, discount: offer.discount, trip: tour.slug });
 
-  if (testPaymentsOn()) {
+  if (!gateway && testPaymentsOn()) {
     await updateRecord(SEAT_HOLDS, hold.id, {
       payUrl: `${ticketPath}?pay=test`,
     });

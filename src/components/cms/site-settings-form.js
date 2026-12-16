@@ -154,6 +154,18 @@ export default function SiteSettingsForm({ initial, trips, canWrite }) {
         </Section>
 
         <Section
+          title="Payments: Razorpay"
+          hint="Booking amounts are paid into YaadiGo's Razorpay account; agents are settled by hand under Partners → Money. Use test keys (rzp_test_…) for one test booking first, then live keys. In Razorpay → Webhooks, add https://www.yaadigo.com/api/webhooks/razorpay with the same webhook secret and the payment_link.paid event."
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SecretInput name="razorpayKeyId" label="Key id" s={s} putSecret={putSecret} clearSecret={clearSecret} />
+            <SecretInput name="razorpayKeySecret" label="Key secret" s={s} putSecret={putSecret} clearSecret={clearSecret} />
+            <SecretInput name="razorpayWebhookSecret" label="Webhook secret" s={s} putSecret={putSecret} clearSecret={clearSecret} />
+          </div>
+          <p className="mt-2 text-[12px] text-paper-text-faint">Stored encrypted, never shown again, and only an admin can change them.</p>
+        </Section>
+
+        <Section
           title="Tracking: Google, Meta, Clarity"
           hint="Tags load only after a visitor accepts cookies, and not for signed-in staff. With a Tag Manager ID, only Tag Manager loads and every site event goes to it; set up Analytics, Pixel and Clarity inside it. Without one, the three below load directly."
         >

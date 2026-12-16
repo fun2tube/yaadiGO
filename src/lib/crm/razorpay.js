@@ -23,12 +23,40 @@ import crypto from "node:crypto";
 
 const API = "https://api.razorpay.com/v1";
 
-export function razorpayConfigured() {
+/** Keys in the server's environment. Sync, for checks that can't wait on the database. */
+export function razorpayEnvConfigured() {
   return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
 }
 
-function isLiveKey() {
-  return String(process.env.RAZORPAY_KEY_ID ?? "").startsWith("rzp_live_");
+/**
+ * The keys to use: the server's environment first, else the ones saved
+ * (sealed) in Admin → Site settings → Payments. Imported lazily, so this
+ * file stays usable where the database isn't.
+ */
+async function savedSecret(field) {
+  try {
+    const { readSecret } = await import("@/lib/cms/site-settings");
+    return await readSecret(field);
+  } catch {
+    return null;
+  }
+}
+
+async function credentials() {
+  if (razorpayEnvConfigured()) {
+    return { keyId: process.env.RAZORPAY_KEY_ID, keySecret: process.env.RAZORPAY_KEY_SECRET };
+  }
+  const [keyId, keySecret] = await Promise.all([savedSecret("razorpayKeyId"), savedSecret("razorpayKeySecret")]);
+  return keyId && keySecret ? { keyId, keySecret } : null;
+}
+
+export async function razorpayConfigured() {
+  return Boolean(await credentials());
+}
+
+/** The public key id, for the checkout page. Never the secret. */
+export async function razorpayKeyId() {
+  return (await credentials())?.keyId ?? null;
 }
 
 /**
@@ -39,8 +67,8 @@ function isLiveKey() {
  * business the gateway fee plus an awkward phone call. Production is detected,
  * never assumed, and the override is explicit and obvious in a log.
  */
-function liveKeyGuard() {
-  if (!isLiveKey()) return null;
+function liveKeyGuard(creds) {
+  if (!String(creds?.keyId ?? "").startsWith("rzp_live_")) return null;
   if (process.env.NODE_ENV === "production") return null;
   if (process.env.RAZORPAY_ALLOW_LIVE_IN_DEV === "1") {
     console.warn("[razorpay] LIVE key in use outside production — this takes real money.");
@@ -49,15 +77,15 @@ function liveKeyGuard() {
   return "Razorpay is configured with a LIVE key and this is not production. Use test keys locally, or set RAZORPAY_ALLOW_LIVE_IN_DEV=1 if you really mean to charge a real card.";
 }
 
-function authHeader() {
-  const pair = `${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`;
+function authHeader(creds) {
+  const pair = `${creds.keyId}:${creds.keySecret}`;
   return `Basic ${Buffer.from(pair).toString("base64")}`;
 }
 
-async function call(path, { method = "POST", body } = {}) {
+async function call(creds, path, { method = "POST", body } = {}) {
   const response = await fetch(`${API}${path}`, {
     method,
-    headers: { Authorization: authHeader(), "Content-Type": "application/json" },
+    headers: { Authorization: authHeader(creds), "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(15000),
   });
@@ -100,10 +128,11 @@ export async function createPaymentLink({
   callbackUrl = null,
   notes = {},
 }) {
-  if (!razorpayConfigured()) {
-    return { error: "Razorpay is not configured. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET." };
+  const creds = await credentials();
+  if (!creds) {
+    return { error: "Razorpay is not set up. Add the keys in Admin → Site settings → Payments." };
   }
-  const blocked = liveKeyGuard();
+  const blocked = liveKeyGuard(creds);
   if (blocked) return { error: blocked };
 
   const rupees = Math.round(Number(amount) || 0);
@@ -115,7 +144,7 @@ export async function createPaymentLink({
   const contact = phone.length === 10 ? `+91${phone}` : phone ? `+${phone}` : null;
 
   try {
-    const link = await call("/payment_links", {
+    const link = await call(creds, "/payment_links", {
       body: {
         amount: rupees * 100,
         currency: "INR",
@@ -179,14 +208,15 @@ export async function createPaymentLink({
  * refuses a second refund beyond what was paid, so a retry cannot pay out twice.
  */
 export async function refundPayment({ paymentId, amountPaise, receipt, notes = {} }) {
-  if (!razorpayConfigured()) return { error: "Razorpay is not configured." };
-  const blocked = liveKeyGuard();
+  const creds = await credentials();
+  if (!creds) return { error: "Razorpay is not set up." };
+  const blocked = liveKeyGuard(creds);
   if (blocked) return { error: blocked };
   if (!/^pay_[A-Za-z0-9]+$/.test(String(paymentId ?? ""))) return { error: "Not a Razorpay payment id." };
   const amount = Math.round(Number(amountPaise) || 0);
   if (amount <= 0) return { error: "Nothing to refund." };
   try {
-    const refund = await call(`/payments/${paymentId}/refund`, {
+    const refund = await call(creds, `/payments/${paymentId}/refund`, {
       body: { amount, speed: "normal", receipt: receipt ? String(receipt).slice(0, 40) : undefined, notes },
     });
     return { refund };
@@ -195,9 +225,9 @@ export async function refundPayment({ paymentId, amountPaise, receipt, notes = {
   }
 }
 
-export function verifyWebhook(rawBody, signature) {
-  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  if (!secret) return { ok: false, reason: "RAZORPAY_WEBHOOK_SECRET is not set." };
+export async function verifyWebhook(rawBody, signature) {
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET || (await savedSecret("razorpayWebhookSecret"));
+  if (!secret) return { ok: false, reason: "The Razorpay webhook secret is not set." };
   if (!signature) return { ok: false, reason: "No signature header." };
 
   const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");

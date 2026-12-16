@@ -50,7 +50,7 @@ export async function POST(request) {
   const raw = await request.text();
   const signature = request.headers.get("x-razorpay-signature");
 
-  const check = verifyWebhook(raw, signature);
+  const check = await verifyWebhook(raw, signature);
   if (!check.ok) {
     console.error(`[razorpay] webhook rejected — ${check.reason}`);
     // 400, not 500: a bad signature is not something a retry will fix, and

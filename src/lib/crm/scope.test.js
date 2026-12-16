@@ -107,44 +107,44 @@ describe("the Razorpay webhook signature", () => {
     return createHmac("sha256", key).update(payload).digest("hex");
   }
 
-  it("accepts a correctly signed body", () => {
-    expect(verifyWebhook(body, sign(body, secret)).ok).toBe(true);
+  it("accepts a correctly signed body", async () => {
+    expect((await verifyWebhook(body, sign(body, secret))).ok).toBe(true);
   });
 
-  it("rejects a tampered body carrying a genuine signature", () => {
+  it("rejects a tampered body carrying a genuine signature", async () => {
     // The real attack: replay a valid signature against a different amount.
     const tampered = JSON.stringify({ event: "payment_link.paid", payload: { amount: 1 } });
-    expect(verifyWebhook(tampered, sign(body, secret)).ok).toBe(false);
+    expect((await verifyWebhook(tampered, sign(body, secret))).ok).toBe(false);
   });
 
-  it("rejects a signature made with the wrong secret", () => {
-    expect(verifyWebhook(body, sign(body, "whsec_not_ours")).ok).toBe(false);
+  it("rejects a signature made with the wrong secret", async () => {
+    expect((await verifyWebhook(body, sign(body, "whsec_not_ours"))).ok).toBe(false);
   });
 
-  it("rejects a missing signature", () => {
+  it("rejects a missing signature", async () => {
     for (const bad of ["", null, undefined]) {
-      expect(verifyWebhook(body, bad).ok).toBe(false);
+      expect((await verifyWebhook(body, bad)).ok).toBe(false);
     }
   });
 
-  it("fails CLOSED when no secret is configured", () => {
+  it("fails CLOSED when no secret is configured", async () => {
     // Failing open would make this public endpoint accept anything the moment
     // the env var went missing.
     delete process.env.RAZORPAY_WEBHOOK_SECRET;
-    const result = verifyWebhook(body, sign(body, secret));
+    const result = await verifyWebhook(body, sign(body, secret));
     expect(result.ok).toBe(false);
     expect(result.reason).toMatch(/not set/i);
   });
 
-  it("treats a length mismatch as a rejection, not a crash", () => {
+  it("treats a length mismatch as a rejection, not a crash", async () => {
     // timingSafeEqual throws when the buffers differ in length, so the length
     // is compared first. Without that this endpoint 500s instead of refusing.
-    expect(() => verifyWebhook(body, "abc")).not.toThrow();
-    expect(verifyWebhook(body, "abc").ok).toBe(false);
-    expect(verifyWebhook(body, "f".repeat(200)).ok).toBe(false);
+    await expect(verifyWebhook(body, "abc")).resolves.toBeTruthy();
+    expect((await verifyWebhook(body, "abc")).ok).toBe(false);
+    expect((await verifyWebhook(body, "f".repeat(200))).ok).toBe(false);
   });
 
-  it("explains why it refused, for the log", () => {
-    expect(verifyWebhook(body, sign(body, "wrong")).reason).toBeTruthy();
+  it("explains why it refused, for the log", async () => {
+    expect((await verifyWebhook(body, sign(body, "wrong"))).reason).toBeTruthy();
   });
 });
