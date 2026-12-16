@@ -150,6 +150,8 @@ describe("upcomingDepartures", () => {
   it("keeps the next two weeks, soonest first, counting every taken seat", () => {
     const rows = upcomingDepartures(trips, { now: NOW });
     expect(rows.map((r) => r.id)).toEqual(["tosh:today", "chopta:soon"]);
+    // The batch page is /admin/departures/[slug]/[id]: the row carries both halves.
+    expect(rows.map((r) => `${r.tripSlug}/${r.departureId}`)).toEqual(["tosh/today", "chopta/soon"]);
     expect(rows[1]).toMatchObject({ taken: 9, capacity: 12, seatsLeft: 3, fill: 0.75 });
     expect(rows[0].fill).toBe(1);
   });

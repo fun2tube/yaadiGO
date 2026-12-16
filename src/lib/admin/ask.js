@@ -89,7 +89,7 @@ const RULES = [
         answer: rows.length
           ? `${rows.length} departure${rows.length === 1 ? " is" : "s are"} short of the group size needed to run.`
           : "Every upcoming departure has its minimum group, or has none set.",
-        rows: rows.slice(0, 8).map(({ trip, d }) => ({ title: trip.title, detail: `${String(d.start).slice(0, 10)} · ${d.booked ?? 0} of ${d.minToRun} needed`, href: `/admin/departures/${trip.slug}` })),
+        rows: rows.slice(0, 8).map(({ trip, d }) => ({ title: trip.title, detail: `${String(d.start).slice(0, 10)} · ${d.booked ?? 0} of ${d.minToRun} needed`, href: `/admin/departures/${trip.slug}/${d.id}` })),
       };
     },
   },
@@ -129,7 +129,7 @@ const RULES = [
       const left = rows.reduce((s, { d }) => s + (d.seatsLeft ?? 0), 0);
       return {
         answer: rows.length ? `${left} seat${left === 1 ? "" : "s"} left across ${rows.length} departure${rows.length === 1 ? "" : "s"}.` : "No departures in that window.",
-        rows: rows.slice(0, 8).map(({ trip, d }) => ({ title: trip.title, detail: `${String(d.start).slice(0, 10)} · ${d.seatsLeft} left of ${d.capacity}`, href: `/admin/departures/${trip.slug}` })),
+        rows: rows.slice(0, 8).map(({ trip, d }) => ({ title: trip.title, detail: `${String(d.start).slice(0, 10)} · ${d.seatsLeft} left of ${d.capacity}`, href: `/admin/departures/${trip.slug}/${d.id}` })),
       };
     },
   },

@@ -292,7 +292,7 @@ function LeadRow({ row, first = false }) {
 function DepartureRow({ d }) {
   return (
     <li>
-      <Link href={`/admin/departures/${d.tripSlug}`} className="block py-2.5 hover:text-accent">
+      <Link href={`/admin/departures/${d.tripSlug}/${d.departureId}`} className="block py-2.5 hover:text-accent">
         <span className="flex items-baseline justify-between gap-3">
           <span className="truncate text-[13px] font-medium text-paper-text">{d.tripTitle}</span>
           <span className="shrink-0 text-[11.5px] text-paper-text-faint">{dayLabel(d.start)}</span>

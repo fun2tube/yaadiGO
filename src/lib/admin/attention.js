@@ -286,6 +286,7 @@ export function upcomingDepartures(trips, { now = Date.now(), days = 14 } = {}) 
           const taken = (d.booked ?? 0) + (d.held ?? 0) + (d.blocked ?? 0);
           return {
             id: `${trip.slug}:${d.id}`,
+            departureId: d.id,
             tripSlug: trip.slug,
             tripTitle: trip.title,
             start: d.start,
