@@ -38,6 +38,7 @@ export function cleanCode(code) {
 export function cleanCoupon(input = {}) {
   const code = cleanCode(input.code);
   if (!/^[A-Z0-9-]{3,24}$/.test(code)) return { error: "Codes are 3 to 24 letters, numbers or dashes, like DIWALI10." };
+  if (RESERVED_CODES.includes(code) || code.startsWith("REF-")) return { error: "That name is kept for the automatic deals. Pick another." };
   const type = COUPON_TYPES.some((t) => t.value === input.type) ? input.type : null;
   if (!type) return { error: "Pick % off or ₹ off." };
   const amount = int(input.amount);
@@ -105,11 +106,9 @@ export function couponDiscount(coupon, { tripSlug, travellers, total, fee }, usa
   if (coupon.minTravellers && travellers < coupon.minTravellers) return { error: `That code needs at least ${coupon.minTravellers} travellers.` };
   if (coupon.maxUses && usage.total >= coupon.maxUses) return { error: "That code has been used up." };
   if (coupon.perPhone && usage.byPhone >= coupon.perPhone) return { error: "You've already used that code." };
-  let off = coupon.type === "percent" ? Math.round((total * coupon.amount) / 100) : coupon.amount;
-  if (coupon.maxDiscount) off = Math.min(off, coupon.maxDiscount);
-  const discount = Math.max(0, Math.min(off, Math.floor(fee ?? 0), total));
+  const { discount, capped } = amountOff(coupon, { total, fee });
   if (discount <= 0) return { error: "That code can't be used on this booking." };
-  return { discount, capped: discount < off };
+  return { discount, capped };
 }
 
 /** YaadiGo's fee on a booking: fixed rupees per booking, or a share of the trip. */
@@ -151,4 +150,94 @@ export function promoLive(promo, now = Date.now()) {
   if (!promo?.on) return false;
   const today = istDay(now);
   return !(promo.from && today < promo.from) && !(promo.to && today > promo.to);
+}
+
+/**
+ * Automatic deals (Admin → Offers). All off, with no amounts, until set.
+ *
+ * - group: when this many or more travel on one booking (4 is Pankaj's number).
+ * - earlyBird: the first N seats YaadiGo sells on each date.
+ * - referral: every paid booking gets an invite code; a friend who uses it
+ *   gets this off. What the person who invited them gets is not decided yet.
+ *
+ * One booking gets ONE discount, the biggest of a typed code and these
+ * deals, and like a code it is capped at YaadiGo's fee on that booking.
+ */
+export const RESERVED_CODES = ["GROUP", "EARLYBIRD"];
+
+export const DEAL_DEFAULTS = {
+  group: { on: false, minTravellers: 4, type: "percent", amount: null, maxDiscount: null },
+  earlyBird: { on: false, firstSeats: null, type: "percent", amount: null, maxDiscount: null },
+  referral: { on: false, type: "flat", amount: null, maxDiscount: null },
+};
+
+export const DEAL_LABELS = { GROUP: "Group deal", EARLYBIRD: "Early bird" };
+
+function cleanAmount(input, name) {
+  const type = COUPON_TYPES.some((t) => t.value === input?.type) ? input.type : "percent";
+  const amount = int(input?.amount);
+  const maxDiscount = int(input?.maxDiscount);
+  const on = Boolean(input?.on);
+  if (amount !== null) {
+    if (type === "percent" && !(amount >= 1 && amount <= 90)) return { error: `${name}: a percentage is between 1 and 90.` };
+    if (type === "flat" && !(amount >= 1 && amount <= 1000000)) return { error: `${name}: enter the rupees off.` };
+  }
+  if (on && amount === null) return { error: `${name}: set how much off before switching it on.` };
+  if (maxDiscount !== null && maxDiscount < 1) return { error: `${name}: the most off is a positive amount, or leave it empty.` };
+  return { value: { on, type, amount, maxDiscount } };
+}
+
+/** Validate the automatic deals from the admin form. Returns { deals } or { error }. */
+export function cleanDeals(input = {}) {
+  const group = cleanAmount(input.group, "Group deal");
+  if (group.error) return group;
+  const minTravellers = int(input.group?.minTravellers);
+  if (!(minTravellers >= 2 && minTravellers <= 20)) return { error: "Group deal: travellers is 2 to 20." };
+  const early = cleanAmount(input.earlyBird, "Early bird");
+  if (early.error) return early;
+  const firstSeats = int(input.earlyBird?.firstSeats);
+  if (firstSeats !== null && !(firstSeats >= 1 && firstSeats <= 100)) return { error: "Early bird: first seats is 1 to 100." };
+  if (early.value.on && firstSeats === null) return { error: "Early bird: set how many seats before switching it on." };
+  const referral = cleanAmount(input.referral, "Invite a friend");
+  if (referral.error) return referral;
+  return { deals: { group: { ...group.value, minTravellers }, earlyBird: { ...early.value, firstSeats }, referral: referral.value } };
+}
+
+export function mergeDeals(saved) {
+  const d = DEAL_DEFAULTS;
+  return {
+    group: { ...d.group, ...(saved?.group ?? {}) },
+    earlyBird: { ...d.earlyBird, ...(saved?.earlyBird ?? {}) },
+    referral: { ...d.referral, ...(saved?.referral ?? {}) },
+  };
+}
+
+/** Rupees off for an amount rule, capped at its own most, the fee and the total. */
+export function amountOff(rule, { total, fee }) {
+  let off = rule.type === "percent" ? Math.round((total * rule.amount) / 100) : rule.amount;
+  if (rule.maxDiscount) off = Math.min(off, rule.maxDiscount);
+  const discount = Math.max(0, Math.min(off, Math.floor(fee ?? 0), total));
+  return { discount, capped: discount < off };
+}
+
+/** The automatic deals this booking qualifies for, each with its discount. */
+export function dealCandidates(deals, { travellers, bookedOnDate, total, fee }) {
+  const out = [];
+  const g = deals?.group;
+  if (g?.on && g.amount && travellers >= g.minTravellers) out.push({ code: "GROUP", label: DEAL_LABELS.GROUP, ...amountOff(g, { total, fee }) });
+  const e = deals?.earlyBird;
+  if (e?.on && e.amount && e.firstSeats && (bookedOnDate ?? 0) + travellers <= e.firstSeats) {
+    out.push({ code: "EARLYBIRD", label: DEAL_LABELS.EARLYBIRD, ...amountOff(e, { total, fee }) });
+  }
+  return out.filter((c) => c.discount > 0);
+}
+
+/** A short public line for a deal, or "" when it is off. */
+export function dealLine(key, deal) {
+  if (!deal?.on || !deal.amount) return "";
+  const off = deal.type === "percent" ? `${deal.amount}% off` : `₹${deal.amount.toLocaleString("en-IN")} off`;
+  if (key === "group") return `${off} when ${deal.minTravellers} or more of you book together`;
+  if (key === "earlyBird") return `${off} on the first ${deal.firstSeats} seats of every date`;
+  if (key === "referral") return `${off} for a friend you invite, with the code on your ticket`;
+  return "";
 }

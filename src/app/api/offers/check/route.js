@@ -3,18 +3,23 @@ import { priceWithCoupon } from "@/lib/offers";
 
 export const dynamic = "force-dynamic";
 
-/** "Apply" on a coupon code in the booking panel. The checkout checks it again. */
+/**
+ * "Apply" on a code in the booking panel, or (with no code) the automatic
+ * deal the booking qualifies for. The checkout works it out again.
+ */
 export async function POST(request) {
+  const body = await request.json().catch(() => null);
+  if (!body) return Response.json({ message: "Nothing sent." }, { status: 400 });
   try {
     // Enough for real people trying a code or two; not for guessing codes.
-    enforceRateLimit(request, "coupon", 30);
+    // The no-code deal check runs as people change seats, so it gets more room.
+    if (body.code) enforceRateLimit(request, "coupon", 30);
+    else enforceRateLimit(request, "deals", 120);
   } catch {
     return Response.json({ message: "Too many tries. Wait a few minutes." }, { status: 429 });
   }
-  const body = await request.json().catch(() => null);
-  if (!body?.code) return Response.json({ message: "Type a code." }, { status: 400 });
   const result = await priceWithCoupon({
-    code: String(body.code),
+    code: body.code ? String(body.code) : "",
     tripSlug: body.tripSlug,
     departureId: body.departureId,
     sharingId: body.sharingId,

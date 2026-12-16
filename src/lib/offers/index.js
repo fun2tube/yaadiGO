@@ -6,7 +6,20 @@ import { SEAT_HOLDS } from "@/lib/cms/seats";
 import { SITE_SETTINGS } from "@/lib/cms/site-settings";
 import { assignmentsForTrip } from "@/lib/partners/agents";
 import { quoteBooking } from "@/lib/tours";
-import { cleanCode, cleanCoupon, cleanPromos, couponDiscount, couponLive, promoLive, yaadigoFee } from "@/lib/offers/shared";
+import { createHash } from "node:crypto";
+import {
+  cleanCode,
+  cleanCoupon,
+  cleanDeals,
+  cleanPromos,
+  couponDiscount,
+  couponLive,
+  dealCandidates,
+  mergeDeals,
+  promoLive,
+  RESERVED_CODES,
+  yaadigoFee,
+} from "@/lib/offers/shared";
 
 /** Coupon codes, one record per code (Admin → Offers). See shared.js. */
 export const COUPONS = "coupons";
@@ -58,31 +71,92 @@ export async function usesOf(code, phone = null, now = Date.now()) {
 }
 
 /**
- * The discount a code gives on a booking someone is about to make, or an
- * error to show them. Used by the booking panel's "Apply" and again by the
- * checkout itself, which never trusts the browser's number.
+ * The discount on a booking someone is about to make: the biggest of the code
+ * they typed (if any) and the automatic deals it qualifies for. Used by the
+ * booking panel and again by the checkout itself, which never trusts the
+ * browser's number. Returns {} when nothing applies, or { error } for a typed
+ * code that can't be used.
  */
 export async function priceWithCoupon({ code, tripSlug, departureId, sharingId, pickupId, travellers, phone, payInFull = false }) {
-  const coupon = await getCoupon(code);
-  if (!coupon) return { error: "That code isn't valid." };
+  const raw = cleanCode(code ?? "");
+  // The automatic deals' own names are not codes to type.
+  const typed = RESERVED_CODES.includes(raw) ? "" : raw;
   const tour = await getTrip(String(tripSlug ?? ""));
   const departure = tour?.departures.find((d) => d.id === departureId);
-  if (!departure) return { error: "Pick a date first." };
+  if (!departure) return typed ? { error: "Pick a date first." } : {};
   const people = Math.trunc(Number(travellers));
-  if (!(people >= 1 && people <= 10)) return { error: "Pick how many are going." };
+  if (!(people >= 1 && people <= 10)) return typed ? { error: "Pick how many are going." } : {};
   const quote = quoteBooking({ tour, departure, sharingId, pickupId, travellers: people });
   const assignment = (await assignmentsForTrip(tour.slug)).find((a) => a.agentId === departure.agentId && !a.endedAt);
-  if (!assignment) return { error: "Codes work on dates that book online." };
+  if (!assignment) return typed ? { error: "Codes work on dates that book online." } : {};
   const fee = Math.min(yaadigoFee({ total: quote.total, commissionBps: assignment.commissionBps, commissionFixed: assignment.commissionFixed }), payInFull ? quote.total : quote.advance);
-  const digits = String(phone ?? "").replace(/\D/g, "").slice(-10) || null;
-  const result = couponDiscount(coupon, { tripSlug: tour.slug, travellers: people, total: quote.total, fee }, await usesOf(coupon.code, digits));
-  if (result.error) return result;
-  return { code: coupon.code, label: coupon.label, discount: result.discount, capped: result.capped };
+  const deals = await getDeals();
+  const candidates = dealCandidates(deals, { travellers: people, bookedOnDate: departure.booked, total: quote.total, fee });
+
+  if (typed) {
+    const coupon = await getCoupon(typed);
+    if (!coupon) return { error: "That code isn't valid." };
+    const digits = String(phone ?? "").replace(/\D/g, "").slice(-10) || null;
+    let rule = coupon;
+    if (coupon.kind === "referral") {
+      if (!deals.referral.on || !deals.referral.amount) return { error: "Invite codes aren't running right now." };
+      if (digits && coupon.referrerPhone === digits) return { error: "That's your own invite code. Share it with a friend." };
+      rule = { ...coupon, ...deals.referral, active: true, validFrom: "", validTo: "", trips: [], minTravellers: null };
+    }
+    const result = couponDiscount(rule, { tripSlug: tour.slug, travellers: people, total: quote.total, fee }, await usesOf(coupon.code, digits));
+    if (result.error) return result;
+    candidates.push({ code: coupon.code, label: coupon.kind === "referral" ? "Friend's invite" : coupon.label, ...result });
+  }
+  const best = candidates.sort((a, b) => b.discount - a.discount)[0];
+  if (!best) return {};
+  return { code: best.code, label: best.label, discount: best.discount, capped: best.capped, auto: best.code !== typed };
+}
+
+export async function getDeals() {
+  const rows = await listRecords(SITE_SETTINGS).catch(() => []);
+  return mergeDeals(rows.find((r) => r.key === "deals")?.deals);
+}
+
+export async function saveDeals(input) {
+  const { deals, error } = cleanDeals(input);
+  if (error) throw new OfferError(error);
+  await upsertBy(SITE_SETTINGS, "key", "deals", { key: "deals", deals, updatedAt: new Date().toISOString() });
+  return deals;
+}
+
+/** A booking's invite code, REF- and six letters/numbers from its id. */
+export function referralCodeFor(bookingId) {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = createHash("sha256").update(`yaadigo-ref:${bookingId}`).digest();
+  return `REF-${[...bytes.subarray(0, 6)].map((b) => alphabet[b % alphabet.length]).join("")}`;
+}
+
+/** Make (once) the invite code for a paid booking, when invites are switched on. */
+export async function ensureReferralCode({ bookingId, phone }) {
+  const deals = await getDeals();
+  if (!deals.referral.on || !bookingId) return null;
+  const code = referralCodeFor(bookingId);
+  if (await getCoupon(code)) return code;
+  await upsertBy(COUPONS, "code", code, {
+    code,
+    kind: "referral",
+    label: "Invite a friend",
+    type: deals.referral.type,
+    amount: deals.referral.amount,
+    active: true,
+    showOnSite: false,
+    trips: [],
+    perPhone: 1,
+    referrerBookingId: bookingId,
+    referrerPhone: String(phone ?? "").replace(/\D/g, "").slice(-10) || null,
+    updatedAt: new Date().toISOString(),
+  });
+  return code;
 }
 
 /** Codes marked "show on the site" that are running today, for /offers and trip cards. */
 export async function siteCoupons(now = Date.now()) {
-  return (await listCoupons()).filter((c) => c.showOnSite && couponLive(c, { now }));
+  return (await listCoupons()).filter((c) => c.kind !== "referral" && c.showOnSite && couponLive(c, { now }));
 }
 
 export async function getPromos() {

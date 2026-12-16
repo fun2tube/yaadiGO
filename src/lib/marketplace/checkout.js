@@ -23,7 +23,8 @@ import { recordPayment } from "@/lib/crm/payments";
 import { SITE_URL } from "@/lib/site";
 import { currentVisitId, trackServerEvent, visitForBooking } from "@/lib/analytics/visit";
 import { recordConversion } from "@/lib/analytics/conversions";
-import { priceWithCoupon } from "@/lib/offers";
+import { ensureReferralCode, priceWithCoupon } from "@/lib/offers";
+import { DEAL_LABELS } from "@/lib/offers/shared";
 import {
   CHECKOUT_MINUTES,
   checkContact,
@@ -123,9 +124,10 @@ export async function startCheckout(input = {}) {
   if (!assignment)
     return { error: "That date isn't taking online bookings right now." };
 
-  // A coupon is checked again here: the browser's number is never trusted.
+  // The discount (a typed code or an automatic deal) is worked out again
+  // here: the browser's number is never trusted.
   let offer = null;
-  if (input.coupon) {
+  {
     const priced = await priceWithCoupon({
       code: input.coupon,
       tripSlug: tour.slug,
@@ -137,7 +139,7 @@ export async function startCheckout(input = {}) {
       payInFull,
     });
     if (priced.error) return { error: priced.error };
-    offer = { code: priced.code, discount: priced.discount };
+    if (priced.discount > 0) offer = { code: priced.code, discount: priced.discount };
   }
 
   // The booking's departures row must exist before the lock (see seats.js).
@@ -361,7 +363,7 @@ export async function settleCheckout(bookingId, { paymentId = null, amountPaise 
       kind: "advance",
       method: "YaadiGo offer",
       reference: `offer_${hold.couponCode}`,
-      note: `Code ${hold.couponCode}: discount paid by YaadiGo out of its fee.`,
+      note: `${DEAL_LABELS[hold.couponCode] ?? `Code ${hold.couponCode}`}: discount paid by YaadiGo out of its fee.`,
       actor: null,
       allowOverpayment: true,
       fromGateway: true,
@@ -373,6 +375,9 @@ export async function settleCheckout(bookingId, { paymentId = null, amountPaise 
       if (now?.status === "part-paid" && (now.collected ?? 0) >= (now.total ?? 0)) await updateRecord(BOOKINGS, bookingId, { status: "paid" });
     }
   }
+
+  // The traveller's own invite code, when "Invite a friend" is switched on.
+  await ensureReferralCode({ bookingId, phone: booking.phone }).catch((e) => console.error(`[checkout] invite code for ${bookingId}: ${e.message}`));
 
   const paidVisit = await visitForBooking(bookingId);
   await trackServerEvent(paidVisit, "booking_paid", {

@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 
 const holds = [];
 const coupons = [];
+const settingsRows = [];
 vi.mock("@/lib/cms/records", () => ({
-  listRecords: async (name) => (name === "coupons" ? coupons : name === "seatHolds" ? holds : []),
+  listRecords: async (name) => (name === "coupons" ? coupons : name === "seatHolds" ? holds : name === "siteSettings" ? settingsRows : []),
   removeRecord: async () => {},
   upsertBy: async () => {},
 }));
@@ -47,5 +48,31 @@ describe("priceWithCoupon", () => {
     expect((await priceWithCoupon({ ...base, code: "ONE" })).error).toBeTruthy();
     holds[0].status = "expired";
     expect(await priceWithCoupon({ ...base, code: "ONE" })).toMatchObject({ discount: 500 });
+  });
+});
+
+describe("automatic deals", () => {
+  const setDeals = (deals) => {
+    settingsRows.splice(0, settingsRows.length, { key: "deals", deals });
+  };
+
+  it("applies the group deal with no code, and picks the bigger of code and deal", async () => {
+    holds.splice(0);
+    setDeals({ group: { on: true, minTravellers: 2, type: "flat", amount: 1000 } });
+    expect(await priceWithCoupon({ ...base })).toMatchObject({ code: "GROUP", discount: 1000, auto: true });
+    coupons.splice(0, coupons.length, { code: "SMALL", type: "flat", amount: 300, active: true, trips: [] });
+    expect(await priceWithCoupon({ ...base, code: "SMALL" })).toMatchObject({ code: "GROUP", auto: true });
+    expect(await priceWithCoupon({ ...base, code: "GROUP" })).toMatchObject({ code: "GROUP" });
+    expect(await priceWithCoupon({ ...base, travellers: 1 })).toEqual({});
+  });
+
+  it("refuses someone's own invite code, and invites only while switched on", async () => {
+    setDeals({ referral: { on: true, type: "flat", amount: 500 } });
+    coupons.splice(0, coupons.length, { code: "REF-ABCDEF", kind: "referral", active: true, trips: [], perPhone: 1, referrerPhone: "9876543210" });
+    expect((await priceWithCoupon({ ...base, code: "REF-ABCDEF", phone: "98765 43210" })).error).toMatch(/own invite/);
+    expect(await priceWithCoupon({ ...base, code: "REF-ABCDEF", phone: "9000000000" })).toMatchObject({ discount: 500 });
+    setDeals({ referral: { on: false, type: "flat", amount: 500 } });
+    expect((await priceWithCoupon({ ...base, code: "REF-ABCDEF" })).error).toMatch(/aren't running/);
+    settingsRows.splice(0);
   });
 });

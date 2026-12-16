@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CHECKOUT_MINUTES } from "@/lib/marketplace/checkout-shared";
 
 const money = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
@@ -35,7 +35,27 @@ export default function OnlineCheckout({
   const [offer, setOffer] = useState(null);
   const [codeNote, setCodeNote] = useState("");
   const offerKey = `${departure.id}|${sharingId}|${pickupId}|${travellers}|${payInFull}`;
-  const applied = offer && offer.key === offerKey ? offer : null;
+  // An automatic deal (group, early bird) shows without typing anything.
+  const [deal, setDeal] = useState(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/offers/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tripSlug: tour.slug, departureId: departure.id, sharingId, pickupId, travellers, payInFull }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (live) setDeal(data?.discount ? { key: offerKey, code: data.code, label: data.label, discount: data.discount } : null);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [offerKey, tour.slug, departure.id, sharingId, pickupId, travellers, payInFull]);
+  const typed = offer && offer.key === offerKey ? offer : null;
+  const autoDeal = deal && deal.key === offerKey ? deal : null;
+  const applied = typed && (!autoDeal || typed.discount >= autoDeal.discount) ? typed : autoDeal;
   const discount = applied?.discount ?? 0;
 
   async function applyCode() {
@@ -48,8 +68,14 @@ export default function OnlineCheckout({
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.discount) {
-      setOffer({ key: offerKey, code: data.code, discount: data.discount });
-      setCodeNote(data.capped ? "Applied. This trip gets the most this code allows." : "");
+      setOffer(data.auto ? null : { key: offerKey, code: data.code, label: data.label, discount: data.discount });
+      setCodeNote(
+        data.auto
+          ? `The ${data.label?.toLowerCase() ?? "deal"} already gives you more, so that's what you get.`
+          : data.capped
+            ? "Applied. This trip gets the most this code allows."
+            : "",
+      );
     } else {
       setOffer(null);
       setCodeNote(data.message ?? "That code didn't work.");
@@ -75,7 +101,8 @@ export default function OnlineCheckout({
         phone: form.get("phone"),
         email: form.get("email"),
         payInFull,
-        coupon: applied?.code ?? undefined,
+        // A typed code goes up; the server picks the best of it and any deal.
+        coupon: typed?.code ?? undefined,
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -152,6 +179,11 @@ export default function OnlineCheckout({
           {problems.email}
         </p>
       )}
+      {autoDeal && applied === autoDeal && (
+        <p className="rounded-xl bg-[#ffb21f]/25 px-3 py-2 text-[12.5px] font-bold text-[#00390a]">
+          {autoDeal.label}: {money(autoDeal.discount)} off, already applied
+        </p>
+      )}
       {codeOpen ? (
         <div className="flex flex-col gap-1">
           <div className="flex gap-2">
@@ -166,7 +198,7 @@ export default function OnlineCheckout({
               Apply
             </button>
           </div>
-          {applied && <p className="text-[12.5px] font-semibold text-accent-deep">{applied.code}: {money(applied.discount)} off</p>}
+          {typed && applied === typed && <p className="text-[12.5px] font-semibold text-accent-deep">{typed.code}: {money(typed.discount)} off</p>}
           {codeNote && <p className="text-[12px] text-paper-text-muted">{codeNote}</p>}
         </div>
       ) : (

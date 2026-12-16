@@ -10,6 +10,8 @@ import {
   policyLines,
 } from "@/lib/partners/offers-shared";
 import TicketLive from "@/components/booking/ticket-live";
+import { getCoupon, getDeals, referralCodeFor } from "@/lib/offers";
+import { DEAL_LABELS } from "@/lib/offers/shared";
 import { CheckIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -56,6 +58,9 @@ export default async function TicketPage({ params, searchParams }) {
   if (!ticket) notFound();
 
   const { hold, booking, tour, departure, state } = ticket;
+  // The traveller's own invite code, shown only while invites are switched on.
+  const deals = state === "confirmed" ? await getDeals() : null;
+  const invite = deals?.referral.on && hold.bookingId ? await getCoupon(referralCodeFor(hold.bookingId)) : null;
   const agent = hold.agentId
     ? await getAgent(hold.agentId).catch(() => null)
     : null;
@@ -143,7 +148,7 @@ export default async function TicketPage({ params, searchParams }) {
           </div>
           {hold.discount > 0 && (
             <div className="flex justify-between">
-              <dt className="text-paper-text-muted">Code {hold.couponCode}</dt>
+              <dt className="text-paper-text-muted">{DEAL_LABELS[hold.couponCode] ?? `Code ${hold.couponCode}`}</dt>
               <dd className="font-semibold text-accent-deep">−{formatRupees(hold.discount)}</dd>
             </div>
           )}
@@ -191,6 +196,11 @@ export default async function TicketPage({ params, searchParams }) {
               : "The trip team"}{" "}
             will call you on {booking.phone} before departure with the meeting
             point and kit list.
+          </p>
+        )}
+        {state === "confirmed" && invite && (
+          <p className="mt-3 rounded-2xl bg-[#ffb21f]/25 px-4 py-3 text-[13.5px] leading-relaxed text-[#00390a]">
+            Bring the squad: share <span className="font-mono font-bold">{invite.code}</span>. A friend who books with it gets {deals.referral.type === "percent" ? `${deals.referral.amount}%` : formatRupees(deals.referral.amount)} off.
           </p>
         )}
         {state === "expired" && (

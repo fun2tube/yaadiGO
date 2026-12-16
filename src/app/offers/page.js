@@ -3,7 +3,8 @@ import SiteNav from "@/components/site-nav";
 import SiteFooter from "@/components/site-footer";
 import { CouponStub, PromoStrip } from "@/components/site/offers-strip";
 import { getTrips } from "@/lib/cms/catalogue";
-import { livePromos, siteCoupons } from "@/lib/offers";
+import { getDeals, livePromos, siteCoupons } from "@/lib/offers";
+import { dealLine } from "@/lib/offers/shared";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,14 @@ export const metadata = {
 };
 
 export default async function OffersPage() {
-  const [coupons, promos, trips] = await Promise.all([siteCoupons(), livePromos(), getTrips()]);
+  const [coupons, promos, trips, deals] = await Promise.all([siteCoupons(), livePromos(), getTrips(), getDeals()]);
+  const autoDeals = [
+    ["group", "Squad deal"],
+    ["earlyBird", "Early bird"],
+    ["referral", "Invite a friend"],
+  ]
+    .map(([key, title]) => ({ key, title, line: dealLine(key, deals[key]) }))
+    .filter((x) => x.line);
   const tripNames = new Map(trips.map((t) => [t.slug, t.title]));
 
   return (
@@ -29,9 +37,21 @@ export default async function OffersPage() {
           </div>
         </section>
         <PromoStrip promos={promos} />
+        {autoDeals.length > 0 && (
+          <section className="px-4 pb-6 sm:px-6">
+            <ul className="mx-auto grid max-w-6xl gap-3 sm:grid-cols-3">
+              {autoDeals.map((x) => (
+                <li key={x.key} className="rounded-[22px] bg-[#0b6b25] p-5 text-white">
+                  <p className="font-display text-[20px] font-extrabold">{x.title}</p>
+                  <p className="mt-1 text-[14px] text-white/85">{x.line}. No code needed{x.key === "referral" ? " for you; your friend types it" : ""}.</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <section className="px-4 pb-16 sm:px-6">
           <div className="mx-auto max-w-6xl">
-            {coupons.length ? (
+            {coupons.length || autoDeals.length ? (
               <ul className="grid gap-3 sm:grid-cols-2">
                 {coupons.map((c) => (
                   <CouponStub key={c.code} coupon={c} tripNames={tripNames} />

@@ -44,3 +44,18 @@ describe("coupons", () => {
     expect(cleanPromos([{ title: "Bad", link: "javascript:alert(1)" }]).error).toBeTruthy();
   });
 });
+
+describe("automatic deals settings", () => {
+  it("won't switch a deal on without an amount", async () => {
+    const { cleanDeals, DEAL_DEFAULTS } = await import("./shared");
+    expect(cleanDeals({ ...DEAL_DEFAULTS, group: { ...DEAL_DEFAULTS.group, on: true } }).error).toMatch(/how much/);
+    expect(cleanDeals({ ...DEAL_DEFAULTS, earlyBird: { on: true, type: "flat", amount: 500 } }).error).toMatch(/how many seats/);
+    expect(cleanDeals(DEAL_DEFAULTS).deals.group).toMatchObject({ on: false, minTravellers: 4, amount: null });
+  });
+  it("gives early bird only while the whole booking fits in the first seats", async () => {
+    const { dealCandidates } = await import("./shared");
+    const deals = { earlyBird: { on: true, firstSeats: 10, type: "flat", amount: 500 } };
+    expect(dealCandidates(deals, { travellers: 2, bookedOnDate: 8, total: 20000, fee: 3000 })).toHaveLength(1);
+    expect(dealCandidates(deals, { travellers: 3, bookedOnDate: 8, total: 20000, fee: 3000 })).toHaveLength(0);
+  });
+});

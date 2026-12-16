@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { ImageField } from "@/components/cms/media-picker";
 import { COUPON_TYPES, couponHeadline } from "@/lib/offers/shared";
 
+const num = (v) => (v === null || v === undefined ? "" : String(v));
+
 const field =
   "h-9 w-full rounded-lg border border-paper-line bg-card px-2.5 text-[13px] text-paper-text focus:border-accent focus:outline-none disabled:opacity-70";
 const lbl = "mb-1 block text-[11.5px] font-semibold text-paper-text-faint";
@@ -101,7 +103,82 @@ function CouponForm({ initial, trips, onSaved, onCancel }) {
   );
 }
 
-export default function OffersManager({ initialCoupons, initialPromos, uses, trips, canWrite }) {
+function AmountFields({ rule, onChange }) {
+  return (
+    <>
+      <label className="block">
+        <span className={lbl}>Kind</span>
+        <select className={field} value={rule.type} onChange={(e) => onChange({ type: e.target.value })}>
+          {COUPON_TYPES.map((t) => (
+            <option key={t.value} value={t.value}>{t.label}</option>
+          ))}
+        </select>
+      </label>
+      <Input label={rule.type === "percent" ? "Percent off" : "Rupees off"} type="number" min={1} value={num(rule.amount)} onChange={(v) => onChange({ amount: v })} />
+      {rule.type === "percent" && <Input label="Most off, in ₹ (optional)" type="number" min={1} value={num(rule.maxDiscount)} onChange={(v) => onChange({ maxDiscount: v })} />}
+    </>
+  );
+}
+
+function DealsEditor({ initialDeals, invites, canWrite }) {
+  const [d, setD] = useState(initialDeals);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const put = (key) => (patch) => setD((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
+
+  async function save() {
+    setBusy(true);
+    setMsg(null);
+    const res = await fetch("/api/admin/offers/deals", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ deals: d }) });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) return setMsg({ ok: false, text: data.message ?? "That didn't save." });
+    setD(data.deals);
+    setMsg({ ok: true, text: "Saved." });
+  }
+
+  return (
+    <section className="rounded-2xl border border-paper-line bg-card p-4 sm:p-5">
+      <h2 className="text-[15px] font-bold text-paper-text">Automatic deals</h2>
+      <p className="mt-0.5 text-[12.5px] text-paper-text-muted">
+        Applied without a code. A booking gets one discount, the biggest of these and any code typed, and never more than YaadiGo&apos;s fee on it.
+      </p>
+      <fieldset disabled={!canWrite || busy} className="mt-3 space-y-3">
+        <div className="space-y-2 rounded-xl bg-paper-dim p-3">
+          <Check label="Group deal: on" checked={d.group.on} onChange={(on) => put("group")({ on })} />
+          <div className="grid gap-2 sm:grid-cols-4">
+            <Input label="When this many travel" type="number" min={2} max={20} value={num(d.group.minTravellers)} onChange={(v) => put("group")({ minTravellers: v })} />
+            <AmountFields rule={d.group} onChange={put("group")} />
+          </div>
+        </div>
+        <div className="space-y-2 rounded-xl bg-paper-dim p-3">
+          <Check label="Early bird: on" checked={d.earlyBird.on} onChange={(on) => put("earlyBird")({ on })} />
+          <div className="grid gap-2 sm:grid-cols-4">
+            <Input label="First seats on each date" type="number" min={1} max={100} value={num(d.earlyBird.firstSeats)} onChange={(v) => put("earlyBird")({ firstSeats: v })} />
+            <AmountFields rule={d.earlyBird} onChange={put("earlyBird")} />
+          </div>
+        </div>
+        <div className="space-y-2 rounded-xl bg-paper-dim p-3">
+          <Check label="Invite a friend: on" checked={d.referral.on} onChange={(on) => put("referral")({ on })} />
+          <p className="text-[12px] text-paper-text-muted">
+            Each paid booking gets its own invite code on the ticket. A friend who books with it gets this off, once per phone. What the person who invited them gets is up to you, outside the site for now. So far: {invites.made} codes made, {invites.used} used.
+          </p>
+          <div className="grid gap-2 sm:grid-cols-4">
+            <AmountFields rule={d.referral} onChange={put("referral")} />
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={save} className="ml-auto rounded-lg bg-accent px-4 py-2 text-[13px] font-bold text-white disabled:opacity-60">
+            {busy ? "Saving…" : "Save deals"}
+          </button>
+        </div>
+        {msg && <p className={`text-[12.5px] font-semibold ${msg.ok ? "text-accent-deep" : "text-danger"}`}>{msg.text}</p>}
+      </fieldset>
+    </section>
+  );
+}
+
+export default function OffersManager({ initialCoupons, initialPromos, initialDeals, invites, uses, trips, canWrite }) {
   const router = useRouter();
   const [coupons, setCoupons] = useState(initialCoupons);
   const [editing, setEditing] = useState(null);
@@ -186,6 +263,8 @@ export default function OffersManager({ initialCoupons, initialPromos, uses, tri
           )}
         </ul>
       </section>
+
+      <DealsEditor initialDeals={initialDeals} invites={invites} canWrite={canWrite} />
 
       <section className="rounded-2xl border border-paper-line bg-card p-4 sm:p-5">
         <h2 className="text-[15px] font-bold text-paper-text">Home page promos</h2>
