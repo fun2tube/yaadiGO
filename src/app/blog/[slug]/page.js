@@ -99,11 +99,12 @@ export default async function BlogPostPage({ params }) {
     description: post.excerpt,
     datePublished: post.date,
     dateModified: post.updatedAt ? String(post.updatedAt).slice(0, 10) : post.date,
-    ...(post.cover ? { image: post.cover.startsWith("/") ? `${SITE_URL}${post.cover}` : post.cover } : {}),
+    // Google's Article result needs an image; fall back to the post's share card.
+    image: post.cover ? (post.cover.startsWith("/") ? `${SITE_URL}${post.cover}` : post.cover) : `${SITE_URL}/blog/${post.slug}/opengraph-image`,
     articleSection: categoryLabel(post.category),
     ...(post.tags?.length ? { keywords: post.tags.join(", ") } : {}),
     author: post.author ? { "@type": "Person", name: post.author } : { "@type": "Organization", name: SITE_NAME },
-    publisher: { "@type": "Organization", name: SITE_NAME },
+    publisher: { "@id": `${SITE_URL}/#organization` },
     mainEntityOfPage: `${SITE_URL}/blog/${post.slug}`,
   };
 
@@ -133,8 +134,9 @@ export default async function BlogPostPage({ params }) {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Blog", item: `${SITE_URL}/blog` },
-      { "@type": "ListItem", position: 2, name: post.title, item: `${SITE_URL}/blog/${post.slug}` },
+      { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+      { "@type": "ListItem", position: 2, name: "Blog", item: `${SITE_URL}/blog` },
+      { "@type": "ListItem", position: 3, name: post.title, item: `${SITE_URL}/blog/${post.slug}` },
     ],
   };
 

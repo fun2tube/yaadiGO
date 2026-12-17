@@ -27,19 +27,41 @@ export const CONTACT = {
 
   // One number for calls and WhatsApp. Three formats because three jobs:
   // reading, dialling, and a wa.me deep link (digits only, country code, no +).
-  phone: "+91 73737 34778",
-  phoneHref: "+917373734778",
+  // 17 Dec 2026: 88106 15788 is the main line (same as the Google profile),
+  // 73737 34778 the second line and WhatsApp.
+  phone: "+91 88106 15788",
+  phoneHref: "+918810615788",
+  phone2: "+91 73737 34778",
+  phone2Href: "+917373734778",
   whatsapp: "917373734778",
 };
 
+// Open all week, 10 AM to 10 PM (same as the Google profile). Parsed into
+// schema.org opening hours by lib/seo/opening-hours.js.
+export const HOURS = "Mon-Sun 10:00-22:00";
+export const HOURS_LABEL = "Open every day, 10 AM to 10 PM";
+
+// The registered office. It must match the verified Google Business Profile
+// word for word, so the two read as the same business.
 export const ADDRESS = {
-  // TODO: fill in from the CIN certificate before launch.
-  street: "Kalkaji",
+  street: "104 Padma Palace, 1st Floor, Building No. 86, Nehru Place",
   locality: "New Delhi",
   region: "Delhi",
-  postalCode: null,     // e.g. "560001"
+  postalCode: "110019",
   country: "IN",
 };
+
+// Both offices, shown in the footer, on Contact and About, in llms.txt and in
+// the Organization schema. The team works from Kalkaji day to day.
+export const OFFICES = [
+  { label: "Registered office", ...ADDRESS },
+  { label: "Operations office", street: "59/8, Kalkaji", locality: "New Delhi", region: "Delhi", postalCode: "110019", country: "IN" },
+];
+
+/** One office as display lines. */
+export function officeLines(o) {
+  return [o.street, o.locality, [o.region, o.postalCode].filter(Boolean).join(" ")].filter(Boolean);
+}
 
 export const REGISTRATION = {
   // TODO: fill in before launch — these belong on About and in the footer for
@@ -51,8 +73,11 @@ export const REGISTRATION = {
 export const SOCIAL = {
   // Paste the profile URLs here and they appear in the footer, in the
   // Organization schema as `sameAs`, and anywhere the site links out.
-  instagram: null,      // e.g. "https://www.instagram.com/yaadigo"
-  youtube: null,        // e.g. "https://www.youtube.com/@yaadigo"
+  // Checked 17 Dec 2026: these two open YaadiGo's own accounts. @yaadigo on
+  // YouTube is a 404 and x.com/yaadigo is suspended, so neither is listed.
+  instagram: "https://www.instagram.com/yaadigo/",
+  linkedin: "https://www.linkedin.com/company/yaadigo",
+  youtube: null,
   facebook: null,
 };
 

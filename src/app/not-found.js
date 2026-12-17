@@ -5,6 +5,9 @@ import { ChevronIcon } from "@/components/icons";
 
 export const metadata = {
   title: "Page not found",
+  // Don't inherit the home page's canonical: a 404 should not point at "/".
+  alternates: { canonical: null },
+  robots: { index: false, follow: true },
 };
 
 const SUGGESTIONS = [

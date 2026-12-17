@@ -1,3 +1,4 @@
+import { openingHoursSchema } from "@/lib/seo/opening-hours";
 import "./globals.css";
 import ConciergeProvider from "@/components/concierge/concierge-provider";
 import PublicChrome from "@/components/public-chrome";
@@ -8,7 +9,7 @@ import { describeStorage } from "@/lib/cms/store";
 import TrackingTags from "@/components/tracking-tags";
 import { ExitNudge } from "@/components/site/nudges";
 import { siteCoupons } from "@/lib/offers";
-import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME } from "@/lib/site";
+import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME, OFFICES } from "@/lib/site";
 import { getSiteSettings } from "@/lib/cms/site-settings";
 import { contactFrom, socialLinks } from "@/lib/site-settings-shared";
 
@@ -103,7 +104,40 @@ function organizationSchema(settings) {
           },
         }
       : {}),
+    // The second office, so search engines and AI answers know both places.
+    location: OFFICES.slice(1).map((o) => ({
+      "@type": "Place",
+      name: `${SITE_NAME} ${o.label.toLowerCase()}`,
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: o.street,
+        addressLocality: o.locality,
+        addressRegion: o.region,
+        postalCode: o.postalCode,
+        addressCountry: o.country,
+      },
+    })),
     ...(b.gstin ? { taxID: b.gstin } : {}),
+    ...(openingHoursSchema(b.hours) ? { openingHoursSpecification: openingHoursSchema(b.hours) } : {}),
+    ...(contact.phoneHref || contact.email
+      ? {
+          contactPoint: [
+            {
+              "@type": "ContactPoint",
+              contactType: "customer service",
+              ...(contact.phoneHref ? { telephone: contact.phoneHref } : {}),
+              ...(contact.email ? { email: contact.email } : {}),
+              areaServed: "IN",
+              availableLanguage: ["en", "hi"],
+            },
+            ...(contact.phone2Href
+              ? [{ "@type": "ContactPoint", contactType: "sales", telephone: contact.phone2Href, areaServed: "IN", availableLanguage: ["en", "hi"] }]
+              : []),
+          ],
+        }
+      : {}),
+    foundingDate: "2018",
+    priceRange: "₹₹",
     areaServed: "IN",
     sameAs: socialLinks(settings).map((s) => s.url),
   };

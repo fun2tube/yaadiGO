@@ -1,4 +1,5 @@
 import { SITE_URL, SITE_NAME } from "@/lib/site";
+import { ratingSummary } from "@/lib/reviews/shared";
 
 // Structured data for a fixed-departure trip page.
 //
@@ -34,21 +35,56 @@ export function departureOffers(tour) {
   }));
 }
 
-export function tripSchema(tour) {
+const absolute = (src) => (!src ? null : /^https?:/.test(src) ? src : `${SITE_URL}${src.startsWith("/") ? "" : "/"}${src}`);
+
+/**
+ * Review markup from the trip's own verified reviews (a traveller can only
+ * review a paid, finished booking, and staff approve it). Nothing is added
+ * when there are none: no placeholder rating ever reaches a search engine.
+ */
+export function reviewSchema(reviews) {
+  const summary = ratingSummary(reviews);
+  if (!summary) return {};
+  const approved = reviews.filter((r) => r.status === "approved");
+  return {
+    aggregateRating: { "@type": "AggregateRating", ratingValue: summary.average, reviewCount: summary.count, bestRating: 5, worstRating: 1 },
+    review: approved.slice(0, 5).map((r) => ({
+      "@type": "Review",
+      author: { "@type": "Person", name: r.name },
+      reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+      ...(r.text ? { reviewBody: r.text } : {}),
+      ...(r.createdAt ? { datePublished: String(r.createdAt).slice(0, 10) } : {}),
+    })),
+  };
+}
+
+// Typed as both TouristTrip (what it is) and Product (what Google's rich
+// results read: price, availability and stars in the search snippet). Every
+// value is one the page itself shows.
+export function tripSchema(tour, { image, reviews = [] } = {}) {
   const offers = departureOffers(tour);
+  const url = `${SITE_URL}/group-tours/${tour.slug}`;
+  const img = absolute(image);
   return {
     "@context": "https://schema.org",
-    "@type": "TouristTrip",
+    "@type": ["Product", "TouristTrip"],
+    "@id": `${url}#trip`,
     name: tour.title,
     description: tour.heroNote,
-    url: `${SITE_URL}/group-tours/${tour.slug}`,
-    touristType: tour.theme,
-    provider: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
-    itinerary: (tour.itinerary ?? []).map((day) => ({
-      "@type": "TouristAttraction",
-      name: day.title,
-      description: day.detail,
-    })),
+    url,
+    ...(img ? { image: [img] } : {}),
+    brand: { "@type": "Brand", name: SITE_NAME },
+    ...(tour.theme ? { touristType: tour.theme, category: tour.theme } : {}),
+    provider: { "@id": `${SITE_URL}/#organization` },
+    itinerary: {
+      "@type": "ItemList",
+      numberOfItems: (tour.itinerary ?? []).length,
+      itemListElement: (tour.itinerary ?? []).map((day, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        item: { "@type": "TouristAttraction", name: day.title, description: day.detail },
+      })),
+    },
     offers:
       offers.length > 1
         ? {
@@ -60,5 +96,6 @@ export function tripSchema(tour) {
             offers,
           }
         : offers[0],
+    ...reviewSchema(reviews),
   };
 }

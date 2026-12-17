@@ -11,7 +11,7 @@ import { WhatsAppIcon, ChevronIcon } from "@/components/icons";
 // Served at corporate.yaadigo.com via src/proxy.js, and at /corporate on the
 // main domain. Links stay relative ("?for=…", "#brief") so they work on both.
 export const metadata = {
-  title: "YaadiGo for Companies: Team Offsites, MICE and a Travel Desk",
+  title: { absolute: "YaadiGo for Companies: Team Offsites, MICE & Travel Desk" },
   description:
     "Team offsites, group trips, conferences, incentive trips and everyday business travel. Send a short brief and YaadiGo's team comes back with options and prices.",
   alternates: { canonical: "/corporate" },
@@ -19,6 +19,8 @@ export const metadata = {
     type: "website",
     title: "YaadiGo for Companies",
     description: "Offsites, MICE and business travel, planned from one short brief.",
+    url: "/corporate",
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "YaadiGo for Companies" }],
   },
 };
 
