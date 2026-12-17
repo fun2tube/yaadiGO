@@ -86,6 +86,7 @@ export default async function PackagePage({ params }) {
   const tripSchema = {
     "@context": "https://schema.org",
     "@type": "TouristTrip",
+    "@id": `${SITE_URL}/customized-tours/${pkg.slug}#trip`,
     name: pkg.title,
     description: pkg.heroNote,
     url: `${SITE_URL}/customized-tours/${pkg.slug}`,
@@ -103,15 +104,17 @@ export default async function PackagePage({ params }) {
         priceCurrency: "INR",
       },
     },
-    provider: { "@type": "TravelAgency", name: SITE_NAME, url: SITE_URL },
+    image: [`${SITE_URL}/customized-tours/${pkg.slug}/opengraph-image`],
+    provider: { "@id": `${SITE_URL}/#organization` },
   };
 
   const breadcrumb = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Customized Tours", item: `${SITE_URL}/customized-tours` },
-      { "@type": "ListItem", position: 2, name: pkg.title, item: `${SITE_URL}/customized-tours/${pkg.slug}` },
+      { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+      { "@type": "ListItem", position: 2, name: "Customized Tours", item: `${SITE_URL}/customized-tours` },
+      { "@type": "ListItem", position: 3, name: pkg.title, item: `${SITE_URL}/customized-tours/${pkg.slug}` },
     ],
   };
 

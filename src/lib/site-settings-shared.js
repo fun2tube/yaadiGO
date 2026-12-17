@@ -4,7 +4,7 @@
 // coded values in lib/site.js, and a fact nobody has supplied stays empty
 // rather than invented.
 
-import { ADDRESS, CONTACT, REGISTRATION, SOCIAL, VIDEOS } from "@/lib/site";
+import { ADDRESS, CONTACT, HOURS, REGISTRATION, SOCIAL, VIDEOS } from "@/lib/site";
 
 export const SOCIAL_NETWORKS = [
   { key: "instagram", label: "Instagram", host: /(^|\.)instagram\.com$/ },
@@ -29,6 +29,7 @@ export const GOOGLE_ADS_API_VERSION = "v26";
 export const DEFAULT_SITE_SETTINGS = {
   business: {
     phone: CONTACT.phone ?? "",
+    phone2: CONTACT.phone2 ?? "",
     whatsapp: CONTACT.whatsapp ?? "",
     email: CONTACT.email ?? "",
     corporateEmail: CONTACT.corporateEmail ?? "",
@@ -38,7 +39,7 @@ export const DEFAULT_SITE_SETTINGS = {
     postalCode: ADDRESS.postalCode ?? "",
     cin: REGISTRATION.cin ?? "",
     gstin: REGISTRATION.gstin ?? "",
-    hours: "",
+    hours: HOURS,
   },
   social: Object.fromEntries(SOCIAL_NETWORKS.map((n) => [n.key, SOCIAL[n.key] ?? ""])),
   seo: {
@@ -193,6 +194,7 @@ export function cleanSiteSettings(input = {}) {
     settings: {
       business: {
         phone: str(b.phone, 30),
+        phone2: str(b.phone2, 30),
         whatsapp,
         email,
         corporateEmail,
@@ -214,13 +216,38 @@ export function cleanSiteSettings(input = {}) {
   };
 }
 
+// Values the code shipped with before 17 Dec 2026. A save that still holds one
+// of these was never a choice, so the current default wins over it.
+const OLD_BUSINESS_DEFAULTS = {
+  phone: ["+91 73737 34778"],
+  street: ["Kalkaji"],
+};
+
+function mergeBusiness(d, saved = {}) {
+  const out = { ...d };
+  for (const [k, v] of Object.entries(saved ?? {})) {
+    if (v === "" || v == null) continue;
+    if (OLD_BUSINESS_DEFAULTS[k]?.includes(v)) continue;
+    out[k] = v;
+  }
+  // An old save that kept the Kalkaji street also kept its blank PIN.
+  if (out.street === d.street) {
+    out.locality = d.locality;
+    out.region = d.region;
+    out.postalCode = d.postalCode;
+  }
+  return out;
+}
+
 /** Saved settings over the coded defaults, section by section. */
 export function mergeSiteSettings(saved) {
   const d = DEFAULT_SITE_SETTINGS;
   if (!saved) return structuredClone(d);
   return {
-    business: { ...d.business, ...(saved.business ?? {}) },
-    social: { ...d.social, ...(saved.social ?? {}) },
+    business: mergeBusiness(d.business, saved.business),
+    // A blank saved field falls back to the checked default profile, so an
+    // older settings save (all fields blank) can't hide the brand's accounts.
+    social: Object.fromEntries(Object.keys(d.social).map((k) => [k, saved.social?.[k] || d.social[k]])),
     seo: { ...d.seo, ...(saved.seo ?? {}) },
     reels: Array.isArray(saved.reels) ? saved.reels : d.reels,
     ticker: { ...d.ticker, ...(saved.ticker ?? {}) },
@@ -235,10 +262,13 @@ export function mergeSiteSettings(saved) {
 /** Phone in its three jobs: reading, dialling and a wa.me link. */
 export function contactFrom(settings) {
   const b = settings.business;
-  const dial = b.phone ? `+${String(b.phone).replace(/\D/g, "")}`.replace(/^\+(?=\d{10}$)/, "+91") : "";
+  const toDial = (n) => (n ? `+${String(n).replace(/\D/g, "")}`.replace(/^\+(?=\d{10}$)/, "+91") : "");
+  const dial = toDial(b.phone);
   return {
     phone: b.phone || null,
     phoneHref: dial || null,
+    phone2: b.phone2 && b.phone2 !== b.phone ? b.phone2 : null,
+    phone2Href: b.phone2 && b.phone2 !== b.phone ? toDial(b.phone2) : null,
     whatsapp: b.whatsapp || null,
     email: b.email || null,
     corporateEmail: b.corporateEmail || null,

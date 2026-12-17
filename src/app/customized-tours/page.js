@@ -72,6 +72,15 @@ export default async function CustomizedToursPage() {
   return (
     <>
       <JsonLd data={listSchema} />
+      {/* The questions this page shows under its FAQ block, marked up so
+          search and assistants can quote them. Built from the same array. */}
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: FAQ.map((item) => ({ "@type": "Question", name: item.q, acceptedAnswer: { "@type": "Answer", text: item.a } })),
+        }}
+      />
       <Reveal />
       <SiteNav />
       <main>

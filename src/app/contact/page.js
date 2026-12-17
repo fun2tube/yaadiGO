@@ -10,7 +10,9 @@ import {
   CONTACT,
   CORPORATE_URL,
   REGISTRATION,
-  formattedAddress,
+  HOURS_LABEL,
+  OFFICES,
+  officeLines,
 } from "@/lib/site";
 
 export const metadata = {
@@ -28,8 +30,6 @@ export default async function ContactPage() {
   // exactly the page in git — see components/builder/page-shell.jsx.
   const built = await buildFor("/contact");
   if (built) return built;
-
-  const address = formattedAddress();
 
   return (
     <>
@@ -67,6 +67,9 @@ export default async function ContactPage() {
                       </dt>
                       <dd className="mt-0.5 text-[15px] text-paper-text">
                         <a href={`tel:${CONTACT.phoneHref ?? CONTACT.phone}`}>{CONTACT.phone}</a>
+                        {CONTACT.phone2 && (
+                          <a href={`tel:${CONTACT.phone2Href}`} className="block">{CONTACT.phone2}</a>
+                        )}
                       </dd>
                     </div>
                   )}
@@ -88,21 +91,27 @@ export default async function ContactPage() {
                       <a href={`mailto:${CONTACT.corporateEmail}`}>{CONTACT.corporateEmail}</a>
                     </dd>
                   </div>
-                  {address && (
-                    <div>
+                  <div>
+                    <dt className="text-[12px] font-semibold uppercase tracking-wide text-paper-text-faint">
+                      Hours
+                    </dt>
+                    <dd className="mt-0.5 text-[15px] text-paper-text">{HOURS_LABEL}</dd>
+                  </div>
+                  {OFFICES.map((o) => (
+                    <div key={o.label}>
                       <dt className="text-[12px] font-semibold uppercase tracking-wide text-paper-text-faint">
-                        Registered office
+                        {o.label}
                       </dt>
                       <dd className="mt-0.5 text-[15px] leading-relaxed text-paper-text">
                         {ORG_LEGAL_NAME}
-                        {address.map((line) => (
+                        {officeLines(o).map((line) => (
                           <span key={line} className="block">
                             {line}
                           </span>
                         ))}
                       </dd>
                     </div>
-                  )}
+                  ))}
                   {(REGISTRATION.cin || REGISTRATION.gstin) && (
                     <div>
                       <dt className="text-[12px] font-semibold uppercase tracking-wide text-paper-text-faint">
