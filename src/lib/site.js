@@ -73,12 +73,14 @@ export const REGISTRATION = {
 export const SOCIAL = {
   // Paste the profile URLs here and they appear in the footer, in the
   // Organization schema as `sameAs`, and anywhere the site links out.
-  // Checked 17 Dec 2026: these two open YaadiGo's own accounts. @yaadigo on
-  // YouTube is a 404 and x.com/yaadigo is suspended, so neither is listed.
+  // Checked 17 Dec 2026: each opens YaadiGo's own account. @yaadigo on
+  // YouTube is a 404, so it is not listed (x.com/yaadigo is suspended; the
+  // company's X account is @yaadigotravel).
   instagram: "https://www.instagram.com/yaadigo/",
   linkedin: "https://www.linkedin.com/company/yaadigo",
+  facebook: "https://www.facebook.com/yaadigo/",
+  x: "https://x.com/yaadigotravel",
   youtube: null,
-  facebook: null,
 };
 
 /**
