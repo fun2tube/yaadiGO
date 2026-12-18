@@ -238,7 +238,8 @@ trip_save_check() {
            coalesce(coalesce(draft, live)->'captain'->>'photoUrl', '') <> '' as draft_has_captain_photo,
            left(coalesce(coalesce(draft, live)->'captain'->>'photoUrl', ''), 12) as photo_url_start,
            jsonb_array_length(coalesce(draft->'pickups', live->'pickups', '[]'::jsonb)) as pickups,
-           pg_column_size(draft) as draft_bytes, updated_at
+           pg_column_size(draft) as draft_bytes, updated_at,
+           live->>'advanceAmount' as live_advance, draft->>'advanceAmount' as draft_advance
     from trips where slug like 'kedarkantha%'" || true
   db_sql -At -F ' ' -c "select key, status, published_at from trip_versions where trip_slug like 'kedarkantha%' order by version" || true
   log "App errors, last 6 hours (masked, first 160 characters)"
