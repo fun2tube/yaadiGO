@@ -75,6 +75,20 @@ export async function POST(request) {
   const body = parsed.data;
   const actor = { id: user.id, name: user.name };
 
+  try {
+    return await act(body, actor);
+  } catch (error) {
+    // Answer in JSON whatever happened, so the editor shows what went wrong
+    // instead of "couldn't reach the server".
+    console.error("trips/manage", body.action, body.slug ?? "", error);
+    return Response.json(
+      { message: `The server hit an error (${String(error?.message ?? error).slice(0, 140)}). Reload the trip to see what was saved.` },
+      { status: 500 }
+    );
+  }
+}
+
+async function act(body, actor) {
   let result;
   switch (body.action) {
     case "create":

@@ -165,6 +165,14 @@ const TABLES = {
   // activity photographs. The bytes live in object storage; this is the
   // catalogue — title, alt text, category, tags — keyed by storage path.
   mediaLibrary: { table: schema.documents, money: {}, dates: [], document: true, keyField: "storagePath" },
+  // Phone alerts (lib/crm/push.js): one row per person per phone.
+  pushSubscriptions: { table: schema.documents, money: {}, dates: [], document: true, keyField: "subKey" },
+  // When each partner agent last opened their bell (lib/partners/inbox.js).
+  partnerInbox: { table: schema.documents, money: {}, dates: [], document: true, keyField: "agentId" },
+  // Staff attendance (lib/crm/attendance.js): one row per person per IST day.
+  attendance: { table: schema.documents, money: {}, dates: [], document: true, keyField: "dayKey" },
+  // Working hours, office pin and the incentive rule (one row, key "rules").
+  staffRules: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },
 } as const;
 
 export type Collection = keyof typeof TABLES;
@@ -229,7 +237,18 @@ function fromDb(collection: Collection, row: Record<string, unknown> | undefined
   const out: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(row)) {
-    out[key] = value instanceof Date ? value.toISOString() : value;
+    // A bigint column Postgres computes (trips.fromPricePaise) came back as a
+    // BigInt, which JSON cannot hold: publishing a trip saved it and then
+    // failed to answer the editor (found 2026-12-18). Plain numbers are safe
+    // up to 2^53 paise.
+    out[key] =
+      value instanceof Date
+        ? value.toISOString()
+        : typeof value === "bigint"
+          ? Number.isSafeInteger(Number(value))
+            ? Number(value)
+            : value.toString()
+          : value;
   }
 
   for (const [appField, dbField] of Object.entries(spec.money)) {

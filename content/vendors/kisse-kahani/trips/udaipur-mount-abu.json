@@ -1,0 +1,152 @@
+{
+  "id": "kisse-kahani-udaipur-mount-abu",
+  "slug": "udaipur-mount-abu",
+  "vendor": {
+    "id": "kisse-kahani",
+    "name": "Kisse Kahani",
+    "brochureBrand": "Kisse Kahaniyan"
+  },
+  "status": "draft",
+  "source": {
+    "pdf": "Udaipur-4.pdf",
+    "extractedOn": "2026-12-18",
+    "method": "Read from the vendor brochure; prices and text as printed, nothing estimated"
+  },
+  "name": "Udaipur & Mount Abu",
+  "destination": "Udaipur and Mount Abu (Rajasthan)",
+  "region": "Rajasthan, India",
+  "duration": {
+    "label": "2N / 3D",
+    "nights": 2,
+    "days": 3,
+    "travelDays": "Day 0 (overnight from Delhi) to Day 4 (reach Delhi)"
+  },
+  "departures": {
+    "pattern": "Every Friday",
+    "source": "YaadiGo-vendor agreement (not stated in the vendor PDFs)"
+  },
+  "pickup": {
+    "point": "Not stated (Day 0 says 'boarding bus/Traveller from Delhi')",
+    "time": "09:00 PM (Day 0)",
+    "mode": "Bus / Traveller"
+  },
+  "drop": {
+    "point": "Delhi (exact point not stated)",
+    "time": "Around 04:00 to 06:00 AM (Day 4)"
+  },
+  "itinerary": [
+    {
+      "day": 0,
+      "title": "Departure to Udaipur",
+      "detail": "Board the bus/Traveller from Delhi at 09:00 PM. Briefing from the trip coordinator, then overnight journey to Udaipur with 2-3 halts for dinner/snacks."
+    },
+    {
+      "day": 1,
+      "title": "Udaipur sightseeing",
+      "detail": "Reach Udaipur in the morning/afternoon and check in. Visit Lake Pichola, City Palace, Jagdish Temple and Bagore ki Haveli. Dinner and overnight at the hotel."
+    },
+    {
+      "day": 2,
+      "title": "Mount Abu",
+      "detail": "Early breakfast and drive to Mount Abu, arriving in the afternoon. Dilwara Jain Temples, Nakki Lake, Brahma Kumaris Ashram and Sunset Point. Return to the Udaipur hotel by evening for dinner and overnight."
+    },
+    {
+      "day": 3,
+      "title": "Udaipur sightseeing",
+      "detail": "Breakfast and check out. Visit Saheliyon ki Bari and the Vintage Car Museum, then start the return journey to Delhi."
+    },
+    {
+      "day": 4,
+      "title": "Reach Delhi",
+      "detail": "Reach Delhi early morning, around 04:00 to 06:00 AM."
+    }
+  ],
+  "inclusions": [
+    "Accommodation: 2-night hotel stay in Udaipur",
+    "4 meals (2 breakfasts + 2 dinners)",
+    "Tour curator"
+  ],
+  "exclusions": [
+    "Entrance fees of any monument or activity during sightseeing",
+    "Any personal expenses",
+    "Anything not mentioned in the itinerary or inclusions",
+    "5% GST (extra)"
+  ],
+  "pricePerPerson": {
+    "currency": "INR",
+    "basis": "per person",
+    "gst": "+5% GST",
+    "sharing": [
+      {
+        "type": "quad",
+        "label": "Quad sharing",
+        "amount": 7499
+      },
+      {
+        "type": "triple",
+        "label": "Triple sharing",
+        "amount": 7999
+      },
+      {
+        "type": "double",
+        "label": "Double sharing",
+        "amount": 8499
+      }
+    ],
+    "note": "Per person, as printed in the vendor PDF. 5% GST is charged on top."
+  },
+  "registrationRequires": [
+    "Government-issued identity (Aadhaar card / driving licence / passport)",
+    "Personal and guardian contact number",
+    "Registration fee and email address"
+  ],
+  "vendorTerms": [
+    "All bookings are subject to availability and confirmation of advance payment.",
+    "The advance amount is non-refundable under any circumstances.",
+    "Meals, activities or services not availed are not adjusted in the package cost and are non-refundable.",
+    "Only persons named in the booking are entertained; no additional persons.",
+    "Travel insurance is excluded.",
+    "Named stays are first preference; stays of similar category may be substituted. Stay names are shared only after a confirmed booking.",
+    "Mattress provided for an extra person; room heaters are not included.",
+    "Damage to hotel rooms or the coach is payable by the traveller.",
+    "Full payment of the trip cost must be made before the trip begins.",
+    "Valid government ID is verified before boarding.",
+    "AC is switched off in the hills at the driver's discretion.",
+    "Drinking and smoking are prohibited during the journey."
+  ],
+  "media": {
+    "images": [
+      {
+        "file": "udaipur-mount-abu-01.webp",
+        "src": "/media/vendors/kisse-kahani/udaipur-mount-abu/udaipur-mount-abu-01.webp",
+        "width": 1280,
+        "height": 960,
+        "alt": "Group at Mata Vaishno Devi Mandir, Udaipur",
+        "role": "cover",
+        "original": "WhatsApp Image 2026-12-17 at 20.56.32.jpeg"
+      },
+      {
+        "file": "udaipur-mount-abu-02.webp",
+        "src": "/media/vendors/kisse-kahani/udaipur-mount-abu/udaipur-mount-abu-02.webp",
+        "width": 1280,
+        "height": 960,
+        "alt": "Group with the Udaipur & Kumbhalgarh banner at Kumbhalgarh",
+        "role": "gallery",
+        "original": "WhatsApp Image 2026-12-17 at 20.56.33.jpeg"
+      }
+    ],
+    "sharedImages": [],
+    "videos": []
+  },
+  "missing": [
+    "Pickup point in Delhi (not stated)",
+    "Transport is not listed in inclusions although the itinerary is Delhi-Delhi by bus - confirm it is included",
+    "Exact drop point in Delhi",
+    "Photo 2 is from an 'Udaipur & Kumbhalgarh' departure; Kumbhalgarh is not in this itinerary",
+    "Cancellation / refund schedule (only 'advance is non-refundable' is stated)",
+    "Advance / booking amount (not stated)",
+    "Hotel / camp names (vendor shares them only after booking)",
+    "Group size and age limits",
+    "Child pricing"
+  ]
+}

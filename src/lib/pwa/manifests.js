@@ -5,6 +5,10 @@
 const ICONS = [
   { src: "/brand/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
   { src: "/brand/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+  // Android crops home-screen icons to a circle or squircle; these keep the
+  // logo inside the safe zone on a sand background.
+  { src: "/brand/icon-maskable-192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
+  { src: "/brand/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
 ];
 
 const SAND = "#f7f5ef";
@@ -57,6 +61,7 @@ export function adminManifest() {
     id: "/admin",
     name: "YaadiGo Admin",
     short_name: "YG Admin",
+    description: "YaadiGo staff app: leads, bookings, trips and alerts.",
     start_url: "/admin",
     scope: "/admin",
     display: "standalone",

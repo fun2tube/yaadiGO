@@ -6,6 +6,7 @@ import { rankLeads, followUpDraft } from "@/lib/admin/lead-score";
 import { buildBriefing } from "@/lib/admin/briefing";
 import { SUGGESTIONS } from "@/lib/admin/ask";
 import AskBox from "@/components/cms/ask-box";
+import CheckInCard from "@/components/cms/check-in-card";
 import { ChevronIcon, CheckIcon } from "@/components/icons";
 
 export const metadata = { title: "Overview" };
@@ -107,6 +108,9 @@ export default async function AdminOverview() {
 
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-8 lg:gap-10">
+      {/* 0. Check in and out for the day: office or work from home */}
+      <CheckInCard />
+
       {/* 1. Briefing and ask: plain text on the page, no box around it */}
       <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-start lg:gap-12">
         <div>

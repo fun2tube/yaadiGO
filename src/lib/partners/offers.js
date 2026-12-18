@@ -11,14 +11,15 @@ import { PartnerError, logActivity } from "@/lib/partners/agents";
 import { shortDate } from "@/lib/partners/view";
 import {
   INSTANT_FIELDS,
-  checkOffer,
   departureFields,
   formatRupees,
   offerFromDeparture,
   reviewedChanges,
 } from "@/lib/partners/offers-shared";
+import { checkOffer } from "@/lib/partners/offers-check";
 
 export * from "@/lib/partners/offers-shared";
+export { checkOffer } from "@/lib/partners/offers-check";
 
 /** Tell the team and the agent; never lets a message failure undo the change. */
 async function announce(type, change, { agentMessage, summary } = {}) {

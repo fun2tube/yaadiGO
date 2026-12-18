@@ -11,7 +11,7 @@ import { SITE_URL } from "@/lib/site";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "YaadiGo Blog: Trending Trips, Travel Stories and Guides",
+  title: { absolute: "YaadiGo Blog: Trip Guides, Travel Stories & Straight Answers" },
   description:
     "Where and when to go, what's trending, and stories from the road. Straight answers before you book your next trip in India or abroad.",
   alternates: { canonical: "/blog" },

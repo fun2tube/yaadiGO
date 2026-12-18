@@ -78,14 +78,19 @@ export default async function PackagePage({ params }) {
   //
   // The price is modelled as a MINIMUM, not a price. The page says "from
   // ₹24,500" because the real figure depends on dates and hotel band, and
-  // `price` would assert a number nobody has agreed to. `priceSpecification`
-  // with `minPrice` says the same thing the page says.
+  // `price` would assert a number nobody has agreed to. An AggregateOffer
+  // with only `lowPrice` says the same thing the page says.
   //
   // No `availability`: a customised trip has no seat inventory, so there is
   // nothing truthful to put there. Fixed departures have seats and say so.
+  //
+  // Also a Product, so Google can show the "from" price in results. An
+  // AggregateOffer with only `lowPrice` says "from ₹X" and nothing more.
   const tripSchema = {
     "@context": "https://schema.org",
-    "@type": "TouristTrip",
+    "@type": ["Product", "TouristTrip"],
+    brand: { "@type": "Brand", name: SITE_NAME },
+    "@id": `${SITE_URL}/customized-tours/${pkg.slug}#trip`,
     name: pkg.title,
     description: pkg.heroNote,
     url: `${SITE_URL}/customized-tours/${pkg.slug}`,
@@ -95,23 +100,27 @@ export default async function PackagePage({ params }) {
       name: day.title,
       description: day.detail,
     })),
-    offers: {
-      "@type": "Offer",
-      priceSpecification: {
-        "@type": "PriceSpecification",
-        minPrice: pkg.fromPrice,
-        priceCurrency: "INR",
-      },
-    },
-    provider: { "@type": "TravelAgency", name: SITE_NAME, url: SITE_URL },
+    ...(pkg.fromPrice
+      ? {
+          offers: {
+            "@type": "AggregateOffer",
+            lowPrice: pkg.fromPrice,
+            priceCurrency: "INR",
+            url: `${SITE_URL}/customized-tours/${pkg.slug}`,
+          },
+        }
+      : {}),
+    image: [`${SITE_URL}/customized-tours/${pkg.slug}/opengraph-image`],
+    provider: { "@id": `${SITE_URL}/#organization` },
   };
 
   const breadcrumb = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Customized Tours", item: `${SITE_URL}/customized-tours` },
-      { "@type": "ListItem", position: 2, name: pkg.title, item: `${SITE_URL}/customized-tours/${pkg.slug}` },
+      { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+      { "@type": "ListItem", position: 2, name: "Customized Tours", item: `${SITE_URL}/customized-tours` },
+      { "@type": "ListItem", position: 3, name: pkg.title, item: `${SITE_URL}/customized-tours/${pkg.slug}` },
     ],
   };
 

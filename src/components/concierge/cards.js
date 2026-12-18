@@ -45,7 +45,7 @@ function TripCard({ trip, onClose }) {
           <CalendarIcon size={11} /> {trip.nextDeparture}
         </span>
         <span className={`flex items-center gap-1 font-semibold ${scarce ? "text-warn" : ""}`}>
-          <UsersIcon size={11} /> {trip.seatsLeft} seats
+          <UsersIcon size={11} /> {trip.seatsLeft} slots
         </span>
       </div>
 
@@ -142,7 +142,7 @@ function DeparturesCard({ card, onClose }) {
       <div className="border-b border-paper-line bg-paper-dim px-3.5 py-2.5">
         <p className="text-[12.5px] font-bold text-paper-text">{card.title}</p>
         <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-paper-text-faint">
-          ₹{card.advance.toLocaleString("en-IN")} holds a seat
+          ₹{card.advance.toLocaleString("en-IN")} holds a slot
         </p>
       </div>
       <div className="divide-y divide-paper-line">
@@ -167,7 +167,7 @@ function DeparturesCard({ card, onClose }) {
                     {status.label}
                   </span>
                   {!full && (
-                    <span className="text-[11px] text-paper-text-faint">{d.seatsLeft} seats</span>
+                    <span className="text-[11px] text-paper-text-faint">{d.seatsLeft} slots</span>
                   )}
                 </span>
               </span>

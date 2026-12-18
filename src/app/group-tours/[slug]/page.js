@@ -59,7 +59,9 @@ export default async function TourDetailPage({ params }) {
 
   const related = (await getTrips()).filter((t) => t.slug !== tour.slug).slice(0, 3);
 
-  const tripSchema = buildTripSchema(tour);
+  const reviews = await tripReviews(tour.slug).catch(() => []);
+  const cover = getImage(tour.coverImageId || tour.cardImageId || tour.slug);
+  const tripSchema = buildTripSchema(tour, { image: cover?.src, reviews });
 
   // The FAQ is rendered on this page under "Questions people ask before
   // booking" but was never marked up, so the one block of content most likely
@@ -85,8 +87,9 @@ export default async function TourDetailPage({ params }) {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Group Tours", item: `${SITE_URL}/group-tours` },
-      { "@type": "ListItem", position: 2, name: tour.title, item: `${SITE_URL}/group-tours/${tour.slug}` },
+      { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+      { "@type": "ListItem", position: 2, name: "Group Tours", item: `${SITE_URL}/group-tours` },
+      { "@type": "ListItem", position: 3, name: tour.title, item: `${SITE_URL}/group-tours/${tour.slug}` },
     ],
   };
 
@@ -100,7 +103,7 @@ export default async function TourDetailPage({ params }) {
       <SiteNav />
       <main className="pt-[84px]">
         <TourDetail tour={tour} related={related} seatsNote={(await getSiteSettings()).nudges.seats} />
-        <TripReviews reviews={await tripReviews(tour.slug).catch(() => [])} />
+        <TripReviews reviews={reviews} />
       </main>
       <SocialVideo tripSlug={tour.slug} heading="On this trip" />
       <SiteFooter />

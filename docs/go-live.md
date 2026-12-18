@@ -29,7 +29,7 @@ admin have to be entered again.
 Razorpay keys go in Admin → Site settings → Payments (stored encrypted,
 admin only). Test keys first, live keys after one test booking. Keys in the
 server environment, if ever set, win over the admin ones. Razorpay dashboard
-→ Webhooks: `https://www.yaadigo.com/api/webhooks/razorpay`, events
+→ Webhooks: `https://yaadigo.com/api/webhooks/razorpay`, events
 `payment_link.paid`, `payment_link.expired`, `payment.captured`, `payment.failed`,
 `refund.processed`, `qr_code.credited` and `qr_code.closed`, with the same webhook secret.
 QR payments need QR codes switched on in the Razorpay account.
@@ -53,7 +53,7 @@ and every other record as it is. Wait until both names resolve to Bluehost.
 
 Actions → Deploy to Bluehost → stage `cutover`, then stage `schedule`
 (nightly backup, weekly restore check, hourly follow-ups). Check
-`https://www.yaadigo.com`, `/admin/login`, one trip page, `/sitemap.xml`.
+`https://yaadigo.com`, `/admin/login`, one trip page, `/sitemap.xml`.
 
 ## Rollback
 

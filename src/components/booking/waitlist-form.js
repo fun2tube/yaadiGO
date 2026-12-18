@@ -24,7 +24,7 @@ export default function WaitlistForm({ tour, departure = null, travellers = 2, h
         </p>
         <p className="mt-1 text-[13px] leading-relaxed text-paper-text-muted">
           {departure
-            ? "If a seat opens on this batch, we call you first — before it goes back on sale."
+            ? "If a slot opens on this batch, we call you first — before it goes back on sale."
             : "We'll tell you as soon as dates are set for this trip."}
         </p>
       </div>

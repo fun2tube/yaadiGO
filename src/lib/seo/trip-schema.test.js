@@ -21,7 +21,7 @@ describe("trip schema", () => {
       validThrough: "2027-02-10",
       inventoryLevel: { value: 2 },
     });
-    expect(schema.url).toBe("https://www.yaadigo.com/group-tours/spiti");
+    expect(schema.url).toBe("https://yaadigo.com/group-tours/spiti");
   });
 
   it("marks a trip with nothing open as sold out", () => {
@@ -32,5 +32,36 @@ describe("trip schema", () => {
   it("uses a single Offer when one departure is open", () => {
     const schema = tripSchema({ ...base, departures: [{ start: "2027-01-10", price: 18000, seatsLeft: 9, status: "available", bookable: true }] });
     expect(schema.offers["@type"]).toBe("Offer");
+  });
+});
+
+describe("trip schema rich results", () => {
+  const tour = { ...base, departures: [{ start: "2027-01-10", price: 18000, seatsLeft: 9, status: "available", bookable: true }] };
+
+  it("is a Product and TouristTrip with brand, image and the organisation as provider", () => {
+    const schema = tripSchema(tour, { image: "/media/u/spiti.jpg" });
+    expect(schema["@type"]).toEqual(["Product", "TouristTrip"]);
+    expect(schema.image).toEqual(["https://yaadigo.com/media/u/spiti.jpg"]);
+    expect(schema.brand).toEqual({ "@type": "Brand", name: "YaadiGo" });
+    expect(schema.provider).toEqual({ "@id": "https://yaadigo.com/#organization" });
+    expect(schema.itinerary.itemListElement[0]).toMatchObject({ position: 1, item: { name: "Day 1" } });
+  });
+
+  it("adds no rating without approved reviews", () => {
+    const schema = tripSchema(tour, { reviews: [{ status: "pending", rating: 5, name: "A" }] });
+    expect(schema.aggregateRating).toBeUndefined();
+    expect(schema.review).toBeUndefined();
+  });
+
+  it("rates from approved reviews only", () => {
+    const reviews = [
+      { status: "approved", rating: 5, name: "Asha", text: "Great", createdAt: "2027-01-20T10:00:00Z" },
+      { status: "approved", rating: 4, name: "Ravi" },
+      { status: "rejected", rating: 1, name: "X" },
+    ];
+    const schema = tripSchema(tour, { reviews });
+    expect(schema.aggregateRating).toMatchObject({ ratingValue: 4.5, reviewCount: 2 });
+    expect(schema.review).toHaveLength(2);
+    expect(schema.review[0]).toMatchObject({ author: { name: "Asha" }, reviewBody: "Great", datePublished: "2027-01-20" });
   });
 });

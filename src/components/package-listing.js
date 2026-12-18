@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LazyMotion, domMax, m, AnimatePresence, useReducedMotion } from "motion/react";
 import PackageCard from "./package-card";
 import { packages } from "@/lib/packages";
+import { BUDGETS, DURATIONS, filterPackages, placeOf } from "@/lib/package-filters";
 
 const SORTS = [
   { value: "featured", label: "Featured" },
@@ -12,35 +13,60 @@ const SORTS = [
 ];
 
 export default function PackageListing({ destinations = packages }) {
-  const REGIONS = ["All", ...new Set(destinations.map((p) => p.region))];
-  const TAGS = ["All", ...new Set(destinations.flatMap((p) => p.idealFor))].sort();
+  const PLACES = ["All", ...[...new Set(destinations.map(placeOf).filter(Boolean))].sort()];
+  const THEMES = ["All", ...[...new Set(destinations.map((p) => p.theme).filter(Boolean))].sort()];
+  const TAGS = ["All", ...new Set(destinations.flatMap((p) => p.idealFor ?? []))].sort();
 
   // The CSS layer already honours prefers-reduced-motion; the JS layer has to
   // be told. A duration of 0 keeps the layout bookkeeping (cards still end up
   // in the right place) while removing the travel that causes the problem.
   const reduced = useReducedMotion();
 
-  const [region, setRegion] = useState("All");
+  const [where, setWhere] = useState("All");
+  const [days, setDays] = useState("All");
+  const [budget, setBudget] = useState("All");
+  const [theme, setTheme] = useState("All");
   const [tag, setTag] = useState("All");
   const [sort, setSort] = useState("featured");
 
+  // The homepage's place chips link here as ?where=Himachal Pradesh.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("where");
+    if (!wanted) return;
+    const t = setTimeout(() => {
+      if (destinations.some((p) => placeOf(p) === wanted)) setWhere(wanted);
+      document.getElementById("packages")?.scrollIntoView({ block: "start" });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [destinations]);
+
   const list = useMemo(() => {
-    let out = destinations.filter(
-      (p) =>
-        (region === "All" || p.region === region) &&
-        (tag === "All" || p.idealFor.includes(tag))
-    );
+    let out = filterPackages(destinations, { where, days, budget, theme, tag });
     if (sort === "price-asc") out = [...out].sort((a, b) => a.fromPrice - b.fromPrice);
     if (sort === "price-desc") out = [...out].sort((a, b) => b.fromPrice - a.fromPrice);
     return out;
-  }, [destinations, region, tag, sort]);
+  }, [destinations, where, days, budget, theme, tag, sort]);
+
+  const reset = () => {
+    setWhere("All");
+    setDays("All");
+    setBudget("All");
+    setTheme("All");
+    setTag("All");
+  };
+
+  const chip = (on) =>
+    `shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-all ${
+      on ? "border-ink bg-ink text-ink-text" : "border-paper-line-strong text-paper-text-muted hover:border-ink/40 hover:text-paper-text"
+    }`;
+  const selectClass = "min-w-0 flex-1 rounded-lg border border-paper-line-strong bg-card px-3 py-2 text-[13px] text-paper-text sm:flex-none";
 
   return (
     <section id="packages" className="mx-auto max-w-6xl px-6 py-12 sm:px-10">
       <div data-reveal>
         <span className="eyebrow text-accent-deep">Start from a shape</span>
         <h2 className="mt-2 font-display text-[28px] font-bold tracking-tight text-paper-text sm:text-[36px]">
-          {destinations.length} destinations we plan properly
+          {destinations.length} trips we plan around you
         </h2>
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-paper-text-muted">
           None of these is a fixed package. Each one is a starting shape with the places, the
@@ -49,66 +75,64 @@ export default function PackageListing({ destinations = packages }) {
         </p>
       </div>
 
-      {/* Filters */}
+      {/* Filters: two dropdowns and two chip rows that scroll sideways on a phone. */}
       <div className="mt-8 flex flex-col gap-3 border-b border-paper-line pb-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="eyebrow w-[62px] shrink-0 text-paper-text-faint">Region</span>
-          <div className="flex flex-wrap gap-2">
-            {REGIONS.map((r) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => setRegion(r)}
-                className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-all ${
-                  region === r
-                    ? "border-ink bg-ink text-ink-text"
-                    : "border-paper-line-strong text-paper-text-muted hover:border-ink/40 hover:text-paper-text"
-                }`}
-              >
-                {r}
-              </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Where" value={where} onChange={(e) => setWhere(e.target.value)} className={selectClass}>
+            {PLACES.map((p) => (
+              <option key={p} value={p}>
+                {p === "All" ? "Anywhere" : p}
+              </option>
             ))}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="eyebrow w-[62px] shrink-0 text-paper-text-faint">Good for</span>
-          <div className="flex flex-wrap gap-2">
-            {TAGS.map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setTag(t)}
-                className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-all ${
-                  tag === t
-                    ? "border-accent bg-accent text-white"
-                    : "border-paper-line-strong text-paper-text-muted hover:border-accent/50 hover:text-paper-text"
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-
-          <div className="ml-auto flex items-center gap-2">
-            <span className="eyebrow text-paper-text-faint">Sort</span>
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-              className="rounded-lg border border-paper-line-strong bg-card px-3 py-1.5 text-[13px] text-paper-text"
-            >
-              {SORTS.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
+          </select>
+          {THEMES.length > 2 && (
+            <select aria-label="Theme" value={theme} onChange={(e) => setTheme(e.target.value)} className={selectClass}>
+              {THEMES.map((t) => (
+                <option key={t} value={t}>
+                  {t === "All" ? "Any theme" : t}
                 </option>
               ))}
             </select>
-          </div>
+          )}
+          {TAGS.length > 2 && (
+            <select aria-label="Good for" value={tag} onChange={(e) => setTag(e.target.value)} className={selectClass}>
+              {TAGS.map((t) => (
+                <option key={t} value={t}>
+                  {t === "All" ? "Good for anyone" : t}
+                </option>
+              ))}
+            </select>
+          )}
+          <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)} className={`${selectClass} sm:ml-auto`}>
+            {SORTS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1">
+          <span className="eyebrow w-[54px] shrink-0 text-paper-text-faint">Days</span>
+          {[{ value: "All", label: "Any length" }, ...DURATIONS].map((d) => (
+            <button key={d.value} type="button" onClick={() => setDays(d.value)} className={chip(days === d.value)}>
+              {d.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1">
+          <span className="eyebrow w-[54px] shrink-0 text-paper-text-faint">Budget</span>
+          {[{ value: "All", label: "Any budget" }, ...BUDGETS].map((b) => (
+            <button key={b.value} type="button" onClick={() => setBudget(b.value)} className={chip(budget === b.value)}>
+              {b.label}
+            </button>
+          ))}
         </div>
       </div>
 
       <p className="mt-4 font-mono text-[11px] text-paper-text-faint">
-        {list.length} destination{list.length === 1 ? "" : "s"}
+        {list.length} trip{list.length === 1 ? "" : "s"} · price per person, from
       </p>
 
       {list.length === 0 ? (
@@ -116,10 +140,7 @@ export default function PackageListing({ destinations = packages }) {
           Nothing matches those filters.{" "}
           <button
             type="button"
-            onClick={() => {
-              setRegion("All");
-              setTag("All");
-            }}
+            onClick={reset}
             className="font-bold text-accent-deep underline"
           >
             Show everything

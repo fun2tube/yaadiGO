@@ -1,6 +1,6 @@
 import { getDestinations, getTrips } from "@/lib/cms/catalogue";
 import { publishedPosts } from "@/lib/blog";
-import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME, CONTACT, formattedAddress } from "@/lib/site";
+import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME, CONTACT, HOURS_LABEL, OFFICES, officeLines } from "@/lib/site";
 
 // Hourly, not frozen at build: trips are now created and edited in the admin,
 // and this file must list what the website lists.
@@ -42,10 +42,10 @@ export async function GET() {
   lines.push("");
   lines.push(`- Website: ${SITE_URL}`);
   if (CONTACT.email) lines.push(`- Email: ${CONTACT.email}`);
-  if (CONTACT.phone) lines.push(`- Phone: ${CONTACT.phone}`);
-  // Returns an ARRAY of display lines, not a string — joined here for one-line output.
-  const address = formattedAddress();
-  if (address) lines.push(`- Based in: ${address.join(", ")}`);
+  if (CONTACT.phone) lines.push(`- Phone: ${[CONTACT.phone, CONTACT.phone2].filter(Boolean).join(" / ")}`);
+  if (CONTACT.whatsapp) lines.push(`- WhatsApp: +${CONTACT.whatsapp}`);
+  lines.push(`- Hours: ${HOURS_LABEL} (India time)`);
+  for (const o of OFFICES) lines.push(`- ${o.label}: ${officeLines(o).join(", ")}`);
   lines.push("- Currency: INR. All prices are per person unless stated otherwise.");
   lines.push(
     "- Booking model: no online checkout. A traveller sends an enquiry, receives a written quotation with a day-by-day plan and a price breakdown, and pays an advance only after approving it."

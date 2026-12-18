@@ -1,0 +1,159 @@
+{
+  "id": "kisse-kahani-chakrata",
+  "slug": "chakrata",
+  "vendor": {
+    "id": "kisse-kahani",
+    "name": "Kisse Kahani",
+    "brochureBrand": "Kisse Kahaniyan"
+  },
+  "status": "draft",
+  "source": {
+    "pdf": "Chakrata-4.pdf",
+    "extractedOn": "2026-12-18",
+    "method": "Read from the vendor brochure; prices and text as printed, nothing estimated"
+  },
+  "name": "Chakrata",
+  "destination": "Chakrata - Moila Top, Tiger Falls, Chilmiri Neck (Uttarakhand)",
+  "region": "Uttarakhand, India",
+  "duration": {
+    "label": "1N / 2D",
+    "nights": 1,
+    "days": 2,
+    "travelDays": "Day 0 (overnight from Delhi) to Day 3 (reach Delhi)"
+  },
+  "departures": {
+    "pattern": "Every Friday",
+    "source": "YaadiGo-vendor agreement (not stated in the vendor PDFs)"
+  },
+  "pickup": {
+    "point": "Akshardham Metro Station, Delhi",
+    "time": "09:00 PM (Day 0)",
+    "mode": "AC Traveller / bus"
+  },
+  "drop": {
+    "point": "Delhi (exact point not stated)",
+    "time": "Around 04:00 to 06:00 AM (Day 3)"
+  },
+  "itinerary": [
+    {
+      "day": 0,
+      "title": "Departure from Delhi",
+      "detail": "Board the bus/Traveller at Akshardham Metro Station at 09:00 PM. Short briefing from the trip coordinator, then overnight journey to Chakrata."
+    },
+    {
+      "day": 1,
+      "title": "Reach & sightseeing day",
+      "detail": "Reach Chakrata early morning, freshen up, breakfast (cost not included) and views from the resort. Visit Moila Top, an easy trek from Lokhandi snow view point, for 360-degree Himalayan views. Back to the hotel/campsite for dinner and a bonfire."
+    },
+    {
+      "day": 2,
+      "title": "Tiger Falls & Chilmiri Neck top",
+      "detail": "After breakfast check out and visit Tiger Falls. Then Chilmiri Neck top for the sunset, and depart for Delhi."
+    },
+    {
+      "day": 3,
+      "title": "Reach Delhi",
+      "detail": "Reach Delhi early morning, around 04:00 to 06:00 AM."
+    }
+  ],
+  "inclusions": [
+    "Travel by AC Traveller / bus",
+    "Accommodation for 1 night in a hotel",
+    "All sightseeing and activities mentioned in the itinerary",
+    "Bonfire with DJ music",
+    "1 breakfast and 1 dinner",
+    "Trip captain for the whole trip, 24x7 assistance"
+  ],
+  "exclusions": [
+    "Extra drinks, food, tea and snacks",
+    "Travel insurance and other benefits",
+    "Anything not mentioned in the inclusions",
+    "5% GST (extra)",
+    "Day 1 breakfast (itinerary says cost not included)"
+  ],
+  "pricePerPerson": {
+    "currency": "INR",
+    "basis": "per person",
+    "gst": "+5% GST",
+    "sharing": [
+      {
+        "type": "quad",
+        "label": "Quad sharing",
+        "amount": 4999
+      },
+      {
+        "type": "triple",
+        "label": "Triple sharing",
+        "amount": 5499
+      },
+      {
+        "type": "double",
+        "label": "Double sharing",
+        "amount": 5999
+      }
+    ],
+    "note": "Per person, as printed in the vendor PDF. 5% GST is charged on top."
+  },
+  "registrationRequires": [
+    "Government-issued identity (Aadhaar card / driving licence / passport)",
+    "Personal and guardian contact number",
+    "Registration fee and email address"
+  ],
+  "vendorTerms": [
+    "All bookings are subject to availability and confirmation of advance payment.",
+    "The advance amount is non-refundable under any circumstances.",
+    "Meals, activities or services not availed are not adjusted in the package cost and are non-refundable.",
+    "Only persons named in the booking are entertained; no additional persons.",
+    "Travel insurance is excluded.",
+    "Named stays are first preference; stays of similar category may be substituted. Stay names are shared only after a confirmed booking.",
+    "Mattress provided for an extra person; room heaters are not included.",
+    "Damage to hotel rooms or the coach is payable by the traveller.",
+    "Full payment of the trip cost must be made before the trip begins.",
+    "Valid government ID is verified before boarding.",
+    "AC is switched off in the hills at the driver's discretion.",
+    "Drinking and smoking are prohibited during the journey."
+  ],
+  "media": {
+    "images": [
+      {
+        "file": "chakrata-01.webp",
+        "src": "/media/vendors/kisse-kahani/chakrata/chakrata-01.webp",
+        "width": 1280,
+        "height": 960,
+        "alt": "Group with the Chakrata banner outside the cottages",
+        "role": "cover",
+        "original": "WhatsApp Image 2026-12-17 at 20.56.36 (1).jpeg"
+      },
+      {
+        "file": "chakrata-02.webp",
+        "src": "/media/vendors/kisse-kahani/chakrata/chakrata-02.webp",
+        "width": 1280,
+        "height": 960,
+        "alt": "Group with the Chakrata banner on a hilltop meadow",
+        "role": "gallery",
+        "original": "WhatsApp Image 2026-12-17 at 20.56.39.jpeg"
+      },
+      {
+        "file": "chakrata-03.webp",
+        "src": "/media/vendors/kisse-kahani/chakrata/chakrata-03.webp",
+        "width": 1280,
+        "height": 720,
+        "alt": "Group at a hilltop temple (same group and day as the Chakrata banner shot)",
+        "role": "gallery",
+        "original": "WhatsApp Image 2026-12-17 at 20.56.40.jpeg"
+      }
+    ],
+    "sharedImages": [],
+    "videos": []
+  },
+  "missing": [
+    "Exact drop point in Delhi",
+    "Second terms page (payment, ID, AC, drinking clauses) is absent from this PDF",
+    "Stay type unclear: inclusions say hotel, itinerary says resort / hotel / campsite",
+    "Cancellation / refund schedule (only 'advance is non-refundable' is stated)",
+    "Advance / booking amount (not stated)",
+    "Hotel / camp names (vendor shares them only after booking)",
+    "Group size and age limits",
+    "Child pricing"
+  ]
+}

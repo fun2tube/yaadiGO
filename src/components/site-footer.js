@@ -3,6 +3,7 @@ import { getNavigation } from "@/lib/cms/navigation";
 import { getTrips } from "@/lib/cms/catalogue";
 import { getSiteSettings } from "@/lib/cms/site-settings";
 import { addressLines, contactFrom, socialLinks } from "@/lib/site-settings-shared";
+import { HOURS, HOURS_LABEL, OFFICES, officeLines } from "@/lib/site";
 import { ORG_LEGAL_NAME } from "@/lib/site";
 import { ChevronIcon, SparkleIcon, WhatsAppIcon, ChatIcon } from "./icons";
 import { SocialLinks } from "./social-icons";
@@ -129,16 +130,22 @@ export default async function SiteFooter() {
             </span>
             <div className="flex flex-col items-start gap-2.5">
               {contact.phone && <a href={`tel:${contact.phoneHref}`} className={linkClass}>{contact.phone}</a>}
+              {contact.phone2 && <a href={`tel:${contact.phone2Href}`} className={linkClass}>{contact.phone2}</a>}
               {contact.email && <a href={`mailto:${contact.email}`} className={linkClass}>{contact.email}</a>}
               {contact.corporateEmail && <a href={`mailto:${contact.corporateEmail}`} className={linkClass}>{contact.corporateEmail}</a>}
-              {hours && <span className="text-[13px] text-ink-text-faint">{hours}</span>}
-              {address && (
-                <address className="text-[13px] not-italic leading-relaxed text-ink-text-faint">
-                  {address.map((line) => (
-                    <span key={line} className="block">{line}</span>
-                  ))}
-                </address>
-              )}
+              {hours && <span className="text-[13px] text-ink-text-faint">{hours === HOURS ? HOURS_LABEL : hours}</span>}
+              {OFFICES.map((o, i) => {
+                // The registered office follows Site settings; the others are fixed.
+                const lines = i === 0 ? address ?? officeLines(o) : officeLines(o);
+                return (
+                  <address key={o.label} className="text-[13px] not-italic leading-relaxed text-ink-text-faint">
+                    <span className="block font-semibold text-ink-text-muted">{o.label}</span>
+                    {lines.map((line) => (
+                      <span key={line} className="block">{line}</span>
+                    ))}
+                  </address>
+                );
+              })}
             </div>
           </div>
         </div>

@@ -82,6 +82,7 @@ export default function PackageEnquiry({ pkg }) {
 
         <input type="hidden" name="source" value="customised-package" />
         <input type="hidden" name="destination" value={pkg.destination} />
+        <input type="hidden" name="packageSlug" value={pkg.slug} />
         <input
           type="hidden"
           name="message"

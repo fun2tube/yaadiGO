@@ -481,6 +481,10 @@ body:has([data-surface="partner"]) {
   padding-bottom: max(env(safe-area-inset-bottom), 12px);
 }
 
+.pt-safe {
+  padding-top: max(env(safe-area-inset-top), 8px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tap:active {
     transform: none;

@@ -8,7 +8,11 @@ describe("app manifests", () => {
     for (const m of all) {
       expect(m.start_url.startsWith(m.scope)).toBe(true);
       for (const s of m.shortcuts) expect(s.url.startsWith(m.scope)).toBe(true);
-      expect(m.icons.map((i) => i.sizes)).toEqual(["192x192", "512x512"]);
+      // Chrome needs a 192 and a 512 icon to offer Install; Android also wants maskable ones.
+      for (const purpose of ["any", "maskable"]) {
+        expect(m.icons.filter((i) => i.purpose === purpose).map((i) => i.sizes)).toEqual(["192x192", "512x512"]);
+      }
+      expect(m.display).toBe("standalone");
     }
   });
 });

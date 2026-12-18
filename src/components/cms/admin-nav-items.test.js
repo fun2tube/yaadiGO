@@ -32,6 +32,7 @@ describe("admin menu groups", () => {
       "/admin/invoices": "bookings.read",
       "/admin/reports": "reports.read",
       "/admin/traffic": "reports.read",
+      "/admin/staff": "team.read",
       "/admin/team": "team.read",
       "/admin/settings": "content.read|content.write",
     });

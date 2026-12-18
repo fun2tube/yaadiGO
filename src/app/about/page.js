@@ -9,11 +9,12 @@ import {
   ORG_LEGAL_NAME,
   REGISTRATION,
   CORPORATE_URL,
-  formattedAddress,
+  OFFICES,
+  officeLines,
 } from "@/lib/site";
 
 export const metadata = {
-  title: "About YaadiGo — Group Tours & Corporate Travel",
+  title: { absolute: "About YaadiGo — Group Tours, Custom Trips & Corporate Travel" },
   description:
     "YaadiGo Networks Pvt Ltd runs fixed-departure group tours, customized trips and a Corporate Travel Desk. How each works, and what we do not claim.",
   alternates: { canonical: "/about" },
@@ -68,7 +69,6 @@ export default async function AboutPage() {
   const built = await buildFor("/about");
   if (built) return built;
 
-  const address = formattedAddress();
 
   return (
     <>
@@ -156,20 +156,20 @@ export default async function AboutPage() {
               </dt>
               <dd className="mt-0.5 text-[15px] text-paper-text">{ORG_LEGAL_NAME}</dd>
             </div>
-            {address && (
-              <div>
+            {OFFICES.map((o) => (
+              <div key={o.label}>
                 <dt className="text-[12px] font-semibold uppercase tracking-wide text-paper-text-faint">
-                  Registered office
+                  {o.label}
                 </dt>
                 <dd className="mt-0.5 text-[15px] leading-relaxed text-paper-text">
-                  {address.map((line) => (
+                  {officeLines(o).map((line) => (
                     <span key={line} className="block">
                       {line}
                     </span>
                   ))}
                 </dd>
               </div>
-            )}
+            ))}
             {REGISTRATION.cin && (
               <div>
                 <dt className="text-[12px] font-semibold uppercase tracking-wide text-paper-text-faint">

@@ -56,6 +56,8 @@ export const TABS = [
   { href: "/admin/invoices", label: "Invoices", Icon: ReceiptIcon, permission: "bookings.read" },
   { href: "/admin/reports", label: "Reports", Icon: PulseIcon, permission: "reports.read" },
   { href: "/admin/traffic", label: "Traffic", Icon: LinkIcon, permission: "reports.read" },
+  // Each team member's sales, follow-ups, attendance and incentive.
+  { href: "/admin/staff", label: "Staff", Icon: CalendarIcon, permission: "team.read" },
   { href: "/admin/team", label: "Team", Icon: UsersIcon, permission: "team.read" },
   { href: "/admin/settings", label: "Site settings", Icon: ShieldIcon, permission: "content.read", alsoPermission: ["content.write"] },
 ];
@@ -76,7 +78,7 @@ export const GROUPS = [
     hrefs: ["/admin/trips", "/admin/departures", "/admin/partners", "/admin/hotels", "/admin/operations", "/admin/invoices"],
   },
   { label: "Website", hrefs: ["/admin/pages", "/admin/blog", "/admin/offers", "/admin/reviews", "/admin/media"] },
-  { label: "Reports", hrefs: ["/admin/reports", "/admin/traffic"] },
+  { label: "Reports", hrefs: ["/admin/reports", "/admin/staff", "/admin/traffic"] },
   { label: "Settings", hrefs: ["/admin/team", "/admin/settings"] },
 ];
 

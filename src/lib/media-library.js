@@ -3,6 +3,7 @@ import "server-only";
 import { createRecord, getRecord, listRecords, updateRecord } from "@/lib/cms/records";
 import { media as BUILTIN } from "@/lib/media";
 import { saveImage } from "@/lib/media-store";
+import { compressImage } from "@/lib/image-compress";
 import {
   MAX_UPLOAD_BYTES,
   MEDIA_CATEGORY_VALUES,
@@ -85,16 +86,23 @@ export async function uploadMedia({ bytes, title, alt, category, tags, destinati
   const cat = MEDIA_CATEGORY_VALUES.includes(category) ? category : "other";
   const cleanTitle = String(title ?? "").trim().slice(0, 120) || "Untitled photo";
 
-  const stored = await saveImage(buffer, kind);
+  // Only the shrunk WebP is kept (lib/image-compress.js).
+  let small;
+  try {
+    small = await compressImage(buffer);
+  } catch {
+    return { error: "That photo couldn't be read. Try another JPEG, PNG or WebP." };
+  }
+  const stored = await saveImage(small.bytes, { type: small.type, ext: small.ext });
 
   const item = await createRecord(MEDIA_LIBRARY, {
     storagePath: stored.storagePath,
     backend: stored.backend,
     url: stored.url,
-    type: kind.type,
-    bytes: buffer.byteLength,
-    width: Number(width) || null,
-    height: Number(height) || null,
+    type: small.type,
+    bytes: small.bytes.byteLength,
+    width: small.width,
+    height: small.height,
     title: cleanTitle,
     alt: String(alt ?? "").trim().slice(0, 200) || cleanTitle,
     category: cat,

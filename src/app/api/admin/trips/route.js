@@ -7,14 +7,16 @@ export const dynamic = "force-dynamic";
 
 const DepartureSchema = z.object({
   id: z.string().min(1).max(40),
-  start: z.string().regex(/^d{4}-d{2}-d{2}$/, "Use YYYY-MM-DD"),
-  end: z.string().regex(/^d{4}-d{2}-d{2}$/, "Use YYYY-MM-DD"),
+  start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD"),
+  end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD"),
   price: z.number().int().min(0).max(10_000_000),
   // The SIZE of the batch. Seats left are derived from bookings and holds
   // (lib/inventory.js) and are never accepted from a client.
   capacity: z.number().int().min(0).max(999),
   minToRun: z.number().int().min(0).max(999).optional(),
   cutoffDays: z.number().int().min(0).max(90).optional(),
+  captainName: z.string().trim().max(60).optional(),
+  captainAbout: z.string().trim().max(200).optional(),
 });
 
 const PatchSchema = z.object({

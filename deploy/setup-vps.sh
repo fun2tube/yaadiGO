@@ -148,6 +148,104 @@ inspect() {
   done
   log "Port 5433 (the database's localhost port)"
   ss -ltn | awk 'NR==1 || /:5433 /'
+  leads_report
+  app_install_check
+  trip_save_check
+  payments_check
+}
+
+# Payments wiring: key source, test or live, whether Razorpay accepts the keys
+# (read-only) and a signed webhook self-test. The route answers without keys.
+payments_check() {
+  log "Payments check"
+  docker exec yaadigo-app node -e '
+    fetch("http://127.0.0.1:3000/api/cron/payments-check", { headers: { authorization: "Bearer " + process.env.CRON_SECRET } })
+      .then(async (r) => console.log(r.status, await r.text()))
+      .catch((e) => console.log("payments check failed:", e.message));
+  ' || true
+}
+
+# Why did a trip save or publish fail? Status codes of the editor's requests
+# (no client addresses), the trip's state, and the app's recent error lines
+# with long numbers and email addresses masked. Public log: nothing private.
+trip_save_check() {
+  log "Trip editor requests, last 6 hours (time, method, status, bytes)"
+  docker logs --since 6h nginx-proxy 2>&1 | grep 'trips/manage' \
+    | sed -n -E 's/^.*\[([^]]+)\] "([A-Z]+) ([^ ?"]+)[^"]*" ([0-9]{3}) ([0-9]+).*/\1 \2 \3 \4 \5/p' | tail -40 || true
+  log "Kedarkantha trip state"
+  db_sql -At -F ' ' -c "
+    select slug, status, version, (draft is not null) as has_draft, (live is not null) as has_live,
+           coalesce(coalesce(draft, live)->'captain'->>'name', '') <> '' as draft_has_captain_name,
+           coalesce(coalesce(draft, live)->'captain'->>'photoUrl', '') <> '' as draft_has_captain_photo,
+           left(coalesce(coalesce(draft, live)->'captain'->>'photoUrl', ''), 12) as photo_url_start,
+           jsonb_array_length(coalesce(draft->'pickups', live->'pickups', '[]'::jsonb)) as pickups,
+           pg_column_size(draft) as draft_bytes, updated_at
+    from trips where slug like 'kedarkantha%'" || true
+  db_sql -At -F ' ' -c "select key, status, published_at from trip_versions where trip_slug like 'kedarkantha%' order by version" || true
+  log "App errors, last 6 hours (masked, first 160 characters)"
+  docker logs --since 6h yaadigo-app 2>&1 \
+    | grep -E -A4 '⨯|Error|error|Unhandled|FATAL|413|Payload' \
+    | sed -E 's/[[:alnum:]._%+-]+@[[:alnum:].-]+/<email>/g; s/[0-9]{6,}/<n>/g' | cut -c1-160 | tail -80 || true
+}
+
+# Can a phone install the apps? Headers of the manifests, icons and service
+# worker as the public site serves them, and the manifest link each app's
+# sign-in page carries. Public URLs only, nothing private.
+app_install_check() {
+  log "App install check"
+  local base="https://yaadigo.com" p
+  for p in /manifest.webmanifest /admin/manifest.webmanifest /partner/manifest.webmanifest /sw.js /offline \
+           /brand/icon-192.png /brand/icon-512.png /brand/icon-maskable-512.png; do
+    printf '%s  ' "$p"
+    curl -s -o /dev/null -w '%{http_code} %{content_type} %{size_download}B\n' --max-time 15 "$base$p" || echo "curl failed"
+  done
+  for p in /admin/manifest.webmanifest /partner/manifest.webmanifest; do
+    echo "$p:"; curl -s --max-time 15 "$base$p" | head -c 400; echo
+  done
+  for p in /admin/login /partner/login /admin; do
+    printf '%s manifest link: ' "$p"
+    curl -sL --max-time 15 "$base$p" | grep -o '<link rel="manifest"[^>]*>' | head -3 | tr '\n' ' '; echo
+  done
+  # Counts only: how many phones have alerts on, staff and partners.
+  printf 'phones with alerts: '
+  db_sql -A -t -c "select coalesce(string_agg(k || '=' || n, ' '), 'none') from (
+      select case when data->>'userId' like 'agent:%' then 'partner' else 'staff' end k, count(*) n
+      from documents where collection = 'pushSubscriptions' group by 1) t" || true
+  printf 'push keys made: '
+  db_sql -A -t -c "select count(*) from documents where collection = 'siteSettings' and data->>'key' = 'vapid' and data ? 'publicKey'" || true
+  printf 'sw.js cache headers: '; curl -sI --max-time 15 "$base/sw.js" | grep -i -E '^(cache-control|service-worker-allowed)' | tr -d '\r' | tr '\n' ' '; echo
+}
+
+# Read-only export of one travel-site account's published trips (marketing
+# content only: no leads, customers or user details) from the travel sites'
+# MySQL, for importing as YaadiGo customised trips. Printed gzipped+base64
+# between markers. Set TRAVEL_EXPORT_USER to the account id.
+travel_trips_export() {
+  local db
+  db="$(docker ps --format '{{.Names}}' | grep -E '^travel-backend-db' | head -1)"
+  [ -n "$db" ] || { echo "travel db container not found"; return 0; }
+  log "Travel sites: accounts and trip counts"
+  docker exec "$db" sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N travelcrm -e "SELECT u.id, u.website, COUNT(t.id), SUM(t.is_published) FROM users u JOIN trips t ON t.user_id = u.id GROUP BY u.id, u.website"' 2>/dev/null || true
+  log "Travel sites: trip export for account ${TRAVEL_EXPORT_USER:-4}"
+  echo "===TRAVEL-EXPORT-BEGIN==="
+  docker exec -e U="${TRAVEL_EXPORT_USER:-4}" "$db" sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N --raw travelcrm -e "
+    SET SESSION group_concat_max_len = 1000000;
+    SELECT JSON_OBJECT(
+      \"id\", t.id, \"title\", t.title, \"slug\", t.slug, \"overview\", t.overview,
+      \"destination\", d.title, \"destinationType\", t.destination_type, \"themes\", t.themes,
+      \"categoryId\", t.category_id, \"hotelCategory\", t.hotel_category,
+      \"pickup\", t.pickup_location, \"drop\", t.drop_location, \"days\", t.days, \"nights\", t.nights,
+      \"pricingModel\", t.pricing_model, \"highlights\", t.highlights, \"inclusions\", t.inclusions,
+      \"exclusions\", t.exclusions, \"heroImage\", t.hero_image, \"gallery\", t.gallery_images,
+      \"faqs\", t.faqs, \"metaTitle\", t.meta_title, \"metaDescription\", t.meta_description,
+      \"order\", t.display_order, \"published\", t.is_published,
+      \"pricing\", (SELECT p.data FROM trip_pricing p WHERE p.trip_id = t.id ORDER BY p.id DESC LIMIT 1),
+      \"media\", (SELECT JSON_OBJECT(\"hero\", m.hero_image_url, \"thumb\", m.thumbnail_url, \"gallery\", m.gallery_urls) FROM trip_media m WHERE m.trip_id = t.id ORDER BY m.id DESC LIMIT 1),
+      \"days_\", (SELECT JSON_ARRAYAGG(JSON_OBJECT(\"day\", i.day_number, \"title\", i.title, \"detail\", i.description, \"hotel\", i.hotel_name, \"meals\", i.meal_plan, \"activities\", i.activities)) FROM itineraries i WHERE i.trip_id = t.id)
+    ) FROM trips t LEFT JOIN destinations d ON d.id = t.destination_id
+    WHERE t.user_id = $U AND t.is_published = 1 ORDER BY t.display_order, t.id"' 2>/dev/null | gzip -9 | base64 -w 0
+  echo
+  echo "===TRAVEL-EXPORT-END==="
 }
 
 write_env() {
@@ -198,6 +296,8 @@ app() {
   compose build migrate
   compose run --rm migrate
 
+  purge_leads_once
+
   log "Build"
   compose build app
 
@@ -215,7 +315,7 @@ app() {
   # src/app/api/cron/maintenance. The secret is read inside the container.
   docker exec yaadigo-app node -e '
     fetch("http://127.0.0.1:3000/api/cron/maintenance", { headers: { authorization: "Bearer " + process.env.CRON_SECRET } })
-      .then(async (r) => { const b = await r.json(); console.log(r.status, JSON.stringify({ moved: b.trips?.moved?.length, skipped: b.trips?.skipped?.length, failed: b.trips?.failed ?? b.message })); process.exitCode = r.ok ? 0 : 1; })
+      .then(async (r) => { const b = await r.json(); console.log(r.status, JSON.stringify({ moved: b.trips?.moved?.length, skipped: b.trips?.skipped?.length, failed: b.trips?.failed ?? b.message, vendorCreated: b.vendor?.created, vendorTopped: b.vendor?.topped?.length, vendorFailed: b.vendor?.failed, customCreated: b.custom?.created, customFailed: b.custom?.failed }));  process.exitCode = r.ok ? 0 : 1; })
       .catch((e) => { console.log("maintenance failed:", e.message); process.exitCode = 1; });
   ' || echo "Maintenance did not complete: check docker logs yaadigo-app"
 
@@ -294,6 +394,117 @@ offsite() {
   # Keep the same number of days off the server as on it.
   rclone delete --min-age "${KEEP_DAYS}d" "$BACKUP_REMOTE"
   echo "off-server copy: sent to $BACKUP_REMOTE"
+}
+
+# ---- Test-data clean-up (Dec 2026) ----------------------------------------
+# This repository and its Actions logs are PUBLIC, so the lead list is printed
+# only encrypted to a one-off certificate whose private key never leaves the
+# operator's machine. Counts are printed in the clear.
+REPORT_CERT='-----BEGIN CERTIFICATE-----
+MIIEEzCCAnugAwIBAgIULTrjqLBG0375tyw+Yh27g3kDKnMwDQYJKoZIhvcNAQEL
+BQAwGTEXMBUGA1UEAwwOeWFhZGlnby1yZXBvcnQwHhcNMjYxMjE4MDczODIwWhcN
+MjYxMjIxMDczODIwWjAZMRcwFQYDVQQDDA55YWFkaWdvLXJlcG9ydDCCAaIwDQYJ
+KoZIhvcNAQEBBQADggGPADCCAYoCggGBAOaJADGcGFn0sulyGlcs7UGrMm2WQQ+8
+vyBolWFbB8BXVdxByielMTp/UTpq0+tmPqy1qxvoGMMzGvzmwKa+JNQ7U81bjxn9
+HXDje7TpblNUTthRA+GQ9JVCuFnbKxrKnpdoDaRhELhRP6keOztoJfniuvtvUg64
+P8xxARezAj/LS/WlOMkwsyWPqitOVUDnGJtkxJaygffL+GlgHJ3ZRL8QKMUGX9ky
+i1AfOZ1164Qcqrq/xcM/fMVenhjHeoVdFXdG1vYe1HlW4w7TUOuIZJsjXcGVSZth
+f/h3yCCjYAQkJMF3Zyea5fqDcZoWHL+9oGS3rOD9+fWtsSg87wB7OxeOz4pDbYFr
+Op5L0naxU+u06SB0o8TvKXYWDbYtENm4BXDTwWD93CR9aQ55sB9PR+AKMgSGS5lY
+g7R+9273V+QcsPwWmkea+ynwhevFJGjKgsfmv6DklmUfc6RwqA1NjwUucuQ24K3R
+fIt/H9T72+URncCsBdNUTA25p+4OzbeVRwIDAQABo1MwUTAdBgNVHQ4EFgQULitx
+z4SSjxSVgA8G37HyIFJoFXkwHwYDVR0jBBgwFoAULitxz4SSjxSVgA8G37HyIFJo
+FXkwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAWOH0vH6MO3DX
+0BZiFxbtX2OTbkF5n8WW0yaM7Sav2SkofHzL3wL39r1AlsK81oolkvtPZdoeHoFE
+rHEZffLAhoI9np2564ckUtyLSNWGJR3NR+wSYBpA+AfcDodfedW2XF7KAvIppFuM
+G7n6tPzsm4Te/ayU+m1ctfFpqWLGEv7u1GalKvMrQhW7gkFf/UmdpRHuk1dijaoV
+BOmuxPAry4pjeZXRIvoONrm4BRDf0jdzGX1VmzW8Dm713ILY4EHEHjBBpg2bj9Zt
+gPnFR+B17tx/StfsBvrkrRJf29ehzGtwCdJctr1NUVRp4IQl1jpxz81+pe8hXaqk
+N76kh1+Nkn01xcwIVGbn/1CSqzgvE1Og/Lo3nhBg0XLM5LaQoK/+uxFzEIFadbOR
+VHt712uIhU4WTbssWyhP1NNlLwN0lPtrV6iU4iMmdZ/qj+MOEAFcQhAbuJ9VwRgM
+grke+epP72pORO08qcdg0K/HwFmNS9UnMD6slnlYlkWZnFL2wj+4
+-----END CERTIFICATE-----'
+
+db_sql() { docker exec -i yaadigo-db psql -U yaadigo -d yaadigo -v ON_ERROR_STOP=1 "$@"; }
+
+crm_counts() {
+  db_sql -At -F ' ' -c "
+    select 'leads', count(*) from leads
+    union all select 'quotations', count(*) from quotations
+    union all select 'bookings_from_leads', count(*) from bookings where lead_id is not null
+    union all select 'bookings_without_lead', count(*) from bookings where lead_id is null
+    union all select 'payments', count(*) from payments
+    union all select 'invoices', count(*) from invoices
+    union all select 'customers', count(*) from customers
+    union all select 'lead_listings', count(*) from lead_listings
+    union all select 'events_with_lead', count(*) from events where lead_id is not null
+    union all select 'outbox_with_lead', count(*) from outbox where lead_id is not null"
+}
+
+leads_report() {
+  log "CRM counts"
+  crm_counts
+  log "Leads and bookings (encrypted; decrypt with the operator's key)"
+  local cert; cert="$(mktemp)"; printf '%s\n' "$REPORT_CERT" > "$cert"
+  db_sql -A -F '|' -c "
+    select 'LEAD', id, received_at, source, status, name, phone, email, destination,
+           left(regexp_replace(coalesce(message, ''), '\s+', ' ', 'g'), 80), (visit_id is not null)
+    from leads order by received_at" -c "
+    select 'BOOKING', id, created_at, lead_id, departure_id, status, name, phone, email, seats_held
+    from bookings order by created_at" \
+    | openssl cms -encrypt -binary -aes256 -outform PEM "$cert"
+  rm -f "$cert"
+}
+
+# Leads to keep, by id (ids only, never names). Empty = delete every lead.
+KEEP_LEADS=""
+# The workflow's stage list can't be changed from here, so the one-off purge
+# runs inside the next "app" deploy when this is set, once (marker file).
+PURGE_LEADS_ONCE=""
+PURGE_MARKER="/root/yaadigo-leads-purged"
+
+purge_leads_once() {
+  [ -n "$PURGE_LEADS_ONCE" ] || return 0
+  if [ -e "$PURGE_MARKER-$PURGE_LEADS_ONCE" ]; then
+    echo "Test leads already purged ($PURGE_LEADS_ONCE)."
+    return 0
+  fi
+  purge_leads
+  date -u > "$PURGE_MARKER-$PURGE_LEADS_ONCE"
+}
+
+purge_leads() {
+  log "Backup first"
+  backup
+  log "Before"
+  crm_counts
+  local keep="''"
+  local k; for k in $KEEP_LEADS; do keep="$keep,'$k'"; done
+  log "Deleting leads and everything made from them"
+  db_sql -c "
+begin;
+create temp table gone_leads on commit drop as select id from leads where id not in ($keep);
+create temp table gone_bookings on commit drop as select id, departure_id, seats_held from bookings where lead_id in (select id from gone_leads);
+-- Seats those bookings held go back on sale.
+update departures d set seats_left = least(d.seats_total, d.seats_left + g.seats)
+  from (select departure_id, sum(seats_held) seats from gone_bookings where departure_id is not null and seats_held > 0 group by departure_id) g
+  where d.id = g.departure_id;
+update seat_holds set status = 'released'
+  where status = 'active' and (lead_id in (select id from gone_leads) or booking_id in (select id from gone_bookings));
+delete from credit_notes where invoice_id in (select id from invoices where booking_id in (select id from gone_bookings));
+delete from invoices where booking_id in (select id from gone_bookings);
+delete from ledger_entries where booking_id in (select id from gone_bookings);
+delete from lead_purchases where listing_id in (select id from lead_listings where lead_id in (select id from gone_leads));
+delete from lead_listings where lead_id in (select id from gone_leads);
+delete from events where lead_id in (select id from gone_leads) or booking_id in (select id from gone_bookings);
+delete from outbox where lead_id in (select id from gone_leads) or booking_id in (select id from gone_bookings);
+delete from notifications where lead_id in (select id from gone_leads) or booking_id in (select id from gone_bookings);
+delete from bookings where id in (select id from gone_bookings);
+delete from leads where id in (select id from gone_leads);
+delete from customers c where not exists (select 1 from leads l where l.customer_id = c.id);
+commit;"
+  log "After"
+  crm_counts
 }
 
 # Restores the newest dump into a scratch database and compares every table's

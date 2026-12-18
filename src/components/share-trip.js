@@ -17,7 +17,7 @@ export default function ShareTrip({ path, title, price, refCode = null, tone = "
   const [copied, setCopied] = useState(false);
 
   const link = (medium) => {
-    const url = new URL(path, typeof window === "undefined" ? "https://www.yaadigo.com" : window.location.origin);
+    const url = new URL(path, typeof window === "undefined" ? "https://yaadigo.com" : window.location.origin);
     url.searchParams.set("utm_source", "share");
     url.searchParams.set("utm_medium", medium);
     if (refCode) url.searchParams.set("ref", refCode);

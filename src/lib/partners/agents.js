@@ -4,6 +4,8 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { requireDb } from "@/db";
+import { AGENT_NEWS, agentNewsHref } from "@/lib/partners/view";
+import { PAPER_MAX_EDGE, PAPER_QUALITY, compressImage } from "@/lib/image-compress";
 import { agentActivity, agentDocuments, agents, tripAgents, trips } from "@/db/schema";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/cms/users";
 import {
@@ -77,6 +79,16 @@ export function publicAgent(agent) {
 
 export async function logActivity(db, agentId, type, { actorName = null, tripSlug = null, note = null } = {}) {
   await db.insert(agentActivity).values({ agentId, type, actorName, tripSlug, note });
+  // News for the agent also goes to their phone, if they turned alerts on.
+  // Loaded lazily and never awaited: a push problem must not touch the change.
+  const news = AGENT_NEWS[type];
+  if (news) {
+    import("@/lib/crm/push")
+      .then(({ pushToUser, agentPushId }) =>
+        pushToUser(agentPushId(agentId), { title: news.title, body: note ? String(note).slice(0, 180) : "", href: agentNewsHref(type) })
+      )
+      .catch(() => {});
+  }
 }
 
 const docColumns = {
@@ -286,11 +298,22 @@ export async function addDocument(agentId, { kind, fileName, mime, bytes, expire
     .where(eq(agentDocuments.agentId, agentId));
   if (count >= MAX_DOCUMENTS) throw new PartnerError("That's the most papers one account can hold. Ask us to clear old ones.");
 
-  const safeName = String(fileName ?? "document").replace(/[^\w.\- ]+/g, "_").slice(0, 120) || "document";
+  let safeName = String(fileName ?? "document").replace(/[^\w.\- ]+/g, "_").slice(0, 120) || "document";
+  // A photo of a paper is shrunk like every other photo, with more detail
+  // kept so the text stays readable. PDFs are stored as sent.
+  let stored = buffer;
+  let storedMime = mime;
+  if (mime.startsWith("image/")) {
+    const small = await compressImage(buffer, { maxEdge: PAPER_MAX_EDGE, quality: PAPER_QUALITY }).catch(() => null);
+    if (!small) throw new PartnerError("That photo couldn't be read. Upload a JPEG, PNG or PDF.");
+    stored = small.bytes;
+    storedMime = small.type;
+    safeName = safeName.replace(/\.(jpe?g|png|webp)$/i, "") + ".webp";
+  }
   return db.transaction(async (tx) => {
     const [doc] = await tx
       .insert(agentDocuments)
-      .values({ agentId, kind, fileName: safeName, mime, sizeBytes: buffer.length, data: buffer, expiresOn })
+      .values({ agentId, kind, fileName: safeName, mime: storedMime, sizeBytes: stored.length, data: stored, expiresOn })
       .returning(docColumns);
     await logActivity(tx, agentId, "document.uploaded", { actorName: agent.contactName, note: kind });
     return doc;

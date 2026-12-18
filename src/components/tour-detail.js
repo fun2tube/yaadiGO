@@ -6,6 +6,8 @@ import { SeatsNote } from "@/components/site/nudges";
 import { track } from "@/lib/analytics/track";
 import { useEffect, useState } from "react";
 import TicketBooking from "./booking/ticket-booking";
+import TripCaptainCard from "./booking/trip-captain-card";
+import { captainFor } from "@/lib/trip-captain";
 import Ticket from "./site/ticket";
 import { slimTrip } from "@/lib/site/slim-trips";
 import Img from "./img";
@@ -99,6 +101,15 @@ export default function TourDetail({ tour, related, seatsNote = null }) {
 
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 pb-32 pt-6 sm:px-6 lg:flex-row lg:items-start lg:gap-12 lg:pb-16">
         <div className="min-w-0 flex-1">
+          {(() => {
+            const next = tour.departures?.find((d) => d.seatsLeft > 0) ?? tour.departures?.[0];
+            const captain = captainFor(tour, next);
+            return captain ? (
+              <section className="mb-8">
+                <TripCaptainCard captain={captain} />
+              </section>
+            ) : null;
+          })()}
           <section>
             <h2 className="font-display text-[24px] font-extrabold text-[#00390a]">
               Day by day

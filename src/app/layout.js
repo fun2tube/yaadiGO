@@ -1,3 +1,5 @@
+import { openingHoursSchema } from "@/lib/seo/opening-hours";
+import "./fonts.css";
 import "./globals.css";
 import ConciergeProvider from "@/components/concierge/concierge-provider";
 import PublicChrome from "@/components/public-chrome";
@@ -8,17 +10,12 @@ import { describeStorage } from "@/lib/cms/store";
 import TrackingTags from "@/components/tracking-tags";
 import { ExitNudge } from "@/components/site/nudges";
 import { siteCoupons } from "@/lib/offers";
-import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME } from "@/lib/site";
+import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME, OFFICES } from "@/lib/site";
 import { getSiteSettings } from "@/lib/cms/site-settings";
 import { contactFrom, socialLinks } from "@/lib/site-settings-shared";
 
-// Fonts are loaded via a standard Google Fonts <link> (fetched by the
-// browser) rather than next/font/google, because next/font's build-time
-// self-hosting needs to reach fonts.googleapis.com from the server during
-// `next build`/`next dev`, which this sandbox's network policy blocks.
-// Once this deploys somewhere with normal build-time internet access (e.g.
-// Vercel), swap this for next/font/google — same family, self-hosted,
-// no layout shift, no third-party request from the visitor's browser.
+// Fonts are self-hosted from public/fonts (see app/fonts.css): no request to
+// Google on page load. Not preloaded: on trip pages the cover photo matters more.
 
 export const viewport = {
   width: "device-width",
@@ -103,7 +100,40 @@ function organizationSchema(settings) {
           },
         }
       : {}),
+    // The second office, so search engines and AI answers know both places.
+    location: OFFICES.slice(1).map((o) => ({
+      "@type": "Place",
+      name: `${SITE_NAME} ${o.label.toLowerCase()}`,
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: o.street,
+        addressLocality: o.locality,
+        addressRegion: o.region,
+        postalCode: o.postalCode,
+        addressCountry: o.country,
+      },
+    })),
     ...(b.gstin ? { taxID: b.gstin } : {}),
+    ...(openingHoursSchema(b.hours) ? { openingHoursSpecification: openingHoursSchema(b.hours) } : {}),
+    ...(contact.phoneHref || contact.email
+      ? {
+          contactPoint: [
+            {
+              "@type": "ContactPoint",
+              contactType: "customer service",
+              ...(contact.phoneHref ? { telephone: contact.phoneHref } : {}),
+              ...(contact.email ? { email: contact.email } : {}),
+              areaServed: "IN",
+              availableLanguage: ["en", "hi"],
+            },
+            ...(contact.phone2Href
+              ? [{ "@type": "ContactPoint", contactType: "sales", telephone: contact.phone2Href, areaServed: "IN", availableLanguage: ["en", "hi"] }]
+              : []),
+          ],
+        }
+      : {}),
+    foundingDate: "2018",
+    priceRange: "₹₹",
     areaServed: "IN",
     sameAs: socialLinks(settings).map((s) => s.url),
   };
@@ -135,15 +165,6 @@ export default async function RootLayout({ children }) {
   return (
     <html lang="en" className="h-full antialiased">
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font -- this
-            rule targets the Pages Router's per-page _document.js; here it's
-            in the App Router's ROOT layout, so it already applies site-wide */}
-        <link
-          href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..800&family=JetBrains+Mono:wght@400;500;600&family=Public+Sans:wght@400..800&display=swap"
-          rel="stylesheet"
-        />
         {/* Without JavaScript the Reveal observer never runs, and every
             [data-reveal] element — most headings, photos and copy — would
             stay at its hidden pre-reveal state for good. Show them all. */}

@@ -102,6 +102,17 @@ function DepartureRow({ departure, onChange, onRemove }) {
         </label>
       </div>
 
+      <label className="mt-2 flex flex-col gap-1">
+        <span className={fieldLabel}>Trip Captain on this date</span>
+        <input
+          value={departure.captainName ?? ""}
+          maxLength={60}
+          placeholder="Same as the trip's captain"
+          onChange={(e) => onChange({ captainName: e.target.value })}
+          className={fieldInput}
+        />
+      </label>
+
       {departure.status && (
         <p className="mt-2 text-[12px] text-paper-text-muted">
           <span className="font-semibold text-paper-text">{departure.seatsLeft ?? 0} left</span> ·{" "}
@@ -121,6 +132,7 @@ const editable = (d) => ({
   capacity: Number(d.capacity),
   minToRun: Number(d.minToRun ?? 0),
   cutoffDays: Number(d.cutoffDays ?? CUTOFF_DAYS_DEFAULT),
+  captainName: String(d.captainName ?? "").trim(),
 });
 
 /**

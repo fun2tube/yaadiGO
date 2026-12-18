@@ -7,10 +7,15 @@ import WaitlistForm from "@/components/booking/waitlist-form";
 import OnlineCheckout from "@/components/booking/online-checkout";
 import { sellsOnline } from "@/lib/marketplace/checkout-shared";
 import { formatDepartureRange, quoteBooking, sharingFor } from "@/lib/tours";
+import { captainFor } from "@/lib/trip-captain";
+import TripCaptainCard from "@/components/booking/trip-captain-card";
+
+const slotsWord = (n) => (n === 1 ? "1 slot" : `${n} slots`);
 
 /**
- * Booking, the way people already book a bus or a film: pick a date from a
- * strip, tap seats for your group, see the price the whole time, lock it.
+ * Booking in three steps: pick a date from a strip, say how many are coming,
+ * see the price the whole time, lock it. We show slots (places left on the
+ * batch), never a seat map: nobody can promise where anyone sits.
  * Three steps, one bar at the bottom of the phone that always says what you
  * pay and what comes next.
  *
@@ -21,7 +26,7 @@ import { formatDepartureRange, quoteBooking, sharingFor } from "@/lib/tours";
  */
 
 const rupees = (n) => `₹${Math.round(n).toLocaleString("en-IN")}`;
-const STEPS = ["Date", "Seats", "Lock"];
+const STEPS = ["Date", "Travellers", "Lock"];
 
 const dayParts = (iso) => {
   const d = new Date(`${iso}T00:00:00`);
@@ -31,30 +36,6 @@ const dayParts = (iso) => {
     mon: d.toLocaleDateString("en-IN", { month: "short" }),
   };
 };
-
-/** Seat count of a batch: its capacity, else the top of "10–16 travellers". */
-function batchSize(tour, d) {
-  if (Number.isFinite(d.capacity) && d.capacity > 0) return d.capacity;
-  const nums = String(tour.groupSize || "").match(/\d+/g)?.map(Number) ?? [];
-  return Math.max(d.seatsLeft, ...nums, 0) || Math.max(d.seatsLeft, 1);
-}
-
-/**
- * Which seats show as taken. Only the COUNT is real (capacity − seats left);
- * where they sit is a stable shuffle per batch so the map looks like a map
- * and doesn't jump around between visits. The note under it says so.
- */
-function takenSeats(id, total, taken) {
-  let h = 0;
-  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const order = Array.from({ length: total }, (_, i) => i);
-  for (let i = total - 1; i > 0; i--) {
-    h = (h * 1103515245 + 12345) >>> 0;
-    const j = h % (i + 1);
-    [order[i], order[j]] = [order[j], order[i]];
-  }
-  return new Set(order.slice(0, Math.max(0, taken)));
-}
 
 function StepBar({ step, onPick }) {
   return (
@@ -106,7 +87,7 @@ function Flow({ tour, shown }) {
 
   const [step, setStep] = useState(0);
   const [departureId, setDepartureId] = useState(cheapest.id);
-  const [picked, setPicked] = useState([]);
+  const [count, setCount] = useState(2);
   const [sharingId, setSharingId] = useState(tour.sharing[0].id);
   const [pickupId, setPickupId] = useState(tour.pickups[0].id);
   const [shareNote, setShareNote] = useState("");
@@ -125,22 +106,15 @@ function Flow({ tour, shown }) {
   const departure = shown.find((d) => d.id === departureId) ?? cheapest;
   const soldOut = !(departure.bookable ?? departure.status !== "soldout");
   const online = sellsOnline(departure);
-  const total = batchSize(tour, departure);
-  const taken = useMemo(
-    () => takenSeats(departure.id, total, total - Math.max(0, departure.seatsLeft)),
-    [departure.id, total, departure.seatsLeft]
-  );
-  const travellers = Math.max(1, picked.length);
+  // At most 10 in one go, and never more than the batch has left.
+  const maxGroup = Math.max(1, Math.min(10, departure.seatsLeft));
+  const travellers = Math.min(Math.max(1, count), maxGroup);
+  const captain = captainFor(tour, departure);
   const sharingOptions = sharingFor(tour, departure);
   const sharingChoice = sharingOptions.some((o) => o.id === sharingId) ? sharingId : sharingOptions[0].id;
   const quote = quoteBooking({ tour, departure, sharingId: sharingChoice, pickupId, travellers });
 
-  const chooseDate = (id) => {
-    setDepartureId(id);
-    setPicked([]);
-  };
-  const toggleSeat = (i) =>
-    setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : p.length >= Math.min(10, departure.seatsLeft) ? p : [...p, i]));
+  const chooseDate = (id) => setDepartureId(id);
 
   const go = (n) => {
     setStep(n);
@@ -167,7 +141,7 @@ function Flow({ tour, shown }) {
     return (
       <div id="book" className="scroll-mt-20 overflow-hidden rounded-[28px] bg-[#0b6b25] text-white">
         <div className="p-6">
-          <p className="text-[12px] font-bold uppercase tracking-widest text-[#ffb21f]">Seats requested</p>
+          <p className="text-[12px] font-bold uppercase tracking-widest text-[#ffb21f]">Slots requested</p>
           <p className="mt-1 font-display text-[28px] font-extrabold leading-tight">You&apos;re on the list.</p>
           <p className="mt-2 text-[14px] text-white/85">
             A travel expert confirms the batch has room and sends a payment link for {rupees(quote.advance)}. Nothing is
@@ -180,7 +154,7 @@ function Flow({ tour, shown }) {
           <dl className="grid grid-cols-3 gap-3 text-[12px]">
             <div><dt className="text-white/60">Trip</dt><dd className="font-bold">{tour.title}</dd></div>
             <div><dt className="text-white/60">Date</dt><dd className="font-bold">{formatDepartureRange(departure)}</dd></div>
-            <div><dt className="text-white/60">Seats</dt><dd className="font-bold">{travellers}</dd></div>
+            <div><dt className="text-white/60">Travellers</dt><dd className="font-bold">{travellers}</dd></div>
           </dl>
         </div>
       </div>
@@ -189,10 +163,10 @@ function Flow({ tour, shown }) {
 
   const errors = state.errors ?? {};
   const cta =
-    soldOut ? null : step === 0 ? "Pick seats" : step === 1 ? (picked.length ? "Lock my seats" : "Tap a seat") : online ? null : pending ? "Locking…" : `Lock ${travellers === 1 ? "my seat" : `${travellers} seats`}`;
+    soldOut ? null : step === 0 ? "Next" : step === 1 ? `Book ${slotsWord(travellers)}` : online ? null : pending ? "Locking…" : `Lock ${slotsWord(travellers)}`;
   const onCta = () => {
     if (step === 0) go(1);
-    else if (step === 1 && picked.length) go(2);
+    else if (step === 1) go(2);
   };
 
   return (
@@ -240,7 +214,7 @@ function Flow({ tour, shown }) {
             </div>
             <p className="mt-3 text-[13.5px] text-[#4d5a51]">
               <span className="font-semibold text-[#13221a]">{formatDepartureRange(departure)}</span>
-              {soldOut ? " · this batch is full" : ` · ${departure.seatsLeft} seats left`}
+              {soldOut ? " · this batch is full" : ` · ${slotsWord(departure.seatsLeft)} left`}
               {departure.guaranteed ? " · Guaranteed to run" : ""}
             </p>
             <p className="mt-1 flex items-center gap-3 text-[11.5px] text-[#677169]">
@@ -248,6 +222,11 @@ function Flow({ tour, shown }) {
               <span className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-full bg-[#ffb21f]" />Filling</span>
               <span className="flex items-center gap-1"><span className="h-1.5 w-3 rounded-full bg-[#b3160b]" />Last few</span>
             </p>
+            {captain && !soldOut && (
+              <div className="mt-3">
+                <TripCaptainCard captain={captain} compact />
+              </div>
+            )}
             {soldOut && (
               <div className="mt-4">
                 <WaitlistForm
@@ -255,7 +234,7 @@ function Flow({ tour, shown }) {
                   departure={departure}
                   travellers={2}
                   heading="This batch is full"
-                  body="Pick another date above, or join the waitlist. If a seat opens, we call you first."
+                  body="Pick another date above, or join the waitlist. If a slot opens, we call you first."
                 />
               </div>
             )}
@@ -265,50 +244,45 @@ function Flow({ tour, shown }) {
         {step === 1 && (
           <section>
             <div className="flex items-baseline justify-between gap-3">
-              <h2 className="font-display text-[22px] font-extrabold text-[#00390a]">Tap seats for your group</h2>
-              <span className="text-[12.5px] font-semibold text-[#4d5a51]">{departure.seatsLeft} open</span>
+              <h2 className="font-display text-[22px] font-extrabold text-[#00390a]">How many are coming?</h2>
+              <span className="text-[12.5px] font-semibold text-[#4d5a51]">{slotsWord(departure.seatsLeft)} left</span>
             </div>
-            <div className="mx-auto mt-4 max-w-[300px] rounded-[24px] bg-[#f7f5ef] p-4">
-              <div className="mb-3 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-[#677169]">
-                <span>Front</span>
-                <span className="rounded-full bg-white px-2 py-0.5 ring-1 ring-[#00390a]/10">Your trip lead</span>
+            <div className="mt-4 flex items-center justify-between rounded-[20px] bg-[#f7f5ef] px-4 py-3">
+              <div>
+                <p className="font-display text-[30px] font-extrabold leading-none text-[#00390a]">{travellers}</p>
+                <p className="mt-0.5 text-[12px] font-semibold text-[#4d5a51]">{travellers === 1 ? "traveller" : "travellers"}</p>
               </div>
-              <div className="grid grid-cols-[1fr_1fr_14px_1fr_1fr] gap-2">
-                {Array.from({ length: total }, (_, i) => {
-                  const isTaken = taken.has(i);
-                  const on = picked.includes(i);
-                  const seat = (
-                    <button
-                      key={i}
-                      type="button"
-                      disabled={isTaken}
-                      onClick={() => toggleSeat(i)}
-                      aria-label={isTaken ? "Taken" : on ? "Your seat, tap to remove" : "Open seat"}
-                      aria-pressed={on}
-                      className={`relative aspect-square rounded-t-[12px] rounded-b-[6px] border-b-4 transition-transform active:scale-90 ${
-                        isTaken
-                          ? "border-[#00390a]/15 bg-[#00390a]/10"
-                          : on
-                            ? "border-[#c98500] bg-[#ffb21f]"
-                            : "border-[#0b6b25]/40 bg-white ring-1 ring-[#0b6b25]/40 hover:bg-[#e3f3e6]"
-                      }`}
-                    >
-                      {on && <span className="text-[13px] font-extrabold text-[#00390a]">{picked.indexOf(i) + 1}</span>}
-                    </button>
-                  );
-                  // An aisle after every second seat, like a coach.
-                  return i % 4 === 2 ? [<span key={`aisle-${i}`} />, seat] : seat;
-                })}
-              </div>
-              <div className="mt-3 flex justify-center gap-3 text-[11px] text-[#4d5a51]">
-                <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-white ring-1 ring-[#0b6b25]/40" />Open</span>
-                <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-[#ffb21f]" />Yours</span>
-                <span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-[#00390a]/10" />Taken</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCount(Math.max(1, travellers - 1))}
+                  disabled={travellers <= 1}
+                  aria-label="One fewer traveller"
+                  className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[24px] font-bold text-[#00390a] ring-1 ring-[#00390a]/15 active:scale-90 disabled:opacity-40"
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCount(Math.min(maxGroup, travellers + 1))}
+                  disabled={travellers >= maxGroup}
+                  aria-label="One more traveller"
+                  className="flex h-12 w-12 items-center justify-center rounded-full bg-[#0b6b25] text-[24px] font-bold text-white active:scale-90 disabled:opacity-40"
+                >
+                  +
+                </button>
               </div>
             </div>
-            <p className="mt-2 text-center text-[11.5px] text-[#677169]">
-              Seats count your group. Where you sit on the trip is sorted on day one.
+            <p className="mt-2 text-[11.5px] text-[#677169]">
+              {travellers >= maxGroup && departure.seatsLeft > 10
+                ? "Booking more than 10? Send us an enquiry and we'll plan it as a group."
+                : "Each traveller takes one slot. Seating on the trip is sorted on day one."}
             </p>
+            {captain && (
+              <div className="mt-4">
+                <TripCaptainCard captain={captain} compact />
+              </div>
+            )}
 
             <h3 className="mt-5 text-[12px] font-bold uppercase tracking-wide text-[#4d5a51]">Room</h3>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -355,7 +329,7 @@ function Flow({ tour, shown }) {
             <div className="relative mt-3 overflow-hidden rounded-[20px] bg-[#fff7e6] p-4">
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px]">
                 <div><dt className="text-[#8a5800]">Date</dt><dd className="font-bold text-[#13221a]">{formatDepartureRange(departure)}</dd></div>
-                <div><dt className="text-[#8a5800]">Seats</dt><dd className="font-bold text-[#13221a]">{travellers} · {quote.sharing.label}</dd></div>
+                <div><dt className="text-[#8a5800]">Travellers</dt><dd className="font-bold text-[#13221a]">{travellers} · {quote.sharing.label}</dd></div>
                 <div><dt className="text-[#8a5800]">Trip total</dt><dd className="font-bold text-[#13221a]">{rupees(quote.total)}</dd></div>
                 <div><dt className="text-[#8a5800]">Pay now</dt><dd className="font-display text-[18px] font-extrabold text-[#0b6b25]">{rupees(quote.advance)}</dd></div>
               </dl>
@@ -398,7 +372,7 @@ function Flow({ tour, shown }) {
                     `Per person: ₹${quote.perPerson.toLocaleString("en-IN")}`,
                     `Total: ₹${quote.total.toLocaleString("en-IN")}`,
                     `Advance due: ₹${quote.advance.toLocaleString("en-IN")}`,
-                    `Seats left on batch at request time: ${departure.seatsLeft}`,
+                    `Slots left on batch at request time: ${departure.seatsLeft}`,
                   ].join("\n")}
                 />
                 <div aria-hidden="true" className="absolute left-[-9999px] h-0 w-0 overflow-hidden">
@@ -418,7 +392,7 @@ function Flow({ tour, shown }) {
                 {(errors.name || errors.phone || errors.email) && (
                   <p role="alert" className="text-[12.5px] font-semibold text-[#b3160b]">{errors.name ?? errors.phone ?? errors.email}</p>
                 )}
-                <p className="text-[12px] text-[#677169]">No card now. We confirm the seats and send a payment link for {rupees(quote.advance)}.</p>
+                <p className="text-[12px] text-[#677169]">No card now. We confirm your slots and send a payment link for {rupees(quote.advance)}.</p>
               </form>
             )}
           </section>
@@ -431,7 +405,7 @@ function Flow({ tour, shown }) {
         <div className="mx-auto flex max-w-xl items-center gap-2.5">
           <div className="min-w-0 flex-1 leading-tight">
             <p className="text-[11.5px] text-[#4d5a51]">
-              {travellers} {travellers === 1 ? "seat" : "seats"} · {dayParts(departure.start).day} {dayParts(departure.start).mon}
+              {travellers} {travellers === 1 ? "traveller" : "travellers"} · {dayParts(departure.start).day} {dayParts(departure.start).mon}
             </p>
             <p className="font-display text-[19px] font-extrabold text-[#13221a]">
               {rupees(quote.total)}
@@ -457,7 +431,7 @@ function Flow({ tour, shown }) {
               type={step === 2 ? "submit" : "button"}
               form={step === 2 ? "ticket-form" : undefined}
               onClick={step === 2 ? undefined : onCta}
-              disabled={(step === 1 && !picked.length) || pending}
+              disabled={pending}
               className="h-12 flex-shrink-0 rounded-full bg-[#ffb21f] px-5 text-[14.5px] font-extrabold text-[#00390a] transition-transform active:scale-95 disabled:opacity-50"
             >
               {cta} →

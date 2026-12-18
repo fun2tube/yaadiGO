@@ -168,3 +168,20 @@ describe("runSlaChecks", () => {
     expect(result).toMatchObject({ checked: 0, nudged: 0 });
   });
 });
+
+describe("follow-up reminders", () => {
+  it("tells the owner once when their follow-up time comes", async () => {
+    const at = new Date(ist(5, 11)).toISOString();
+    store.leads.push(
+      { id: "l1", status: "contacted", ownerId: "u1", followUpAt: at, calls: [{}], createdAt: new Date(ist(1, 10)).toISOString() },
+      { id: "l2", status: "won", ownerId: "u1", followUpAt: at, calls: [{}], createdAt: new Date(ist(1, 10)).toISOString() }
+    );
+    await runSlaChecks({ now: ist(5, 10) });
+    expect(emitted.filter((e) => e.type === "lead.followup.due")).toHaveLength(0);
+    await runSlaChecks({ now: ist(5, 12) });
+    await runSlaChecks({ now: ist(5, 13) });
+    const due = emitted.filter((e) => e.type === "lead.followup.due");
+    expect(due).toHaveLength(1);
+    expect(due[0].meta).toMatchObject({ leadId: "l1", ownerId: "u1" });
+  });
+});
