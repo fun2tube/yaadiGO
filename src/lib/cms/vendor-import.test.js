@@ -86,10 +86,39 @@ describe("importVendorTrips", () => {
     expect(db.departures.some((d) => d.id === "chakrata-from-delhi-2026-12-25")).toBe(true);
 
     const again = await importVendorTrips({ today: "2026-12-18" });
-    expect(again).toEqual({ created: [], topped: [], failed: [] });
+    expect(again).toEqual({ created: [], topped: [], refreshed: [], failed: [] });
 
     const week = await importVendorTrips({ today: "2026-12-25" });
     expect(week.topped).toHaveLength(7);
     expect(week.topped[0].added).toBe(1);
+  });
+
+  it("reprices unbooked Kedarkantha batches to the trip file's price", async () => {
+    vi.resetModules();
+    const { importVendorTrips } = await import("./trip-import");
+    await importVendorTrips({ today: "2026-12-18" });
+    const doc = Object.values(db).flat().find((r) => r?.slug === "kedarkantha-trek" && Array.isArray(r.departures));
+    doc.departures[0].price = 7500; // what the first import of the brochure wrote
+    await importVendorTrips({ today: "2026-12-18" });
+    expect(doc.departures[0].price).toBe(5999);
+  });
+
+  it("refreshes trips nobody has edited, and leaves edited ones alone", async () => {
+    vi.resetModules();
+    const { importVendorTrips } = await import("./trip-import");
+    await importVendorTrips({ today: "2026-12-18" });
+    const chakrata = db.trips.find((t) => t.slug === "chakrata-from-delhi");
+    const chopta = db.trips.find((t) => t.slug === "chopta-tungnath-from-delhi");
+    chakrata.live = { ...chakrata.live, summary: "Old summary from an earlier import.", faq: [] };
+    chopta.live = { ...chopta.live, summary: "Written by staff in the admin." };
+    chopta.updatedById = "staff_1";
+    chopta.updatedByName = "Staff";
+
+    const run = await importVendorTrips({ today: "2026-12-18" });
+    expect(run.refreshed).toEqual(["chakrata-from-delhi"]);
+    const after = db.trips.find((t) => t.slug === "chakrata-from-delhi");
+    expect(after.live.summary).toMatch(/^1N \/ 2D group trip from Delhi/);
+    expect(after.live.faq.length).toBeGreaterThan(3);
+    expect(db.trips.find((t) => t.slug === "chopta-tungnath-from-delhi").live.summary).toBe("Written by staff in the admin.");
   });
 });

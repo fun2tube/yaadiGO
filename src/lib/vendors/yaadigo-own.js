@@ -46,15 +46,43 @@ function ownSharing(raw) {
 
 const text = (v) => (typeof v === "string" ? v : (v?.totalKm ?? v?.label ?? ""));
 
+const rupees = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
+const when = (raw) => raw.pickup.time.replace(/, Day 1.*$/, "");
+
+/** One or two lines an assistant can quote as-is: what, where, how long, price. */
+export function ownSummary(raw) {
+  return `Kedarkantha Trek: a ${raw.duration.label} winter snow trek to the 3,810 m (12,500 ft) summit in Uttarakhand, Dehradun to Dehradun via Sankri. Every Friday, from ${rupees(ownBasePrice(raw))} per person including GST, with meals, tents, guide and basic gear. Run by YaadiGo.`.slice(0, 400);
+}
+
+/** Questions people search and ask assistants, answered from the trip file. */
+export function ownFaq(raw) {
+  const p = pricesOf(raw);
+  const days = raw.itinerary.filter((d) => d.trekKm).map((d) => `Day ${d.day}: ${d.trekKm} km`).join(", ");
+  return [
+    { q: "How much does the Kedarkantha trek cost?", a: `${rupees(p.triple)} per person on triple sharing and ${rupees(p.double)} on double sharing, Dehradun to Dehradun, GST included.` },
+    { q: "Where does the Kedarkantha trek start?", a: `In Dehradun. Pickup is ${when(raw)} on Friday, then a drive of about 240 km (10 hours) to Sankri, the base village. Drop is back in Dehradun, ${raw.drop.time}.` },
+    { q: "When are the departures?", a: "Every Friday. The snow season is December to April; the trek also runs April to June." },
+    { q: "How long and how difficult is the Kedarkantha trek?", a: `${raw.duration.label}, about ${raw.trekDistance.totalKm.replace(/^About /, "")} of walking over four days (${days}). It is a moderate trek, suitable for fit beginners, with a summit of 3,810 m (12,500 ft).` },
+    { q: "What is included?", a: `${raw.inclusions.join("; ")}.` },
+    { q: "What is not included?", a: `${raw.exclusions.join("; ")}; travel from your city to Dehradun.` },
+    { q: "How do I book, and can I cancel?", a: `Pay ${rupees(raw.booking.bookingAmount)} per person online to book; the rest is paid on the departure day. The booking amount is non-refundable.` },
+    { q: "What is the minimum age?", a: `${raw.minAge} years. Travellers under 18 come with a parent or guardian.` },
+    { q: "Do I need a medical certificate?", a: "No. Every traveller signs YaadiGo's online medical and fitness declaration before departure." },
+    { q: "Do I need my own trekking gear?", a: `${raw.gear.included}. ${raw.gear.extra}. Bring warm layers and trekking shoes with good grip.` },
+    { q: "Is altitude sickness a risk on Kedarkantha?", a: "The summit is not extremely high, but some people feel it if they climb fast. Drink water, go at the guide's pace and tell the trek leader early about a headache or nausea; they decide on descending." },
+  ];
+}
+
 export function ownContent(raw) {
   const place = String(raw.destination).replace(/\s*\([^)]*\)\s*$/, "");
   return TripContentSchema.parse({
-    title: raw.name,
+    title: `${raw.name} from Dehradun`,
     destination: place,
     region: "India",
     theme: "Mountains",
     duration: raw.duration.label,
-    summary: `${raw.duration.label} snow trek from Dehradun to the ${raw.altitude.replace(/^Summit about /, "")} Kedarkantha summit. Run by YaadiGo.`,
+    summary: ownSummary(raw),
+    faq: ownFaq(raw),
     coverImageId: `yg-${raw.media.images[0].file.replace(/\.webp$/, "")}`,
     highlights: [raw.altitude, text(raw.trekDistance) && `${text(raw.trekDistance)} of trekking`, raw.difficulty]
       .filter(Boolean)

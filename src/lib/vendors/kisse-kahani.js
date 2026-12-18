@@ -60,6 +60,33 @@ function pickupLine(raw) {
   return `${point.replace(/, Delhi$/, "")}, ${time.replace(/^0/, "").replace(/ \(Day 0\)$/, "")}`;
 }
 
+const rupees = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
+const listOf = (items) => items.join("; ").replace(/\.;/g, ";") + ".";
+
+/**
+ * Plain questions people search and ask assistants, each answered only from
+ * the trip file (prices as printed). Rendered on the page and marked up as
+ * FAQPage, so search engines and AI answers quote the same facts.
+ */
+export function tripFaq(raw, { place, pickup, prices }) {
+  const tiers = SHARING_KINDS.filter((k) => prices[k.id] != null)
+    .map((k) => `${rupees(prices[k.id])} on ${k.label.toLowerCase()}`)
+    .join(", ");
+  const stops = raw.itinerary
+    .filter((d) => Number(d.day) > 0 && Number(d.day) < raw.itinerary.length - 1)
+    .map((d) => d.title);
+  const faq = [
+    { q: `How much does the ${raw.name} trip from Delhi cost?`, a: `${tiers} per person, plus 5% GST.` },
+    { q: `When does the ${raw.name} trip leave Delhi, and from where?`, a: `Every Friday night. Pickup: ${pickup}.` },
+    { q: `How long is the ${raw.name} trip?`, a: `${raw.duration.label}: ${raw.duration.nights} night${raw.duration.nights > 1 ? "s" : ""} of stay, with overnight travel from and back to Delhi.` },
+    { q: `Which places does the ${raw.name} trip cover?`, a: listOf([place, ...stops].filter(Boolean)) },
+    { q: `What is included in the ${raw.name} package?`, a: listOf(raw.inclusions) },
+    { q: `What is not included?`, a: listOf(raw.exclusions) },
+    { q: "What ID do I need?", a: "A government photo ID: Aadhaar, driving licence or passport. It is checked before boarding." },
+  ];
+  return faq.map(({ q, a }) => ({ q: q.slice(0, 240), a: a.slice(0, 1200) }));
+}
+
 /** The trip as the admin's content shape, ready to publish. */
 export function tripContent(raw) {
   const prices = pricesOf(raw);
@@ -81,7 +108,8 @@ export function tripContent(raw) {
     region: "India",
     theme: raw.slug === "udaipur-mount-abu" ? "Culture" : "Mountains",
     duration: raw.duration.label,
-    summary: `${raw.duration.label} from Delhi, leaving every Friday night: ${place}. Run by our trip partner ${VENDOR.name}.`,
+    summary: `${raw.duration.label} group trip from Delhi to ${place}, leaving every Friday night. From ₹${base.toLocaleString("en-IN")} per person plus 5% GST. Run with our trip partner ${VENDOR.name}.`.slice(0, 400),
+    faq: tripFaq(raw, { place, pickup, prices }),
     coverImageId: COVER_FALLBACK[raw.slug] ?? imageId(raw.media.images[0].file),
     highlights: middle.map((d) => d.title),
     days,

@@ -1,12 +1,12 @@
 import "server-only";
 
-import { createRecord, listRecords } from "@/lib/cms/records";
+import { createRecord, listRecords, updateRecord } from "@/lib/cms/records";
 import { getDestinations, getTrips } from "@/lib/cms/catalogue";
 import { TRIPS } from "@/lib/cms/trips";
 import { contentFromPackage, contentFromTour } from "@/lib/trip-model";
 import { withTripLock } from "@/lib/cms/seats";
 import { RAW_TRIPS, VENDOR, missingBatches, siteSlug, tripContent } from "@/lib/vendors/kisse-kahani";
-import { OWN_TRIPS, ownBatches, ownContent, ownSlug } from "@/lib/vendors/yaadigo-own";
+import { OWN_TRIPS, ownBasePrice, ownBatches, ownContent, ownSlug } from "@/lib/vendors/yaadigo-own";
 
 /**
  * Move the trips that still live in code (lib/tours.js, lib/packages.js) into
@@ -86,6 +86,7 @@ export async function importVendorTrips({ today = new Date().toISOString().slice
   const existing = new Map(((await listRecords(TRIPS)) ?? []).map((r) => [r.slug, r]));
   const created = [];
   const topped = [];
+  const refreshed = [];
   const failed = [];
   const jobs = [
     ...RAW_TRIPS.map((raw) => ({ raw, slug: siteSlug(raw), own: false })),
@@ -129,12 +130,28 @@ export async function importVendorTrips({ today = new Date().toISOString().slice
         created.push(slug);
       } else if (record.status === "archived") {
         continue;
+      } else if (untouched(record)) {
+        // Nobody has saved this trip in the admin, so it is still exactly what
+        // the trip file produced: bring it up to date with the file (new
+        // summary, FAQ, prices). A trip anyone has edited is left alone.
+        const field = own ? "draft" : "live";
+        const fresh = own ? ownContent(raw) : tripContent(raw);
+        if (record[field] && JSON.stringify(record[field]) !== JSON.stringify(fresh)) {
+          await updateRecord(TRIPS, record.id, { [field]: fresh });
+          refreshed.push(slug);
+        }
       }
       let added = 0;
-      const outcome = await withTripLock(slug, async ({ departures }) => {
+      const outcome = await withTripLock(slug, async ({ departures, states }) => {
         const extra = own ? ownBatches(raw, departures, today) : missingBatches(raw, departures, today);
         added = extra.length;
-        return { departures: [...departures, ...extra] };
+        // YaadiGo's own trip: a batch nobody has booked or held takes the
+        // current price from the file; a batch with any seat taken keeps its own.
+        const price = own ? ownBasePrice(raw) : null;
+        const kept = departures.map((d, i) =>
+          own && d.price !== price && !states[i]?.booked && !states[i]?.held && d.start >= today ? { ...d, price } : d,
+        );
+        return { departures: [...kept, ...extra] };
       });
       if (!outcome.ok) throw new Error(outcome.message);
       if (added) topped.push({ slug, added });
@@ -142,5 +159,10 @@ export async function importVendorTrips({ today = new Date().toISOString().slice
       failed.push({ slug, error: String(error?.message ?? error).slice(0, 200) });
     }
   }
-  return { created, topped, failed };
+  return { created, topped, refreshed, failed };
+}
+
+/** Never saved by a person in the admin: still what the import wrote. */
+function untouched(record) {
+  return !record.updatedById && !record.updatedByName && !(record.version > 0);
 }
