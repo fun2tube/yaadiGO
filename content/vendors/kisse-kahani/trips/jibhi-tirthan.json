@@ -1,0 +1,146 @@
+{
+  "id": "kisse-kahani-jibhi-tirthan",
+  "slug": "jibhi-tirthan",
+  "vendor": {
+    "id": "kisse-kahani",
+    "name": "Kisse Kahani",
+    "brochureBrand": "Kisse Kahaniyan"
+  },
+  "status": "draft",
+  "source": {
+    "pdf": "Jibhi.pdf",
+    "extractedOn": "2026-12-18",
+    "method": "Read from the vendor brochure; prices and text as printed, nothing estimated"
+  },
+  "name": "Jibhi Tirthan",
+  "destination": "Jibhi, Jalori Pass, Serolsar Lake, Tirthan Valley (Himachal Pradesh)",
+  "region": "Himachal Pradesh, India",
+  "duration": {
+    "label": "2N / 3D",
+    "nights": 2,
+    "days": 3,
+    "travelDays": "Day 0 (overnight from Delhi) to Day 4 (reach Delhi)"
+  },
+  "departures": {
+    "pattern": "Every Friday",
+    "source": "YaadiGo-vendor agreement (not stated in the vendor PDFs)"
+  },
+  "pickup": {
+    "point": "Akshardham Metro Station, Delhi",
+    "time": "09:00 PM (Day 0)",
+    "mode": "AC Traveller / bus"
+  },
+  "drop": {
+    "point": "Delhi (exact point not stated)",
+    "time": "Around 04:00 to 06:00 AM (Day 4)"
+  },
+  "itinerary": [
+    {
+      "day": 0,
+      "title": "Delhi to Jibhi",
+      "detail": "Board the bus/Traveller at Akshardham Metro Station at 09:00 PM. Short briefing from the trip coordinator, then overnight journey to Jibhi with 2-3 halts for dinner/snacks."
+    },
+    {
+      "day": 1,
+      "title": "Jibhi local sightseeing",
+      "detail": "Reach Jibhi and check in; rest after the journey. Afternoon visit to Jibhi Waterfall and Mini Thailand. Bonfire and music night; dinner and overnight in Jibhi."
+    },
+    {
+      "day": 2,
+      "title": "Trek to Jalori Pass & Serolsar Lake",
+      "detail": "Sunrise, breakfast and drive to Jalori Pass. Trek from Jalori Pass to Serolsar Lake / Raghupur Fort (4 km) via the 360-degree view point. Back for a bonfire with light music; dinner and overnight."
+    },
+    {
+      "day": 3,
+      "title": "Tirthan Valley",
+      "detail": "Breakfast, check out and leave for the Tirthan Valley Chhoie waterfall trek. Overnight journey to Delhi."
+    },
+    {
+      "day": 4,
+      "title": "Reach Delhi",
+      "detail": "Reach Delhi early morning, around 04:00 to 06:00 AM."
+    }
+  ],
+  "inclusions": [
+    "Travel by AC Traveller / bus",
+    "Accommodation for 2 nights in a hotel",
+    "All sightseeing and activities mentioned in the itinerary",
+    "Bonfire with DJ music",
+    "2 breakfasts and 2 dinners",
+    "Trip captain for the whole trip, 24x7 assistance"
+  ],
+  "exclusions": [
+    "Extra drinks, food, tea and snacks",
+    "Travel insurance and other benefits",
+    "Anything not mentioned in the inclusions",
+    "5% GST (extra)"
+  ],
+  "pricePerPerson": {
+    "currency": "INR",
+    "basis": "per person",
+    "gst": "+5% GST",
+    "sharing": [
+      {
+        "type": "quad",
+        "label": "Quad sharing",
+        "amount": 5999
+      },
+      {
+        "type": "triple",
+        "label": "Triple sharing",
+        "amount": 6499
+      },
+      {
+        "type": "double",
+        "label": "Double sharing",
+        "amount": 6999
+      }
+    ],
+    "note": "Per person, as printed in the vendor PDF. 5% GST is charged on top."
+  },
+  "registrationRequires": [
+    "Government-issued identity (Aadhaar card / driving licence / passport)",
+    "Personal and guardian contact number",
+    "Registration fee and email address"
+  ],
+  "vendorTerms": [
+    "All bookings are subject to availability and confirmation of advance payment.",
+    "The advance amount is non-refundable under any circumstances.",
+    "Meals, activities or services not availed are not adjusted in the package cost and are non-refundable.",
+    "Only persons named in the booking are entertained; no additional persons.",
+    "Travel insurance is excluded.",
+    "Named stays are first preference; stays of similar category may be substituted. Stay names are shared only after a confirmed booking.",
+    "Mattress provided for an extra person; room heaters are not included.",
+    "Damage to hotel rooms or the coach is payable by the traveller.",
+    "Full payment of the trip cost must be made before the trip begins.",
+    "Valid government ID is verified before boarding.",
+    "AC is switched off in the hills at the driver's discretion.",
+    "Drinking and smoking are prohibited during the journey."
+  ],
+  "media": {
+    "images": [
+      {
+        "file": "jibhi-tirthan-01.webp",
+        "src": "/media/vendors/kisse-kahani/jibhi-tirthan/jibhi-tirthan-01.webp",
+        "width": 1280,
+        "height": 960,
+        "alt": "Group at the Jibhi Waterfall gate",
+        "role": "cover",
+        "original": "WhatsApp Image 2026-12-17 at 20.56.16.jpeg"
+      }
+    ],
+    "sharedImages": [],
+    "videos": []
+  },
+  "missing": [
+    "Exact drop point in Delhi",
+    "Second terms page (payment, ID, AC, drinking clauses) is absent from this PDF",
+    "Only one usable adult-group photo; ask the vendor for more (two other Jibhi shots show a school trip with minors and were left out)",
+    "The Day 3 photo inside the PDF carries a third-party watermark (analaoutdoors.com) - do not reuse PDF artwork",
+    "Cancellation / refund schedule (only 'advance is non-refundable' is stated)",
+    "Advance / booking amount (not stated)",
+    "Hotel / camp names (vendor shares them only after booking)",
+    "Group size and age limits",
+    "Child pricing"
+  ]
+}

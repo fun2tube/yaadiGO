@@ -1,0 +1,319 @@
+{
+  "vendor": {
+    "id": "kisse-kahani",
+    "name": "Kisse Kahani",
+    "brochureBrand": "Kisse Kahaniyan"
+  },
+  "images": [
+    {
+      "trip": "chopta-tungnath",
+      "file": "chopta-tungnath/chopta-tungnath-01.webp",
+      "original": "WhatsApp Image 2026-12-17 at 20.56.47.jpeg",
+      "originalBytes": 199611,
+      "webpBytes": 143282,
+      "width": 960,
+      "height": 1280
+    },
+    {
+      "trip": "chopta-tungnath",
+      "file": "chopta-tungnath/chopta-tungnath-02.webp",
+      "original": "WhatsApp Image 2026-12-17 at 20.56.45.jpeg",
+      "originalBytes": 228451,
+      "webpBytes": 163212,
+      "width": 1280,
+      "height": 960
+    },
+    {
+      "trip": "chopta-tungnath",
+      "file": "chopta-tungnath/chopta-tungnath-03.webp",
+      "original": "WhatsApp Image 2026-12-17 at 20.56.36.jpeg",
+      "originalBytes": 272869,
+      "webpBytes": 216404,
+      "width": 1280,
+      "height": 960
+    },
+    {
+      "trip": "chopta-tungnath",
+      "file": "chopta-tungnath/chopta-tungnath-04.webp",
+      "original": "WhatsApp Image 2026-12-17 at 20.56.34.jpeg",
+      "originalBytes": 204189,
+      "webpBytes": 138470,
+      "width": 1280,
+      "height": 960
+    },
+    {
+      "trip": "chopta-tungnath",
+      "file": "chopta-tungnath/chopta-tungnath-05.webp",
+      "original": "WhatsApp Image 2026-12-17 at 20.56.35.jpeg",
+      "originalBytes": 322194,
+      "webpBytes": 286030,
+      "width": 1280,
+      "height": 960
+    },
+    {
+      "trip": "chakrata",
+      "file": "chakrata/chakrata-01.webp",
+      "original": "WhatsApp Image 2026-12-17 at 20.56.36 (1).jpeg",
+      "originalBytes": 283732,
+      "webpBytes": 238596,
+      "width": 1280,
+      "height": 960
+    },
+    {
+      "trip": "chakrata",
+      "file": "chakrata/chakrata-02.webp",
+      "original": "WhatsApp Image 2026-12-17 at 20.56.39.jpeg",
+      "originalBytes": 273037,
+      "webpBytes": 233784,
+      "width": 1280,
+      "height": 960
+    },
+    {
+      "trip": "chakrata",
+      "file": "chakrata/chakrata-03.webp",
+      "original": "WhatsApp Image 2026-12-17 at 20.56.40.jpeg",
+      "originalBytes": 154389,
+      "webpBytes": 115728,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "trip": "jibhi-tirthan",
+      "file": "jibhi-tirthan/jibhi-tirthan-01.webp",
+      "original": "WhatsApp Image 2026-12-17 at 20.56.16.jpeg",
+      "originalBytes": 312107,
+      "webpBytes": 269994,
+      "width": 1280,
+      "height": 960
+    },
+    {
+      "trip": "manali-kasol",
+      "file": "manali-kasol/manali-kasol-01.webp",
+      "original": "WhatsApp Image 2026-12-17 at 20.56.28 (2).jpeg",
+      "originalBytes": 321213,
+      "webpBytes": 270372,
+      "width": 1280,
+      "height": 960
+    },
+    {
+      "trip": "manali-kasol",
+      "file": "manali-kasol/manali-kasol-02.webp",
+      "original": "WhatsApp Image 2026-12-17 at 20.56.31.jpeg",
+      "originalBytes": 236556,
+      "webpBytes": 183986,
+      "width": 960,
+      "height": 1280
+    },
+    {
+      "trip": "manali-kasol",
+      "file": "manali-kasol/manali-kasol-03.webp",
+      "original": "WhatsApp Image 2026-12-17 at 20.56.30.jpeg",
+      "originalBytes": 314097,
+      "webpBytes": 261716,
+      "width": 1280,
+      "height": 960
+    },
+    {
+      "trip": "udaipur-mount-abu",
+      "file": "udaipur-mount-abu/udaipur-mount-abu-01.webp",
+      "original": "WhatsApp Image 2026-12-17 at 20.56.32.jpeg",
+      "originalBytes": 296182,
+      "webpBytes": 248730,
+      "width": 1280,
+      "height": 960
+    },
+    {
+      "trip": "udaipur-mount-abu",
+      "file": "udaipur-mount-abu/udaipur-mount-abu-02.webp",
+      "original": "WhatsApp Image 2026-12-17 at 20.56.33.jpeg",
+      "originalBytes": 278483,
+      "webpBytes": 219856,
+      "width": 1280,
+      "height": 960
+    }
+  ],
+  "unassignedImages": [
+    {
+      "original": "WhatsApp Image 2026-12-17 at 20.56.10.jpeg",
+      "bytes": 294632,
+      "reason": "Group on a mountain path; no banner or landmark"
+    },
+    {
+      "original": "WhatsApp Image 2026-12-17 at 20.56.12.jpeg",
+      "bytes": 229842,
+      "reason": "Selfie at a trail gate; no banner or landmark"
+    },
+    {
+      "original": "WhatsApp Image 2026-12-17 at 20.56.14.jpeg",
+      "bytes": 222626,
+      "reason": "Group by a stupa in a Himalayan valley (possibly Lahaul / Sissu); not confirmed"
+    },
+    {
+      "original": "WhatsApp Image 2026-12-17 at 20.56.19 (1).jpeg",
+      "bytes": 176973,
+      "reason": "Group selfie; no landmark"
+    },
+    {
+      "original": "WhatsApp Image 2026-12-17 at 20.56.19.jpeg",
+      "bytes": 331313,
+      "reason": "Group at the Jibhi Waterfall gate (near duplicate of the one used)"
+    },
+    {
+      "original": "WhatsApp Image 2026-12-17 at 20.56.20.jpeg",
+      "bytes": 157973,
+      "reason": "Group selfie by a rock face; no landmark"
+    },
+    {
+      "original": "WhatsApp Image 2026-12-17 at 20.56.21.jpeg",
+      "bytes": 162416,
+      "reason": "Near duplicate of the previous selfie"
+    },
+    {
+      "original": "WhatsApp Image 2026-12-17 at 20.56.22 (1).jpeg",
+      "bytes": 231283,
+      "reason": "Group selfie on a hillside town road; no landmark"
+    },
+    {
+      "original": "WhatsApp Image 2026-12-17 at 20.56.22.jpeg",
+      "bytes": 213687,
+      "reason": "Group selfie; no landmark"
+    },
+    {
+      "original": "WhatsApp Image 2026-12-17 at 20.56.26.jpeg",
+      "bytes": 150696,
+      "reason": "Selfie inside the bus; not a destination image"
+    },
+    {
+      "original": "WhatsApp Image 2026-12-17 at 20.56.27.jpeg",
+      "bytes": 207599,
+      "reason": "Group selfie; no landmark"
+    },
+    {
+      "original": "WhatsApp Image 2026-12-17 at 20.56.28 (1).jpeg",
+      "bytes": 145901,
+      "reason": "'School Trip Jibhi 2025' banner - minors in frame, left out for consent reasons"
+    },
+    {
+      "original": "WhatsApp Image 2026-12-17 at 20.56.28.jpeg",
+      "bytes": 338967,
+      "reason": "School group at the Jibhi Waterfall gate - minors in frame, left out for consent reasons"
+    },
+    {
+      "original": "WhatsApp Image 2026-12-17 at 20.56.42.jpeg",
+      "bytes": 154069,
+      "reason": "Night bonfire at a camp; trip not identifiable"
+    }
+  ],
+  "videos": [
+    {
+      "file": "WhatsApp Video 2026-12-17 at 20.56.47.mp4",
+      "bytes": 4214992,
+      "sizeMB": 4.02,
+      "resolution": "1024x576",
+      "durationSec": 24.5,
+      "trip": null,
+      "content": "Selfie video in snow",
+      "committed": false
+    },
+    {
+      "file": "WhatsApp Video 2026-12-17 at 20.56.48.mp4",
+      "bytes": 2725382,
+      "sizeMB": 2.6,
+      "resolution": "576x1024",
+      "durationSec": 13.1,
+      "trip": null,
+      "content": "Night video, dark",
+      "committed": false
+    },
+    {
+      "file": "WhatsApp Video 2026-12-17 at 20.56.55.mp4",
+      "bytes": 1201037,
+      "sizeMB": 1.15,
+      "resolution": "1024x576",
+      "durationSec": 5.4,
+      "trip": null,
+      "content": "Group in front of a stone hotel",
+      "committed": false
+    },
+    {
+      "file": "WhatsApp Video 2026-12-17 at 20.57.04.mp4",
+      "bytes": 4587392,
+      "sizeMB": 4.37,
+      "resolution": "576x1024",
+      "durationSec": 26.6,
+      "trip": null,
+      "content": "Dancing in a dining tent",
+      "committed": false
+    },
+    {
+      "file": "WhatsApp Video 2026-12-17 at 20.57.46.mp4",
+      "bytes": 6761899,
+      "sizeMB": 6.45,
+      "resolution": "576x1024",
+      "durationSec": 39.0,
+      "trip": null,
+      "content": "Two travellers talking to camera",
+      "committed": false
+    },
+    {
+      "file": "WhatsApp Video 2026-12-17 at 20.57.47.mp4",
+      "bytes": 1985038,
+      "sizeMB": 1.89,
+      "resolution": "576x1024",
+      "durationSec": 9.3,
+      "trip": null,
+      "content": "Two travellers at a tented camp",
+      "committed": false
+    },
+    {
+      "file": "WhatsApp Video 2026-12-17 at 20.57.49.mp4",
+      "bytes": 5972942,
+      "sizeMB": 5.7,
+      "resolution": "576x1024",
+      "durationSec": 36.4,
+      "trip": null,
+      "content": "Night bonfire, dark",
+      "committed": false
+    },
+    {
+      "file": "WhatsApp Video 2026-12-17 at 20.57.50.mp4",
+      "bytes": 3696851,
+      "sizeMB": 3.53,
+      "resolution": "816x464",
+      "durationSec": 21.6,
+      "trip": null,
+      "content": "Selfie video in rain ponchos at a viewpoint",
+      "committed": false
+    },
+    {
+      "file": "WhatsApp Video 2026-12-17 at 20.57.52.mp4",
+      "bytes": 7049056,
+      "sizeMB": 6.72,
+      "resolution": "576x1024",
+      "durationSec": 41.0,
+      "trip": null,
+      "content": "Inside the bus at night",
+      "committed": false
+    },
+    {
+      "file": "WhatsApp Video 2026-12-17 at 20.57.54.mp4",
+      "bytes": 5975123,
+      "sizeMB": 5.7,
+      "resolution": "576x1024",
+      "durationSec": 34.7,
+      "trip": null,
+      "content": "Inside the bus with party lights",
+      "committed": false
+    },
+    {
+      "file": "WhatsApp Video 2026-12-17 at 20.57.57.mp4",
+      "bytes": 5090467,
+      "sizeMB": 4.85,
+      "resolution": "576x1024",
+      "durationSec": 29.5,
+      "trip": null,
+      "content": "Traveller inside a tent",
+      "committed": false
+    }
+  ]
+}

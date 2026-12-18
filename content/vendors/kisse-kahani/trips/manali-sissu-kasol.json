@@ -1,0 +1,153 @@
+{
+  "id": "kisse-kahani-manali-sissu-kasol",
+  "slug": "manali-sissu-kasol",
+  "vendor": {
+    "id": "kisse-kahani",
+    "name": "Kisse Kahani",
+    "brochureBrand": "Kisse Kahaniyan"
+  },
+  "status": "draft",
+  "source": {
+    "pdf": "MANALI SISSU & KASOL (2N3D).pdf",
+    "extractedOn": "2026-12-18",
+    "method": "Read from the vendor brochure; prices and text as printed, nothing estimated"
+  },
+  "name": "Manali Sissu & Kasol",
+  "destination": "Manali, Sissu (Lahaul) via Atal Tunnel, Solang Valley, Kasol, Manikaran (Himachal Pradesh)",
+  "region": "Himachal Pradesh, India",
+  "duration": {
+    "label": "2N / 3D",
+    "nights": 2,
+    "days": 3,
+    "travelDays": "Day 0 (overnight from Delhi) to Day 4 (reach Delhi)"
+  },
+  "departures": {
+    "pattern": "Every Friday",
+    "source": "YaadiGo-vendor agreement (not stated in the vendor PDFs)"
+  },
+  "pickup": {
+    "point": "Majnu Ka Tilla, Delhi (near Vidhan Sabha Metro Station)",
+    "time": "Not stated - exact boarding details are sent 24 hours before departure",
+    "mode": "AC semi-sleeper Volvo bus or Tempo Traveller"
+  },
+  "drop": {
+    "point": "Delhi (exact point not stated)",
+    "time": "Early morning (Day 4)"
+  },
+  "itinerary": [
+    {
+      "day": 0,
+      "title": "Delhi to Manali - overnight journey",
+      "detail": "Meet at Majnu Ka Tilla (near Vidhan Sabha Metro Station), meet the trip captain and start the overnight journey to Manali. Exact boarding details are shared 24 hours before departure."
+    },
+    {
+      "day": 1,
+      "title": "Manali arrival - local exploration & cafe hopping",
+      "detail": "Arrive in Manali and check in. Hadimba Devi Temple, a walk in Van Vihar, cafes of Old Manali, and Mall Road in the evening. Dinner and overnight at the hotel."
+    },
+    {
+      "day": 2,
+      "title": "Sissu via Atal Tunnel & Solang Valley",
+      "detail": "After breakfast drive to Lahaul Valley via Atal Tunnel; Sissu village and Sissu Lake (weather permitting). Stop at Solang Valley for adventure activities on the way back. Dinner and overnight at the hotel. Rohtang Pass subject to availability and weather; charges not included."
+    },
+    {
+      "day": 3,
+      "title": "Kasol cafe hopping & Manikaran - depart for Delhi",
+      "detail": "Breakfast and check out. Drive to Kasol: Chalal Bridge, the Parvati riverside and cafes. Visit the hot springs at Manikaran Sahib Gurudwara and Shiva Temple, then depart for Delhi."
+    },
+    {
+      "day": 4,
+      "title": "Reach Delhi - trip ends",
+      "detail": "Reach Delhi early morning."
+    }
+  ],
+  "inclusions": [
+    "AC semi-sleeper Volvo bus or Tempo Traveller, Delhi to Delhi",
+    "Local sightseeing by Tempo Traveller or cab as per itinerary",
+    "2 nights hotel stay on sharing basis",
+    "Experienced trip captain throughout the trip",
+    "Bonfire with music on one night (weather permitting)",
+    "4 meals: 2 dinners (Day 1 & Day 2), 2 breakfasts (Day 2 & Day 3)",
+    "Driver allowances, toll taxes, parking and state taxes"
+  ],
+  "exclusions": [
+    "Extra meals or stays not mentioned in inclusions",
+    "Travel insurance and personal expenses (porterage, tips, laundry, etc.)",
+    "Entry fees, optional activities or tickets unless specified",
+    "Snow-chained or 4x4 vehicle if required due to heavy snowfall",
+    "Additional cost due to natural calamities, weather, roadblocks, riots, landslides or other unforeseen events",
+    "Anything not mentioned in the inclusions",
+    "5% GST (extra)",
+    "Rohtang Pass visit charges"
+  ],
+  "pricePerPerson": {
+    "currency": "INR",
+    "basis": "per person",
+    "gst": "+5% GST (added to the final bill)",
+    "sharing": [
+      {
+        "type": "quad",
+        "label": "4 sharing",
+        "amount": 6000
+      },
+      {
+        "type": "triple",
+        "label": "3 sharing",
+        "amount": 6499
+      },
+      {
+        "type": "double",
+        "label": "2 sharing",
+        "amount": 6999
+      }
+    ],
+    "note": "Per person, as printed in the vendor PDF. 5% GST is charged on top."
+  },
+  "registrationRequires": [
+    "Government-issued identity (Aadhaar card / driving licence / passport)",
+    "Personal and guardian contact number",
+    "Registration fee and email address"
+  ],
+  "vendorTerms": [
+    "All bookings are subject to availability and confirmation of advance payment.",
+    "The advance amount is non-refundable under any circumstances.",
+    "Meals, activities or services not availed are not adjusted in the package cost and are non-refundable.",
+    "Only persons named in the booking are entertained; no additional persons.",
+    "Travel insurance is excluded.",
+    "Named stays are first preference; stays of similar category may be substituted. Stay names are shared only after a confirmed booking.",
+    "Mattress provided for an extra person; room heaters are not included.",
+    "Damage to hotel rooms or the coach is payable by the traveller.",
+    "Full payment of the trip cost must be made before the trip begins.",
+    "Valid government ID is verified before boarding.",
+    "AC is switched off in the hills at the driver's discretion.",
+    "Drinking and smoking are prohibited during the journey."
+  ],
+  "media": {
+    "images": [],
+    "sharedImages": [
+      {
+        "trip": "manali-kasol",
+        "file": "manali-kasol-02.webp",
+        "note": "Hadimba Devi Temple (Day 1 of this itinerary); photo is from the Manali Kasol group"
+      },
+      {
+        "trip": "manali-kasol",
+        "file": "manali-kasol-03.webp",
+        "note": "Manikaran (Day 3 of this itinerary); banner reads Manali-Rohtang-Kasol"
+      }
+    ],
+    "videos": []
+  },
+  "missing": [
+    "Departure time on Day 0 (only 'details sent 24 hours before')",
+    "Exact drop point and arrival time in Delhi",
+    "No photos specific to this trip - Sissu / Atal Tunnel images needed",
+    "Quad price printed as 6,000 while the other tiers end in 499/999 - confirm it is not a typo for 5,999",
+    "Pickup point differs from the other five trips (Majnu Ka Tilla, not Akshardham)",
+    "Cancellation / refund schedule (only 'advance is non-refundable' is stated)",
+    "Advance / booking amount (not stated)",
+    "Hotel / camp names (vendor shares them only after booking)",
+    "Group size and age limits",
+    "Child pricing"
+  ]
+}
