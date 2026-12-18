@@ -4,6 +4,7 @@ import { createRecord, listRecords, updateRecord } from "@/lib/cms/records";
 import { listUsers } from "@/lib/cms/users";
 import { NOTIFICATION_EVENTS } from "@/lib/crm/schema";
 import { on } from "@/lib/crm/events";
+import { PUSH_EVENTS, pushToUser } from "@/lib/crm/push";
 import { getAgent } from "@/lib/partners/agents";
 import { SITE_URL } from "@/lib/site";
 
@@ -40,6 +41,8 @@ const whatsappConfigured = () => Boolean(process.env.WHATSAPP_TOKEN && process.e
 /** Staff notification — lands in the bell menu. */
 async function notifyUser({ userId, event, title, body, href }) {
   if (!userId) return null;
+  // Phone alerts ride on the same row; a push failure never stops the bell.
+  if (PUSH_EVENTS.has(event)) pushToUser(userId, { title, body, href }).catch(() => {});
   return createRecord(NOTIFICATIONS, {
     userId,
     event,

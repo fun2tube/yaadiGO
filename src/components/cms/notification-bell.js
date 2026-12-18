@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertIcon } from "@/components/icons";
+import PhoneAlerts from "@/components/cms/phone-alerts";
 
 /**
  * The notification bell.
@@ -140,7 +141,9 @@ export default function NotificationBell({ className = "", initialUnread = 0 }) 
               )}
             </div>
 
-            <div className="max-h-[calc(70vh-49px)] overflow-y-auto">
+            <PhoneAlerts />
+
+            <div className="max-h-[calc(70vh-110px)] overflow-y-auto">
               {rows === null ? (
                 <div className="flex flex-col gap-2 p-4">
                   {[0, 1, 2].map((i) => (
