@@ -381,6 +381,8 @@ CONF
     echo "page cache: on (10 s, visitors not signed in); cached pages now: $(docker exec "$proxy" sh -c 'find /var/cache/nginx/yaadigo -type f | wc -l')"
     docker exec "$proxy" sh -c 'ls -ld /var/cache/nginx/yaadigo; ps -o user= -C nginx 2>/dev/null | sort | uniq -c' || true
     curl -sI "https://${first}/" | grep -iE '^(cache-control|vary|set-cookie|x-nextjs-cache|x-accel-buffering):' | sed -E 's/(set-cookie: [^=]*)=.*/\1=(hidden)/I' || true
+    docker exec "$proxy" nginx -T 2>/dev/null | grep -nE 'proxy_buffering|proxy_cache |yaadigo.com_location|proxy_max_temp_file_size|^# configuration file' | cut -c1-120 | head -30 || true
+    docker exec "$proxy" sh -c 'awk "/server_name yaadigo.com/,/^}/" /etc/nginx/conf.d/default.conf | grep -vE "ssl_|certificate" | head -40' || true
     docker logs --since 3m "$proxy" 2>&1 | grep -iE 'cache|crit|emerg|permission' | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/x.x.x.x/g' | cut -c1-200 | tail -5 || true
   else
     echo "page cache: not taken up by nginx, taking it back out"
