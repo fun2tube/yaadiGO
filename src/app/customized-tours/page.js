@@ -10,13 +10,14 @@ import { getDestinations } from "@/lib/cms/catalogue";
 import JsonLd from "@/components/json-ld";
 import { SITE_URL } from "@/lib/site";
 import { ChevronIcon } from "@/components/icons";
+import { breadcrumbSchema, withShareCard } from "@/lib/seo/page-meta";
 
-export const metadata = {
+export const metadata = withShareCard({
   title: "Customized Tours — Built Around Your Dates & Budget",
   description:
     "Tell us your destination, dates and budget — get a free draft itinerary back within hours, refined with you before you pay anything.",
   alternates: { canonical: "/customized-tours" },
-};
+});
 
 const STEPS = [
   { n: "1", title: "Tell us your trip", detail: "Destination, dates, group size, budget band — five fields, two minutes." },
@@ -72,6 +73,7 @@ export default async function CustomizedToursPage() {
   return (
     <>
       <JsonLd data={listSchema} />
+      <JsonLd data={breadcrumbSchema([["Customized tours", "/customized-tours"]])} />
       {/* The questions this page shows under its FAQ block, marked up so
           search and assistants can quote them. Built from the same array. */}
       <JsonLd

@@ -1,6 +1,7 @@
 import LegalDoc from "@/components/legal-doc";
 import { ORG_LEGAL_NAME, CONTACT } from "@/lib/site";
 import { POLICY_TEMPLATES, policyLines } from "@/lib/partners/offers-shared";
+import { withShareCard } from "@/lib/seo/page-meta";
 
 // DRAFT, Dec 2026, for lawyer and CA review. The three policies below are read
 // straight from POLICY_TEMPLATES, so this page always matches what partner
@@ -8,12 +9,12 @@ import { POLICY_TEMPLATES, policyLines } from "@/lib/partners/offers-shared";
 // bank on purpose: confirm the real timing with Razorpay before adding a
 // number here.
 
-export const metadata = {
+export const metadata = withShareCard({
   title: "Cancellations & Refunds",
   description:
     "How cancelling a YaadiGo trip works: the three cancellation policies for partner trips, what comes back, and how refunds are paid.",
   alternates: { canonical: "/refunds" },
-};
+});
 
 const replyTo = CONTACT.email ?? CONTACT.corporateEmail;
 

@@ -7,13 +7,14 @@ import CorporateBrief from "@/components/corporate/corporate-brief";
 import { CORPORATE_MODES as MODES } from "@/lib/site/corporate";
 import { SITE_URL, quickEnquiryHref } from "@/lib/site";
 import { WhatsAppIcon, ChevronIcon } from "@/components/icons";
+import { withShareCard } from "@/lib/seo/page-meta";
 
 // Served at corporate.yaadigo.com via src/proxy.js, and at /corporate on the
 // main domain. Links stay relative ("?for=…", "#brief") so they work on both.
-export const metadata = {
+export const metadata = withShareCard({
   title: { absolute: "YaadiGo for Companies: Team Offsites, MICE & Travel Desk" },
   description:
-    "Team offsites, group trips, conferences, incentive trips and everyday business travel. Send a short brief and YaadiGo's team comes back with options and prices.",
+    "Team offsites, conferences, incentive trips and business travel. Send YaadiGo a short brief and get options and prices back.",
   alternates: { canonical: "/corporate" },
   openGraph: {
     type: "website",
@@ -22,7 +23,7 @@ export const metadata = {
     url: "/corporate",
     images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "YaadiGo for Companies" }],
   },
-};
+});
 
 // Real client logos and quotes go here, with their written permission. The
 // section stays hidden while these are empty, so visitors never see a

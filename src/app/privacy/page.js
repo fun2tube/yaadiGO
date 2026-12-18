@@ -1,5 +1,6 @@
 import LegalDoc from "@/components/legal-doc";
 import { ORG_LEGAL_NAME, CONTACT } from "@/lib/site";
+import { withShareCard } from "@/lib/seo/page-meta";
 
 // NOTE: this is an honest description of what the site actually does with
 // data, written against India's DPDP Act 2023 vocabulary. Have it reviewed by
@@ -12,12 +13,12 @@ import { ORG_LEGAL_NAME, CONTACT } from "@/lib/site";
 // in particular whether hashed contact details sent to Meta and Google need
 // separate consent wording under the DPDP Act.
 
-export const metadata = {
+export const metadata = withShareCard({
   title: "Privacy Policy",
   description:
     "How YaadiGo Networks Pvt Ltd collects, uses, shares and retains personal data from this website and from travel bookings.",
   alternates: { canonical: "/privacy" },
-};
+});
 
 const replyTo = CONTACT.email ?? CONTACT.corporateEmail;
 

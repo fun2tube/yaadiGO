@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
  */
 
 const APP = dirname(fileURLToPath(import.meta.url));
-const PRIVATE_ROOTS = ["admin", "partner", "q", "pdf", "media", "trip", "my-trips"];
+const PRIVATE_ROOTS = ["admin", "partner", "q", "pdf", "media", "trip", "my-trips", "trek-declaration"];
 
 function pagesUnder(dir) {
   const found = [];
@@ -82,3 +82,34 @@ describe("structured data", () => {
     expect(JSON.parse(out).name).toBe("Spiti </script><img src=x onerror=alert(1)> & more\u2028");
   });
 });
+
+describe("every public page has its own share card", () => {
+  // Next.js does not merge `openGraph` from the root layout field by field: a
+  // page without its own is shared with the HOME page's title and URL.
+  const ROOT_HOME = join(APP, "page.js");
+  const declaresNoindex = (path) => {
+    for (let dir = dirname(path); dir.startsWith(APP); dir = dirname(dir)) {
+      for (const file of ["page.js", "layout.js"]) {
+        const p = join(dir, file);
+        if ((p === path || file === "layout.js") && existsSync(p) && NOINDEX.test(readFileSync(p, "utf8"))) return true;
+      }
+      if (dir === APP) break;
+    }
+    return false;
+  };
+
+  it("declares openGraph (or builds it in generateMetadata) on every indexable page", () => {
+    const missing = pagesUnder(APP)
+      .filter((p) => p !== ROOT_HOME)
+      .filter((p) => !PRIVATE_ROOTS.includes(relative(APP, p).split(/[\\/]/)[0]))
+      .filter((p) => !declaresNoindex(p))
+      .filter((p) => {
+        const src = readFileSync(p, "utf8");
+        if (/permanentRedirect\(|redirect\(/.test(src) && !/export (const metadata|async function generateMetadata)/.test(src)) return false;
+        return !/withShareCard\(|openGraph\s*:/.test(src);
+      })
+      .map((p) => relative(APP, p));
+    expect(missing).toEqual([]);
+  });
+});
+

@@ -14,8 +14,9 @@ import {
   OFFICES,
   officeLines,
 } from "@/lib/site";
+import { withShareCard } from "@/lib/seo/page-meta";
 
-export const metadata = {
+export const metadata = withShareCard({
   title: "Contact YaadiGo — Trip Planning & Corporate Travel",
   description:
     // No response-time promise here. The 4-hour nudge and 8-hour escalation in
@@ -23,7 +24,7 @@ export const metadata = {
     // and a meta description is a bad place to invent one.
     "Reach the YaadiGo travel desk about a group tour, a customized trip or a corporate travel account. Call, WhatsApp or email our Kalkaji, New Delhi office.",
   alternates: { canonical: "/contact" },
-};
+});
 
 export default async function ContactPage() {
   // A page built in the admin wins over the one below. Nothing published means

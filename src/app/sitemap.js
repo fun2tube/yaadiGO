@@ -18,7 +18,13 @@ export default async function sitemap() {
   const groupTours = await getTrips();
   const packages = await getDestinations();
 
-  const now = new Date();
+  // A real date or none. Stamping every URL "modified now" on each request
+  // teaches Google to ignore lastmod for the whole site.
+  const when = (value) => {
+    const date = value ? new Date(value) : null;
+    return date && !Number.isNaN(date.getTime()) ? { lastModified: date } : {};
+  };
+  const newest = (dates) => dates.filter(Boolean).map((d) => new Date(d)).filter((d) => !Number.isNaN(d.getTime())).sort((a, b) => b - a)[0];
 
   const staticRoutes = [
     { url: `${SITE_URL}/`, changeFrequency: "weekly", priority: 1 },
@@ -36,11 +42,18 @@ export default async function sitemap() {
     { url: `${SITE_URL}/refunds`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${SITE_URL}/cookies`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${SITE_URL}/credits`, changeFrequency: "monthly", priority: 0.2 },
-  ].map((entry) => ({ ...entry, lastModified: now }));
+  ];
+  // Listing pages change when a trip on them does.
+  const toursChanged = newest(groupTours.map((t) => t.updatedAt));
+  const packagesChanged = newest(packages.map((p) => p.updatedAt));
+  for (const entry of staticRoutes) {
+    if (entry.url.endsWith("/group-tours") && toursChanged) entry.lastModified = toursChanged;
+    if (entry.url.endsWith("/customized-tours") && packagesChanged) entry.lastModified = packagesChanged;
+  }
 
   const tourRoutes = groupTours.map((tour) => ({
     url: `${SITE_URL}/group-tours/${tour.slug}`,
-    lastModified: now,
+    ...when(tour.updatedAt),
     images: photos(tour.slug, tour.coverImageId || tour.cardImageId),
     changeFrequency: "weekly",
     priority: 0.8,
@@ -48,7 +61,7 @@ export default async function sitemap() {
 
   const packageRoutes = packages.map((pkg) => ({
     url: `${SITE_URL}/customized-tours/${pkg.slug}`,
-    lastModified: now,
+    ...when(pkg.updatedAt),
     images: photos(pkg.slug, pkg.coverImageId || pkg.cardImageId),
     changeFrequency: "monthly",
     priority: 0.8,
@@ -57,7 +70,7 @@ export default async function sitemap() {
   const posts = await publishedPosts();
   const postRoutes = posts.map((post) => ({
     url: `${SITE_URL}/blog/${post.slug}`,
-    lastModified: new Date(post.updatedAt ?? post.date),
+    ...when(post.updatedAt ?? post.date),
     ...(post.cover ? { images: [abs(post.cover)] } : {}),
     changeFrequency: "monthly",
     priority: 0.6,

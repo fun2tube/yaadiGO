@@ -1,14 +1,15 @@
 import LegalDoc from "@/components/legal-doc";
 import CookieChoiceButton from "@/components/cookie-choice-button";
+import { withShareCard } from "@/lib/seo/page-meta";
 
 // DRAFT, Dec 2026, for lawyer review. Written against what tracking-tags.js
 // and the visit counter actually do; update it if a tag is added or removed.
 
-export const metadata = {
+export const metadata = withShareCard({
   title: "Cookies",
   description: "The cookies YaadiGo uses, what each one is for, and how to change your choice.",
   alternates: { canonical: "/cookies" },
-};
+});
 
 const sections = [
   {

@@ -8,13 +8,14 @@ import GroupToursListing from "@/components/group-tours-listing";
 import { getTrips } from "@/lib/cms/catalogue";
 import JsonLd from "@/components/json-ld";
 import { SITE_URL } from "@/lib/site";
+import { breadcrumbSchema, withShareCard } from "@/lib/seo/page-meta";
 
-export const metadata = {
+export const metadata = withShareCard({
   title: "Group Tours — Fixed Departure Packages",
   description:
     "Browse YaadiGo fixed-departure group tours by destination, duration and theme. Small groups, set dates, and what is included written out in full.",
   alternates: { canonical: "/group-tours" },
-};
+});
 
 export default async function GroupToursPage() {
   // Merged with admin overrides, so an unpublished trip or an edited seat
@@ -54,6 +55,7 @@ export default async function GroupToursPage() {
   return (
     <>
       <JsonLd data={listSchema} />
+      <JsonLd data={breadcrumbSchema([["Group tours", "/group-tours"]])} />
       <Reveal />
       <SiteNav />
       <main>

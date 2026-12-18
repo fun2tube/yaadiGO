@@ -3,13 +3,14 @@ import SiteNav from "@/components/site-nav";
 import SiteFooter from "@/components/site-footer";
 import Reveal from "@/components/reveal";
 import { media, attributionRequired } from "@/lib/media";
+import { withShareCard } from "@/lib/seo/page-meta";
 
-export const metadata = {
+export const metadata = withShareCard({
   title: "Photo Credits",
   description:
     "Photographers and licences for the images used on yaadigo.com. All photography is freely licensed and cleared for commercial use.",
   alternates: { canonical: "/credits" },
-};
+});
 
 export default function CreditsPage() {
   // CC BY and CC BY-SA require attribution wherever the work is used. This

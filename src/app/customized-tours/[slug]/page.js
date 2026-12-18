@@ -10,7 +10,7 @@ import PackageEnquiry from "@/components/package-enquiry";
 import PackageCard from "@/components/package-card";
 import Img from "@/components/img";
 import EditableImg from "@/components/cms/editable-img";
-import { getImage } from "@/lib/media";
+import { getImage, tripImages } from "@/lib/media";
 import { packages } from "@/lib/packages";
 import { redirectFor } from "@/lib/cms/trips";
 import { getDestination, getDestinations } from "@/lib/cms/catalogue";
@@ -110,7 +110,13 @@ export default async function PackagePage({ params }) {
           },
         }
       : {}),
-    image: [`${SITE_URL}/customized-tours/${pkg.slug}/opengraph-image`],
+    // The trip's own photos first (what the page shows), then its share card.
+    image: [
+      ...tripImages(pkg.slug, pkg.coverImageId || pkg.cardImageId)
+        .slice(0, 8)
+        .map((img) => (/^https?:/.test(img.src) ? img.src : `${SITE_URL}${img.src}`)),
+      `${SITE_URL}/customized-tours/${pkg.slug}/opengraph-image`,
+    ],
     provider: { "@id": `${SITE_URL}/#organization` },
   };
 

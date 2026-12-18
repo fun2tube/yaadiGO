@@ -147,6 +147,9 @@ function managedMeta(record) {
     edited: true,
     managed: true,
     version: record.version ?? 0,
+    // When the trip was last saved: the sitemap's <lastmod>, so search
+    // engines re-crawl a trip when it actually changes.
+    updatedAt: record.updatedAt ?? record.createdAt ?? null,
   };
 }
 

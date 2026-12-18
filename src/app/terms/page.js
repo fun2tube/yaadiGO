@@ -1,5 +1,6 @@
 import LegalDoc from "@/components/legal-doc";
 import { ORG_LEGAL_NAME, CONTACT } from "@/lib/site";
+import { withShareCard } from "@/lib/seo/page-meta";
 
 // NOTE: these terms describe how the site already says the business works
 // (free draft itinerary, no payment until approval, fixed departures, GST
@@ -20,12 +21,12 @@ import { ORG_LEGAL_NAME, CONTACT } from "@/lib/site";
 // These are the reasonable defaults for a prepaid wallet, not a policy anyone
 // has confirmed. Change them here if the real policy differs.
 
-export const metadata = {
+export const metadata = withShareCard({
   title: "Terms & Booking Conditions",
   description:
     "The terms on which YaadiGo Networks Pvt Ltd quotes, books and operates group tours, customized trips and corporate travel.",
   alternates: { canonical: "/terms" },
-};
+});
 
 const replyTo = CONTACT.email ?? CONTACT.corporateEmail;
 

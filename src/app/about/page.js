@@ -12,13 +12,14 @@ import {
   OFFICES,
   officeLines,
 } from "@/lib/site";
+import { withShareCard } from "@/lib/seo/page-meta";
 
-export const metadata = {
+export const metadata = withShareCard({
   title: { absolute: "About YaadiGo — Group Tours, Custom Trips & Corporate Travel" },
   description:
     "YaadiGo Networks Pvt Ltd runs fixed-departure group tours, customized trips and a Corporate Travel Desk. How each works, and what we do not claim.",
   alternates: { canonical: "/about" },
-};
+});
 
 const DIVISIONS = [
   {

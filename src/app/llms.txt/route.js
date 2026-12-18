@@ -52,6 +52,8 @@ export async function GET() {
   );
   lines.push("");
 
+  lines.push(`Full detail of every group trip (dates, pickup, day plan, inclusions, FAQ): ${SITE_URL}/llms-full.txt`);
+  lines.push("");
   lines.push("## Group tours (fixed departures)");
   lines.push("");
   lines.push(
@@ -59,7 +61,7 @@ export async function GET() {
   );
   lines.push("");
   for (const t of groupTours) {
-    const bits = [t.duration, rupees(t.price) + " per person"];
+    const bits = [t.duration, rupees(t.price) + " per person", `next departure ${t.nextDeparture}`];
     if (t.destination) bits.unshift(t.destination);
     lines.push(`- [${t.title}](${SITE_URL}/group-tours/${t.slug}) — ${bits.join(" · ")}. ${t.heroNote}`);
   }

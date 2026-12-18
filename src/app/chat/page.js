@@ -2,13 +2,14 @@ import SiteNav from "@/components/site-nav";
 import TripChat from "@/components/site/trip-chat";
 import { getTrips, getDestinations } from "@/lib/cms/catalogue";
 import { slimTrip, slimDestination } from "@/lib/site/slim-trips";
+import { withShareCard } from "@/lib/seo/page-meta";
 
-export const metadata = {
+export const metadata = withShareCard({
   title: "Ask Yaadi: find a group trip or plan your own",
   description:
     "Tell Yaadi where, when and your budget. Get live YaadiGo group departures back in seconds, or have a local expert plan a trip around you.",
   alternates: { canonical: "/chat" },
-};
+});
 
 /**
  * The chat on its own, full screen on a phone, opened from the middle tab.

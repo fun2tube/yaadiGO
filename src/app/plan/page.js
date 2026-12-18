@@ -5,13 +5,14 @@ import NeuralField from "@/components/neural-field";
 import Planner from "@/components/planner/planner";
 import { decodeTrip } from "@/lib/trip-link";
 import { SparkleIcon } from "@/components/icons";
+import { withShareCard } from "@/lib/seo/page-meta";
 
-export const metadata = {
+export const metadata = withShareCard({
   title: "AI Trip Planner — Build a Day-by-Day Itinerary Free",
   description:
-    "Describe your trip and get a full day-by-day itinerary in under a minute — real places, honest costs, seasonal warnings. Rewrite any day, then have a YaadiGo travel expert price it for real.",
+    "Describe your trip and get a free day-by-day itinerary in under a minute: real places, honest costs, seasonal warnings. Then a YaadiGo expert prices it.",
   alternates: { canonical: "/plan" },
-};
+});
 
 const PROOF = [
   { label: "Day-by-day", detail: "Morning, afternoon, evening — not a list of city names" },

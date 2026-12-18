@@ -7,15 +7,16 @@ import { publishedPosts } from "@/lib/blog";
 import { CATEGORIES, categoryLabel, readingMinutes } from "@/lib/blog/shared";
 import { formatPostDate } from "@/lib/posts";
 import { SITE_URL } from "@/lib/site";
+import { breadcrumbSchema, withShareCard } from "@/lib/seo/page-meta";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = {
+export const metadata = withShareCard({
   title: { absolute: "YaadiGo Blog: Trip Guides, Travel Stories & Straight Answers" },
   description:
     "Where and when to go, what's trending, and stories from the road. Straight answers before you book your next trip in India or abroad.",
   alternates: { canonical: "/blog" },
-};
+});
 
 const TONES = ["bg-[#ffb21f] text-[#00390a]", "bg-[#0b6b25] text-white", "bg-[#b3160b] text-white", "bg-[#00390a] text-[#ffb21f]"];
 
@@ -62,6 +63,7 @@ export default async function BlogIndexPage({ searchParams }) {
   return (
     <>
       <JsonLd data={listSchema} />
+      <JsonLd data={breadcrumbSchema([["Blog", "/blog"]])} />
       <Reveal />
       <SiteNav />
       <main className="min-h-screen bg-[#f7f5ef] px-4 pb-24 pt-24 sm:px-6">

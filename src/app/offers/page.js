@@ -5,14 +5,15 @@ import { CouponStub, PromoStrip } from "@/components/site/offers-strip";
 import { getTrips } from "@/lib/cms/catalogue";
 import { getDeals, livePromos, siteCoupons } from "@/lib/offers";
 import { dealLine } from "@/lib/offers/shared";
+import { withShareCard } from "@/lib/seo/page-meta";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = {
+export const metadata = withShareCard({
   title: "Offers and trip codes",
   description: "Current YaadiGo offer codes for group trips. Type the code when you grab your seat and the price drops before you pay.",
   alternates: { canonical: "/offers" },
-};
+});
 
 export default async function OffersPage() {
   const [coupons, promos, trips, deals] = await Promise.all([siteCoupons(), livePromos(), getTrips(), getDeals()]);
