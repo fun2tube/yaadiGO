@@ -170,6 +170,13 @@ app_install_check() {
     printf '%s manifest link: ' "$p"
     curl -sL --max-time 15 "$base$p" | grep -o '<link rel="manifest"[^>]*>' | head -3 | tr '\n' ' '; echo
   done
+  # Counts only: how many phones have alerts on, staff and partners.
+  printf 'phones with alerts: '
+  db_sql -A -t -c "select coalesce(string_agg(k || '=' || n, ' '), 'none') from (
+      select case when data->>'userId' like 'agent:%' then 'partner' else 'staff' end k, count(*) n
+      from documents where collection = 'pushSubscriptions' group by 1) t" || true
+  printf 'push keys made: '
+  db_sql -A -t -c "select count(*) from documents where collection = 'siteSettings' and data->>'key' = 'vapid' and data ? 'publicKey'" || true
   printf 'sw.js cache headers: '; curl -sI --max-time 15 "$base/sw.js" | grep -i -E '^(cache-control|service-worker-allowed)' | tr -d '\r' | tr '\n' ' '; echo
 }
 
@@ -272,7 +279,7 @@ app() {
   # src/app/api/cron/maintenance. The secret is read inside the container.
   docker exec yaadigo-app node -e '
     fetch("http://127.0.0.1:3000/api/cron/maintenance", { headers: { authorization: "Bearer " + process.env.CRON_SECRET } })
-      .then(async (r) => { const b = await r.json(); console.log(r.status, JSON.stringify({ moved: b.trips?.moved?.length, skipped: b.trips?.skipped?.length, failed: b.trips?.failed ?? b.message, vendorCreated: b.vendor?.created, vendorTopped: b.vendor?.topped?.length, vendorFailed: b.vendor?.failed }));  process.exitCode = r.ok ? 0 : 1; })
+      .then(async (r) => { const b = await r.json(); console.log(r.status, JSON.stringify({ moved: b.trips?.moved?.length, skipped: b.trips?.skipped?.length, failed: b.trips?.failed ?? b.message, vendorCreated: b.vendor?.created, vendorTopped: b.vendor?.topped?.length, vendorFailed: b.vendor?.failed, customCreated: b.custom?.created, customFailed: b.custom?.failed }));  process.exitCode = r.ok ? 0 : 1; })
       .catch((e) => { console.log("maintenance failed:", e.message); process.exitCode = 1; });
   ' || echo "Maintenance did not complete: check docker logs yaadigo-app"
 

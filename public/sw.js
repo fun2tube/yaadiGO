@@ -9,7 +9,7 @@
  * It also shows the admin's phone alerts (lib/crm/push.js): a push carries a
  * title, a line and the admin page to open, and tapping the alert opens it.
  */
-const VERSION = "yg-v4";
+const VERSION = "yg-v5";
 const STATIC_CACHE = `${VERSION}-static`;
 const OFFLINE_URL = "/offline";
 
@@ -72,8 +72,11 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(data.title || "YaadiGo", {
       body: data.body || "",
       icon: "/brand/icon-192.png",
-      badge: "/brand/icon-192.png",
-      tag: href,
+      badge: "/brand/badge-96.png",
+      // Each alert sounds, even a second one about the same record.
+      tag: `${href}#${Date.now()}`,
+      renotify: true,
+      vibrate: [120, 60, 120],
       data: { href },
     })
   );

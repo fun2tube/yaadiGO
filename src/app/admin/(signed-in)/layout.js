@@ -6,6 +6,7 @@ import AdminNav from "@/components/cms/admin-nav";
 import AdminTopBar from "@/components/cms/admin-topbar";
 import AdminFont from "@/components/cms/admin-font";
 import { AlertIcon } from "@/components/icons";
+import AlertsPrompt from "@/components/cms/alerts-prompt";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,7 @@ export default async function AdminLayout({ children }) {
   return (
     <div data-surface="admin" className="min-h-dvh bg-paper">
       <AdminFont />
+      <AlertsPrompt api="/api/admin/push" what="new leads, bookings and payments" app="YaadiGo Admin" />
       {!durable && (
         <div className="flex items-start gap-2 bg-warn/15 px-4 py-2.5 text-[12px] leading-snug text-paper-text">
           <span className="mt-0.5 shrink-0 text-warn">

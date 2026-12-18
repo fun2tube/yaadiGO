@@ -3,6 +3,7 @@ import Link from "next/link";
 import PartnerTabBar from "@/components/partner/tab-bar";
 import NotificationBell from "@/components/cms/notification-bell";
 import InstallApp from "@/components/install-app";
+import AlertsPrompt from "@/components/cms/alerts-prompt";
 import { partnerInbox } from "@/lib/partners/inbox";
 import { assignmentsForAgent, kycProgress, listDocuments } from "@/lib/partners/agents";
 import { currentAgent } from "@/lib/partners/session";
@@ -26,6 +27,7 @@ export default async function PartnerAppLayout({ children }) {
 
   return (
     <div className="mx-auto flex max-w-6xl lg:px-8">
+      <AlertsPrompt api="/api/partner/push" what="new leads, bookings, approvals and payouts" app="YaadiGo Partner" />
       <PartnerTabBar badges={badges} />
       <div className="min-w-0 flex-1 lg:max-w-3xl">
         {/* The bell lives here on every screen size; the logo only on phones,
