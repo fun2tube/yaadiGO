@@ -1,4 +1,4 @@
-import { importCodeTrips } from "@/lib/cms/trip-import";
+import { importCodeTrips, importVendorTrips } from "@/lib/cms/trip-import";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -9,6 +9,7 @@ export const maxDuration = 120;
  * start. Each task does nothing once its work is done.
  *
  *   trips   move the trips still defined in code into the `trips` table
+ *   vendor  publish partner trips (Kisse Kahani) and keep their Friday batches
  *
  * Gated by CRON_SECRET like /api/cron/follow-ups: closed, not open, when the
  * secret is missing.
@@ -24,7 +25,10 @@ export async function GET(request) {
   try {
     const trips = await importCodeTrips();
     console.info("[maintenance] trips", JSON.stringify({ moved: trips.moved.length, skipped: trips.skipped.length, failed: trips.failed }));
-    return Response.json({ ok: trips.failed.length === 0, trips }, { status: trips.failed.length ? 500 : 200 });
+    const vendor = await importVendorTrips();
+    console.info("[maintenance] vendor", JSON.stringify(vendor));
+    const ok = trips.failed.length === 0 && vendor.failed.length === 0;
+    return Response.json({ ok, trips, vendor }, { status: ok ? 200 : 500 });
   } catch (error) {
     console.error("[maintenance] failed", error);
     return Response.json({ ok: false, message: String(error?.message ?? error) }, { status: 500 });

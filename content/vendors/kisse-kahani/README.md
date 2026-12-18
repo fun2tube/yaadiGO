@@ -1,9 +1,16 @@
 # Vendor: Kisse Kahani
 
 YaadiGo's first vendor. Their brochures are branded **Kisse Kahaniyan**.
-This folder holds their trips as structured data, ready for the site build to
-pick up. Nothing here is wired into `content/trips.json` or published yet:
-every trip file has `"status": "draft"`.
+This folder holds their trips as structured data, as extracted from the
+brochures (the files keep `"status": "draft"` as a record of that step).
+
+Since Dec 18, 2026 they are live: `src/lib/vendors/kisse-kahani.js` turns each
+file into a site trip at `/group-tours/<slug>-from-delhi`, and the after-deploy
+maintenance run (`importVendorTrips`) publishes any that are missing and adds a
+batch on every Friday for the next 12 weeks (20 places each, bookings close 2
+days before). Once a trip exists, edit it in the admin; the files here are not
+read again for it. Booking amount = YaadiGo's 15% fee on the dearest sharing
+price, rounded up to the next ₹100.
 
 ## Commercial terms
 
