@@ -73,6 +73,10 @@ describe("importVendorTrips", () => {
     expect(first.failed).toEqual([]);
     expect(first.created).toHaveLength(7);
     expect(db.trips.find((t) => t.slug === "kedarkantha-trek")).toMatchObject({ status: "draft", live: null });
+    const kk = db.trips.find((t) => t.slug === "kedarkantha-trek");
+    expect(kk.draft).toMatchObject({ advanceAmount: 1500 });
+    expect(kk.draft.sharing.map((s) => [s.id, s.delta])).toEqual([["triple", 0], ["double", 500]]);
+    expect(db.departures.find((d) => d.id === "kedarkantha-trek-2026-12-25")).toMatchObject({ price: 5999 });
 
     const { getTrip } = await import("./catalogue");
     expect(await getTrip("kedarkantha-trek")).toBeNull();
