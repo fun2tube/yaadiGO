@@ -383,6 +383,9 @@ CONF
     docker exec "$proxy" sh -c 'ls -ld /var/cache/nginx/yaadigo; ps -o user= -C nginx 2>/dev/null | sort | uniq -c' || true
     for _ in 1 2; do curl -s -D - -o /dev/null "https://${first}/group-tours" | grep -iE '^(x-page-cache|content-length|transfer-encoding|x-accel|expires|vary):' | tr '\n' ' '; echo; done || true
     curl -sI "https://${first}/" | grep -iE '^(cache-control|vary|set-cookie|x-nextjs-cache|x-accel-buffering):' | sed -E 's/(set-cookie: [^=]*)=.*/\1=(hidden)/I' || true
+    getent hosts "$first" | awk '{print "resolves to", $1}' || true
+    docker exec "$proxy" sh -c 'cat /etc/nginx/conf.d/custom.conf' | grep -vE 'ssl_|certificate|password|secret' | head -12 || true
+    docker exec "$proxy" nginx -T 2>/dev/null | grep -nE 'server_name .*yaadigo|listen ' | cut -c1-100 | head -40 || true
     docker exec "$proxy" nginx -T 2>/dev/null | grep -nE 'proxy_buffering|proxy_cache |yaadigo.com_location|proxy_max_temp_file_size|^# configuration file' | cut -c1-120 | head -30 || true
     docker exec "$proxy" sh -c 'awk "/server_name yaadigo.com/,/^}/" /etc/nginx/conf.d/default.conf | grep -vE "ssl_|certificate" | head -40' || true
     docker logs --since 3m "$proxy" 2>&1 | grep -iE 'cache|crit|emerg|permission' | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/x.x.x.x/g' | cut -c1-200 | tail -5 || true
