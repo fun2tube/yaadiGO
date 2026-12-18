@@ -161,7 +161,7 @@ inspect() {
 # box's 2 CPUs and is capped at half of one, so these numbers understate what
 # the site does for visitors arriving from outside. Stops a page early when
 # errors pass 1% or p97.5 passes 5 s. Writes nothing.
-RUN_LOADTEST=1
+RUN_LOADTEST=0
 load_test() {
   log "Load test (GET only, 15 s per level)"
   local page c out
