@@ -1,3 +1,4 @@
+import InstallApp from "@/components/install-app";
 import LoginForm from "@/components/cms/login-form";
 import { adminConfigured, adminConfigError, googleConfigured, isAdmin } from "@/lib/cms/auth";
 import { redirect } from "next/navigation";
@@ -5,6 +6,9 @@ import { redirect } from "next/navigation";
 export const metadata = {
   title: "Admin sign in",
   robots: { index: false, follow: false },
+  // The admin app's manifest on its sign-in page too, so a phone that lands
+  // here signed out can install the admin app, not the traveller site.
+  manifest: "/admin/manifest.webmanifest",
 };
 
 export const dynamic = "force-dynamic";
@@ -17,7 +21,10 @@ export default async function AdminLoginPage({ searchParams }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-paper px-6">
       <div className="w-full max-w-sm">
-        <span className="eyebrow text-accent-deep">YaadiGo</span>
+        <div className="flex items-center justify-between">
+          <span className="eyebrow text-accent-deep">YaadiGo</span>
+          <InstallApp label="Install admin app" />
+        </div>
         <h1 className="mt-2 font-display text-[30px] font-bold tracking-tight text-paper-text">
           Admin
         </h1>

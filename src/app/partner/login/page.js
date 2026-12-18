@@ -1,3 +1,4 @@
+import InstallApp from "@/components/install-app";
 import { redirect } from "next/navigation";
 import AuthShell from "@/components/partner/auth-shell";
 import SignInForm from "@/components/partner/sign-in-form";
@@ -11,6 +12,9 @@ export default async function PartnerLogin() {
   return (
     <AuthShell eyebrow="Partner sign in" title="Your trips, seats and payouts in one place." lead="Sign in to see the trips YaadiGo has given you and what needs you next.">
       <SignInForm />
+      <div className="mt-6 flex justify-center">
+        <InstallApp label="Install partner app" />
+      </div>
     </AuthShell>
   );
 }

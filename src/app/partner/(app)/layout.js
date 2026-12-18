@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import PartnerTabBar from "@/components/partner/tab-bar";
 import NotificationBell from "@/components/cms/notification-bell";
+import InstallApp from "@/components/install-app";
 import { partnerInbox } from "@/lib/partners/inbox";
 import { assignmentsForAgent, kycProgress, listDocuments } from "@/lib/partners/agents";
 import { currentAgent } from "@/lib/partners/session";
@@ -34,12 +35,15 @@ export default async function PartnerAppLayout({ children }) {
             <span className="font-grotesk text-[20px] font-extrabold">yaadigo</span>
             <span className="rounded-md bg-lime px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-night">partner</span>
           </Link>
+          <div className="flex items-center gap-2">
+          <InstallApp />
           <NotificationBell
             initialUnread={inbox.unread}
             api="/api/partner/notifications"
             alerts={{ api: "/api/partner/push", what: "new leads, bookings, approvals and payouts", app: "YaadiGo Partner" }}
             emptyText="Nothing new. Leads, bookings and payouts will show up here."
           />
+          </div>
         </header>
         <main className="rise-in px-4 pb-32 pt-2 sm:px-6 lg:px-0 lg:pb-16 lg:pt-2">{children}</main>
       </div>

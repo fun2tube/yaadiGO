@@ -9,7 +9,7 @@
  * It also shows the admin's phone alerts (lib/crm/push.js): a push carries a
  * title, a line and the admin page to open, and tapping the alert opens it.
  */
-const VERSION = "yg-v3";
+const VERSION = "yg-v4";
 const STATIC_CACHE = `${VERSION}-static`;
 const OFFLINE_URL = "/offline";
 

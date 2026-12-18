@@ -149,7 +149,28 @@ inspect() {
   log "Port 5433 (the database's localhost port)"
   ss -ltn | awk 'NR==1 || /:5433 /'
   leads_report
-  travel_trips_export
+  app_install_check
+}
+
+# Can a phone install the apps? Headers of the manifests, icons and service
+# worker as the public site serves them, and the manifest link each app's
+# sign-in page carries. Public URLs only, nothing private.
+app_install_check() {
+  log "App install check"
+  local base="https://yaadigo.com" p
+  for p in /manifest.webmanifest /admin/manifest.webmanifest /partner/manifest.webmanifest /sw.js /offline \
+           /brand/icon-192.png /brand/icon-512.png /brand/icon-maskable-512.png; do
+    printf '%s  ' "$p"
+    curl -s -o /dev/null -w '%{http_code} %{content_type} %{size_download}B\n' --max-time 15 "$base$p" || echo "curl failed"
+  done
+  for p in /admin/manifest.webmanifest /partner/manifest.webmanifest; do
+    echo "$p:"; curl -s --max-time 15 "$base$p" | head -c 400; echo
+  done
+  for p in /admin/login /partner/login /admin; do
+    printf '%s manifest link: ' "$p"
+    curl -sL --max-time 15 "$base$p" | grep -o '<link rel="manifest"[^>]*>' | head -3 | tr '\n' ' '; echo
+  done
+  printf 'sw.js cache headers: '; curl -sI --max-time 15 "$base/sw.js" | grep -i -E '^(cache-control|service-worker-allowed)' | tr -d '\r' | tr '\n' ' '; echo
 }
 
 # Read-only export of one travel-site account's published trips (marketing
