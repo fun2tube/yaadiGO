@@ -96,8 +96,8 @@ export function policyLines(policy) {
 /** The fields that change what a traveller pays or agrees to. These need YaadiGo's review. */
 export const REVIEWED_FIELDS = ["start", "end", "prices", "bookingAmount", "policy"];
 
-/** Seats and the run rules go live at once: they change no price or promise. */
-export const INSTANT_FIELDS = ["capacity", "yaadigoSeats", "minToRun", "cutoffDays"];
+/** Seats, the run rules and the Trip Captain go live at once: they change no price or promise. */
+export const INSTANT_FIELDS = ["capacity", "yaadigoSeats", "minToRun", "cutoffDays", "captainName", "captainAbout"];
 
 export function pricedKinds(prices) {
   return SHARING_KINDS.filter((k) => prices?.[k.id] != null);
@@ -170,6 +170,8 @@ export function departureFields(offer) {
     yaadigoSeats: offer.yaadigoSeats,
     minToRun: offer.minToRun,
     cutoffDays: offer.cutoffDays,
+    captainName: offer.captainName ?? "",
+    captainAbout: offer.captainAbout ?? "",
   };
 }
 
@@ -185,5 +187,7 @@ export function offerFromDeparture(d) {
     policy: d.policy ?? null,
     minToRun: d.minToRun ?? 0,
     cutoffDays: d.cutoffDays ?? 7,
+    captainName: d.captainName ?? "",
+    captainAbout: d.captainAbout ?? "",
   };
 }

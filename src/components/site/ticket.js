@@ -22,7 +22,7 @@ const rupees = (n) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 export function seatTone(seats) {
   if (seats <= 3) return { dot: "bg-[#b3160b]", text: "text-[#b3160b]", label: `${seats} left` };
   if (seats <= 6) return { dot: "bg-[#ffb21f]", text: "text-[#8a5800]", label: `${seats} left` };
-  return { dot: "bg-[#0b6b25]", text: "text-[#0b6b25]", label: `${seats} seats` };
+  return { dot: "bg-[#0b6b25]", text: "text-[#0b6b25]", label: `${seats} slots` };
 }
 
 export default function Ticket({ trip, departure, more = 0, compact = false, bite = "bg-[#f7f5ef]", className = "" }) {

@@ -115,7 +115,7 @@ export function SeatsNote({ departures, maxSeats, tripSlug }) {
   return (
     <Card onClose={() => setLow(null)} className="bottom-24 left-3 w-[260px] sm:bottom-6 sm:left-6">
       <p className="text-[14px] font-bold text-[#00390a]">
-        {low.seatsLeft === 1 ? "1 seat left" : `${low.seatsLeft} seats left`} on {when}
+        {low.seatsLeft === 1 ? "1 slot left" : `${low.seatsLeft} slots left`} on {when}
       </p>
       <a
         href="#book"

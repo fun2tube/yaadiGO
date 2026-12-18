@@ -73,6 +73,9 @@ export function mergeDepartureEdits(live, edits, states = []) {
       capacity: edit.capacity,
       minToRun: edit.minToRun ?? current?.minToRun ?? 0,
       ...(edit.cutoffDays != null ? { cutoffDays: edit.cutoffDays } : current?.cutoffDays != null ? { cutoffDays: current.cutoffDays } : {}),
+      // Who leads this batch, when it isn't the trip's usual captain.
+      captainName: String(edit.captainName ?? current?.captainName ?? "").trim().slice(0, 60),
+      captainAbout: String(edit.captainAbout ?? current?.captainAbout ?? "").trim().slice(0, 200),
       // Owned by the board's Close / Cancel actions, never by this save.
       ...(current?.closed ? { closed: true } : {}),
       ...(current?.cancelled ? { cancelled: true } : {}),

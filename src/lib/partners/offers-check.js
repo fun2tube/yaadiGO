@@ -39,6 +39,8 @@ function build() {
     policy: z.enum(POLICY_IDS, { message: "Pick a policy." }),
     minToRun: z.coerce.number().int().min(0).max(200).default(0),
     cutoffDays: z.coerce.number().int().min(1, "Close bookings at least a day before.").max(60).default(7),
+    captainName: z.string().trim().max(60, "Keep the captain's name under 60 letters.").default(""),
+    captainAbout: z.string().trim().max(200, "Keep the line about the captain under 200 letters.").default(""),
   });
 }
 

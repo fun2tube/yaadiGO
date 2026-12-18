@@ -41,6 +41,8 @@ function blankForm() {
     yaadigoSeats: "10",
     minToRun: "6",
     cutoffDays: "7",
+    captainName: "",
+    captainAbout: "",
   };
 }
 
@@ -58,6 +60,8 @@ function formFrom(offer) {
     yaadigoSeats: s(offer.yaadigoSeats),
     minToRun: s(offer.minToRun),
     cutoffDays: s(offer.cutoffDays ?? 7),
+    captainName: s(offer.captainName),
+    captainAbout: s(offer.captainAbout),
   };
 }
 
@@ -75,6 +79,8 @@ function payloadFrom(form) {
     yaadigoSeats: num(form.yaadigoSeats) ?? 0,
     minToRun: num(form.minToRun) ?? 0,
     cutoffDays: num(form.cutoffDays) ?? 7,
+    captainName: String(form.captainName ?? "").trim(),
+    captainAbout: String(form.captainAbout ?? "").trim(),
   };
 }
 
@@ -681,6 +687,15 @@ function OfferEditor({
                 onChange={set("cutoffDays")}
                 className={input}
               />
+            </Field>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Trip Captain" htmlFor="o-cap" hint="who travels with this group">
+              <input id="o-cap" maxLength={60} value={form.captainName} onChange={set("captainName")} className={input} />
+            </Field>
+            <Field label="About the captain" htmlFor="o-cap-about" hint="optional, one line">
+              <input id="o-cap-about" maxLength={200} value={form.captainAbout} onChange={set("captainAbout")} className={input} />
             </Field>
           </div>
 

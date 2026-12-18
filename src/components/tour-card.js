@@ -61,7 +61,7 @@ export default function TourCard({ tour, index = 0 }) {
           </span>
           {fast ? (
             <span className="rounded-full bg-accent-bright px-2.5 py-1 text-[11px] font-extrabold text-accent-deep">
-              {seats} seat{seats === 1 ? "" : "s"} left
+              {seats} slot{seats === 1 ? "" : "s"} left
             </span>
           ) : null}
         </div>
@@ -102,7 +102,7 @@ export default function TourCard({ tour, index = 0 }) {
           </p>
           {tour.advanceAmount && dates.length ? (
             <span className="rounded-2xl bg-accent px-3.5 py-2 text-center text-[12px] font-bold leading-tight text-white transition-transform group-hover:scale-[1.03]">
-              Lock a seat
+              Book a slot
               <span className="block text-[11px] font-semibold text-white/80">with {rupees(tour.advanceAmount)}</span>
             </span>
           ) : (

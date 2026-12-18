@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { TRIP_STATUSES, publishProblems } from "@/lib/trip-model";
 import { TripPanel } from "@/components/cms/trip-editor";
+import MediaPicker from "@/components/cms/media-picker";
+import { initialsOf, safePhotoUrl } from "@/lib/trip-captain";
 import { AlertIcon, CheckIcon } from "@/components/icons";
 
 /**
@@ -72,6 +74,55 @@ function Section({ title, children, action }) {
 const smallButton =
   "rounded-lg border border-paper-line-strong px-2.5 py-1.5 text-[12px] font-bold text-paper-text-muted hover:border-accent hover:text-accent-deep disabled:opacity-40";
 
+/**
+ * The Trip Captain shown on the trip page. One for the trip; a date can name
+ * a different one on the Departures tab.
+ */
+function CaptainField({ captain, onChange, disabled }) {
+  const c = captain ?? { name: "", about: "", photoUrl: "" };
+  const [picking, setPicking] = useState(false);
+  const photo = safePhotoUrl(c.photoUrl);
+  return (
+    <div className="flex flex-col gap-2.5 rounded-xl border border-paper-line p-3">
+      <span className={label}>Trip Captain</span>
+      <div className="flex items-center gap-3">
+        <span className="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-paper-line text-[16px] font-bold text-paper-text-muted">
+          {/* eslint-disable-next-line @next/next/no-img-element -- admin preview */}
+          {photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : initialsOf(c.name)}
+        </span>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={disabled} className={smallButton} onClick={() => setPicking(true)}>
+            {photo ? "Change photo" : "Add photo"}
+          </button>
+          {photo ? (
+            <button type="button" disabled={disabled} className={smallButton} onClick={() => onChange({ ...c, photoUrl: "" })}>
+              Remove photo
+            </button>
+          ) : null}
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field title="Name" hint="Leave empty to hide the captain card.">
+          <input className={input} disabled={disabled} maxLength={60} value={c.name} onChange={(e) => onChange({ ...c, name: e.target.value })} />
+        </Field>
+        <Field title="A line about them" hint="e.g. Has led 40 Himalayan treks.">
+          <input className={input} disabled={disabled} maxLength={200} value={c.about} onChange={(e) => onChange({ ...c, about: e.target.value })} />
+        </Field>
+      </div>
+      <MediaPicker
+        open={picking}
+        onClose={() => setPicking(false)}
+        title="Trip Captain photo"
+        onPick={(items) => {
+          const url = items?.[0]?.url;
+          if (url) onChange({ ...c, photoUrl: url });
+          setPicking(false);
+        }}
+      />
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Tabs
 // ---------------------------------------------------------------------------
@@ -137,6 +188,7 @@ function OverviewTab({ kind, c, set, disabled }) {
             disabled={disabled}
             allowDiscount
           />
+          <CaptainField captain={c.captain} onChange={(captain) => set({ captain })} disabled={disabled} />
         </Section>
       ) : (
         <Section title="Customized trip details">

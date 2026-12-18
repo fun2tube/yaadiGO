@@ -96,6 +96,19 @@ export const TripContentSchema = z.object({
   advanceAmount: z.number().int().min(0).max(1_000_000).default(ADVANCE_DEFAULT),
   sharing: z.array(Priced).max(6).default(SHARING_STANDARD),
   pickups: z.array(Pickup).max(12).default([]),
+  // The person who travels with the group. A batch can name its own.
+  captain: z
+    .object({
+      name: z.string().trim().max(60).default(""),
+      about: z.string().trim().max(200).default(""),
+      photoUrl: z
+        .string()
+        .trim()
+        .max(500)
+        .refine((v) => !v || (v.startsWith("/") && !v.startsWith("//")) || v.startsWith("https://"), "Use a photo from the library.")
+        .default(""),
+    })
+    .default({ name: "", about: "", photoUrl: "" }),
 
   // Customized trips
   fromPrice: z.number().int().min(0).max(10_000_000).default(0),
@@ -160,6 +173,7 @@ export function contentFromTour(tour) {
     advanceAmount: tour.advanceAmount ?? ADVANCE_DEFAULT,
     sharing: tour.sharing ?? SHARING_STANDARD,
     pickups: tour.pickups ?? [],
+    captain: tour.captain ?? undefined,
   });
 }
 
@@ -211,6 +225,7 @@ export function tourFromContent(slug, content, departures = [], extra = {}) {
     advanceAmount: content.advanceAmount,
     sharing: content.sharing,
     pickups: content.pickups,
+    captain: content.captain,
     itinerary: content.days,
     highlights: content.highlights,
     inclusions: content.inclusions,

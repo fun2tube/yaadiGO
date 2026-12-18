@@ -219,10 +219,10 @@ export default function OnlineCheckout({
         disabled={busy}
         className="mt-1 w-full rounded-xl bg-accent px-6 py-4 text-[15px] font-bold text-white transition-transform active:scale-[0.99] disabled:opacity-60"
       >
-        {busy ? "Keeping your seats…" : `Pay ${money((payInFull ? total : advance) - discount)} and book`}
+        {busy ? "Keeping your slots…" : `Pay ${money((payInFull ? total : advance) - discount)} and book`}
       </button>
       <p className="text-center text-[11.5px] leading-relaxed text-paper-text-faint">
-        Your {travellers === 1 ? "seat is" : "seats are"} kept for{" "}
+        Your {travellers === 1 ? "slot is" : "slots are"} kept for{" "}
         {CHECKOUT_MINUTES} minutes while you pay. The ticket opens as soon as it
         goes through.
       </p>

@@ -91,7 +91,7 @@ export default async function Home() {
             <div>
               <span className="inline-flex items-center gap-2 rounded-full bg-[#00390a] px-3.5 py-1.5 text-[12px] font-bold uppercase tracking-wide text-[#ffb21f]">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#ffb21f]" />
-                {dates} dates open · {seats} seats left
+                {dates} dates open · {seats} slots left
               </span>
               <Editable
                 id="home.v3.heading"
