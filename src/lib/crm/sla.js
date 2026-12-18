@@ -152,5 +152,36 @@ export async function runSlaChecks({ now = Date.now() } = {}) {
     }
   }
 
+  result.followUps = await remindFollowUps(leads, now);
   return result;
+}
+
+/**
+ * A follow-up time the owner set has come. Untouched leads are left to the
+ * ladder above, and each follow-up time is told once: the time it was told
+ * for is kept on the lead, so a second run, or a new time, behaves.
+ */
+async function remindFollowUps(leads, now) {
+  let told = 0;
+  for (const lead of leads) {
+    if (!lead.followUpAt || !lead.ownerId || isUntouched(lead)) continue;
+    if (["won", "lost"].includes(lead.status)) continue;
+    const due = new Date(lead.followUpAt).getTime();
+    if (!Number.isFinite(due) || due > now) continue;
+    if (lead.followUpToldFor === lead.followUpAt) continue;
+    // Older than a week: a stale date, not a reminder anyone wants now.
+    if (now - due > 7 * 24 * 60 * 60 * 1000) continue;
+    await updateRecord(LEADS, lead.id, { followUpToldFor: lead.followUpAt });
+    await emit(
+      "lead.followup.due",
+      {
+        customerName: lead.name ?? null,
+        destination: lead.destination ?? null,
+        summary: `Follow-up due${lead.destination ? ` · ${lead.destination}` : ""}`,
+      },
+      { leadId: lead.id, ownerId: lead.ownerId }
+    );
+    told += 1;
+  }
+  return told;
 }

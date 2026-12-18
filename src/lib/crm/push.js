@@ -23,19 +23,13 @@ import { SITE_URL } from "@/lib/site";
 
 export const PUSH_SUBSCRIPTIONS = "pushSubscriptions";
 
-/** What reaches a phone. Everything else stays in the bell only. */
-export const PUSH_EVENTS = new Set([
-  "lead.created",
-  "lead.repeat",
-  "lead.assigned",
-  "lead.sla.escalated",
-  "booking.created",
-  "booking.paid",
-  "booking.paid_without_seats",
-  "payment.received",
-  "payment.failed",
-  "departure.submitted",
-]);
+/**
+ * Every bell row also goes to the phones its person turned alerts on for. The
+ * events that reach the bell are already the ones worth a ping (see
+ * NOTIFICATION_EVENTS), so a second list here would only drift. Partner agents
+ * get theirs under the id `agent:<id>`, from their activity log.
+ */
+export const agentPushId = (agentId) => `agent:${agentId}`;
 
 const VAPID_ROW = "vapid";
 const SUBJECT = SITE_URL.startsWith("https://") ? SITE_URL : "https://yaadigo.com";
@@ -75,10 +69,19 @@ export function cleanSubscription(input) {
   return { endpoint, keys: { p256dh, auth } };
 }
 
+const subKey = (userId, endpoint) => `${userId} ${endpoint}`;
+
 export async function saveSubscription(userId, input, { device = "" } = {}) {
   const sub = cleanSubscription(input);
   if (!sub) return null;
-  return upsertBy(PUSH_SUBSCRIPTIONS, "endpoint", sub.endpoint, {
+  // One phone can carry the admin app and the partner app, which share one
+  // browser subscription. So a row belongs to a person AND a phone.
+  const rows = await listRecords(PUSH_SUBSCRIPTIONS);
+  for (const old of rows.filter((r) => r.endpoint === sub.endpoint && r.userId === userId && !r.subKey)) {
+    await removeRecord(PUSH_SUBSCRIPTIONS, old.id).catch(() => {});
+  }
+  return upsertBy(PUSH_SUBSCRIPTIONS, "subKey", subKey(userId, sub.endpoint), {
+    subKey: subKey(userId, sub.endpoint),
     endpoint: sub.endpoint,
     userId,
     keys: sub.keys,

@@ -85,4 +85,15 @@ describe("phone alerts", () => {
     const push = await import("./push");
     expect(await push.vapidKeys()).toBeNull();
   });
+
+  it("keeps the admin and partner apps on one phone apart", async () => {
+    const push = await import("./push");
+    await push.saveSubscription("u1", SUB);
+    await push.saveSubscription(push.agentPushId("a1"), SUB);
+    expect(await push.subscriptionsFor("u1")).toHaveLength(1);
+    expect(await push.subscriptionsFor("agent:a1")).toHaveLength(1);
+    await push.removeSubscription("agent:a1", SUB.endpoint);
+    expect(await push.subscriptionsFor("u1")).toHaveLength(1);
+    expect(await push.pushToUser("u1", { title: "x" })).toBe(1);
+  });
 });

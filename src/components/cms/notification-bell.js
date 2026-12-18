@@ -49,7 +49,13 @@ function when(iso) {
   return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 }
 
-export default function NotificationBell({ className = "", initialUnread = 0 }) {
+export default function NotificationBell({
+  className = "",
+  initialUnread = 0,
+  api = "/api/admin/notifications",
+  alerts = {},
+  emptyText = "Nothing new. Enquiries and bookings will show up here.",
+}) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState(null); // null = not fetched yet
   const [unread, setUnread] = useState(initialUnread);
@@ -60,7 +66,7 @@ export default function NotificationBell({ className = "", initialUnread = 0 }) 
     setError(false);
     setRows(null);
     try {
-      const response = await fetch("/api/admin/notifications");
+      const response = await fetch(api);
       if (!response.ok) throw new Error();
       const data = await response.json();
       setRows(data.notifications);
@@ -86,7 +92,7 @@ export default function NotificationBell({ className = "", initialUnread = 0 }) 
     );
     setUnread((prev) => (all ? 0 : Math.max(0, prev - 1)));
 
-    await fetch("/api/admin/notifications", {
+    await fetch(api, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(all ? { all: true } : { id }),
@@ -141,7 +147,7 @@ export default function NotificationBell({ className = "", initialUnread = 0 }) 
               )}
             </div>
 
-            <PhoneAlerts />
+            <PhoneAlerts {...alerts} />
 
             <div className="max-h-[calc(70vh-110px)] overflow-y-auto">
               {rows === null ? (
@@ -165,7 +171,7 @@ export default function NotificationBell({ className = "", initialUnread = 0 }) 
                 </div>
               ) : rows.length === 0 ? (
                 <p className="p-6 text-center text-[13px] leading-relaxed text-paper-text-muted">
-                  Nothing new. Enquiries and bookings will show up here.
+                  {emptyText}
                 </p>
               ) : (
                 <ul>

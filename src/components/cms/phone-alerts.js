@@ -25,7 +25,7 @@ async function registration() {
 const supported = () =>
   typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
-export default function PhoneAlerts() {
+export default function PhoneAlerts({ api = "/api/admin/push", what = "new enquiries, booking requests and payments", app = "YaadiGo Admin" }) {
   // checking | unsupported | blocked | off | on | working
   const [state, setState] = useState("checking");
   const [message, setMessage] = useState("");
@@ -37,12 +37,17 @@ export default function PhoneAlerts() {
       if (Notification.permission === "denied") return live && setState("blocked");
       const reg = await navigator.serviceWorker.getRegistration("/");
       const sub = reg ? await reg.pushManager.getSubscription() : null;
-      if (live) setState(sub ? "on" : "off");
+      if (!sub) return live && setState("off");
+      // The phone's subscription may belong to the other app on it; ask
+      // whether it is on for the person signed in here.
+      const res = await fetch(`${api}?endpoint=${encodeURIComponent(sub.endpoint)}`);
+      const data = await res.json().catch(() => ({}));
+      if (live) setState(res.ok && data.thisPhone ? "on" : "off");
     })().catch(() => live && setState("off"));
     return () => {
       live = false;
     };
-  }, []);
+  }, [api]);
 
   async function turnOn() {
     setMessage("");
@@ -53,7 +58,7 @@ export default function PhoneAlerts() {
         setState(permission === "denied" ? "blocked" : "off");
         return;
       }
-      const response = await fetch("/api/admin/push");
+      const response = await fetch(api);
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || "Phone alerts aren't available yet.");
       const reg = await registration();
@@ -61,7 +66,7 @@ export default function PhoneAlerts() {
       const sub =
         (await reg.pushManager.getSubscription()) ??
         (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(data.publicKey) }));
-      const saved = await fetch("/api/admin/push", {
+      const saved = await fetch(api, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ subscription: sub.toJSON() }),
@@ -81,12 +86,14 @@ export default function PhoneAlerts() {
       const reg = await navigator.serviceWorker.getRegistration("/");
       const sub = reg ? await reg.pushManager.getSubscription() : null;
       if (sub) {
-        await fetch("/api/admin/push", {
+        // Only this person's alerts stop. The browser subscription stays, since
+        // the other YaadiGo app on this phone may be using it.
+        const res = await fetch(api, {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ endpoint: sub.endpoint }),
-        }).catch(() => {});
-        await sub.unsubscribe();
+        });
+        if (!res.ok) throw new Error("off failed");
       }
       setState("off");
     } catch {
@@ -97,9 +104,9 @@ export default function PhoneAlerts() {
 
   const note = {
     checking: "Checking this phone…",
-    unsupported: "This browser can't show alerts. On a phone, install the YaadiGo Admin app from Chrome first.",
+    unsupported: `This browser can't show alerts. On a phone, install the ${app} app from Chrome first.`,
     blocked: "Alerts are blocked for this site. Allow notifications in the browser's site settings, then come back.",
-    off: "Get new enquiries, booking requests and payments on this phone.",
+    off: `Get ${what} on this phone.`,
     on: "On for this phone. Tap an alert to open the record.",
     working: "One moment…",
   }[state];

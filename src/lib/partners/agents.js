@@ -4,6 +4,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { requireDb } from "@/db";
+import { AGENT_NEWS, agentNewsHref } from "@/lib/partners/view";
 import { agentActivity, agentDocuments, agents, tripAgents, trips } from "@/db/schema";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/cms/users";
 import {
@@ -77,6 +78,16 @@ export function publicAgent(agent) {
 
 export async function logActivity(db, agentId, type, { actorName = null, tripSlug = null, note = null } = {}) {
   await db.insert(agentActivity).values({ agentId, type, actorName, tripSlug, note });
+  // News for the agent also goes to their phone, if they turned alerts on.
+  // Loaded lazily and never awaited: a push problem must not touch the change.
+  const news = AGENT_NEWS[type];
+  if (news) {
+    import("@/lib/crm/push")
+      .then(({ pushToUser, agentPushId }) =>
+        pushToUser(agentPushId(agentId), { title: news.title, body: note ? String(note).slice(0, 180) : "", href: agentNewsHref(type) })
+      )
+      .catch(() => {});
+  }
 }
 
 const docColumns = {
