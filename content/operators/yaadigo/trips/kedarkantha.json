@@ -1,0 +1,320 @@
+{
+  "id": "yaadigo-kedarkantha",
+  "slug": "kedarkantha",
+  "operator": {
+    "id": "yaadigo",
+    "name": "YaadiGo",
+    "type": "in-house"
+  },
+  "status": "draft",
+  "source": {
+    "pdf": "Kedarkantha BMH.pdf",
+    "menuPdf": "FOOD MENU - KEDARKANTHA BMH_.pdf",
+    "extractedOn": "2026-12-18",
+    "method": "Facts taken from the brochure; itinerary text rewritten in YaadiGo's words, prices as printed, nothing estimated",
+    "brochureBranding": "BookMyHikes (bookmyhikes.com) and globaleventstravels.com - not YaadiGo"
+  },
+  "name": "Kedarkantha Trek",
+  "destination": "Kedarkantha Peak via Sankri, Juda-ka-Talab and Hargaon (Uttarkashi, Uttarakhand)",
+  "region": "Uttarakhand, India",
+  "type": "trek",
+  "difficulty": "Moderate (brochure); suitable for first-time trekkers with reasonable fitness",
+  "altitude": "Summit about 3,810 m / 12,500 ft",
+  "trekDistance": "About 20 km in total",
+  "duration": {
+    "label": "4N / 5D",
+    "nights": 4,
+    "days": 5,
+    "travelDays": "Day 1 (pickup in Dehradun) to Day 5 (drop in Dehradun)"
+  },
+  "groupSize": {
+    "max": 30
+  },
+  "minAge": 10,
+  "season": "Snow season December to April; also run April to June (brochure FAQ)",
+  "departures": {
+    "pattern": "Every Friday",
+    "source": "Default - the PDF gives no departure dates or days"
+  },
+  "pickup": {
+    "point": "Dehradun (exact pickup point not stated)",
+    "time": "Morning, Day 1 (exact time not stated)",
+    "mode": "Road transfer to Sankri, about 240 km / 10 hours via Mussoorie, Barkot, Purola, Mori and Netwar"
+  },
+  "drop": {
+    "point": "Dehradun (exact drop point not stated)",
+    "time": "Day 5 (time not stated)"
+  },
+  "itinerary": [
+    {
+      "day": 1,
+      "title": "Dehradun to Sankri",
+      "detail": "Morning pickup in Dehradun for the long, scenic drive (about 240 km, 10 hours) to Sankri along the Tons river, via Mussoorie, Barkot, Purola, Mori and Netwar. Sankri (about 6,400 ft) is a wooden-house village in the Govind Wildlife Sanctuary and the base for the trek. Dinner and overnight in Sankri."
+    },
+    {
+      "day": 2,
+      "title": "Sankri to Juda-ka-Talab (5 km trek)",
+      "detail": "Morning warm-up and breakfast, then start at 8 AM. The trail begins in a pine forest just outside the village and passes shepherd huts and open meadows. Camp beside the small lake at Juda-ka-Talab, ringed by pine and oak, with views of snow peaks. All three meals provided."
+    },
+    {
+      "day": 3,
+      "title": "Juda-ka-Talab to Kedarkantha Base Camp",
+      "detail": "Early start to catch the first light on the peaks; after breakfast, about 4 hours through dense pine and oak forest and along ridges to base camp, with an arc of snow-covered mountains in view. Overnight in tents with the summit in sight."
+    },
+    {
+      "day": 4,
+      "title": "Summit day: Base Camp to Kedarkantha Peak to Hargaon",
+      "detail": "Very early breakfast and climb to the summit for sunrise over the Himalaya, sometimes through knee-deep snow. Time at the top, then descend to camp at Hargaon."
+    },
+    {
+      "day": 5,
+      "title": "Hargaon to Sankri to Dehradun",
+      "detail": "Descend on the stone trail through pine and maple forest to Sankri, then transfer back to Dehradun. End of the trek."
+    }
+  ],
+  "mealPlan": {
+    "summary": "All meals on the trek are included (menu may change with weather and road access)",
+    "byDay": [
+      {
+        "day": 1,
+        "meals": [
+          "Welcome snacks",
+          "Dinner"
+        ]
+      },
+      {
+        "day": 2,
+        "meals": [
+          "Breakfast",
+          "Hot lunch",
+          "Evening snacks",
+          "Dinner"
+        ]
+      },
+      {
+        "day": 3,
+        "meals": [
+          "Breakfast",
+          "Hot lunch",
+          "Evening snacks",
+          "Dinner"
+        ]
+      },
+      {
+        "day": 4,
+        "meals": [
+          "Breakfast",
+          "Hot lunch",
+          "Evening snacks",
+          "Dinner"
+        ]
+      },
+      {
+        "day": 5,
+        "meals": [
+          "Breakfast",
+          "Goodbye refreshment"
+        ]
+      }
+    ],
+    "note": "Day-by-day dishes are in the menu PDF; the menu is mostly vegetarian, with egg bhurji at one breakfast."
+  },
+  "inclusions": [
+    "Pickup and drop transfers from/to Dehradun",
+    "All meals during the trek, prepared with proper hygiene",
+    "Tent accommodation on triple / double sharing",
+    "Sankri guest house on triple occupancy",
+    "Morning and evening tea with a light snack on the trek",
+    "All tolls and forest fees",
+    "Trekking gear: tents, sleeping bags, ropes, gaiters, crampons / microspikes",
+    "First-aid medical kit",
+    "Expert trek guide"
+  ],
+  "exclusions": [
+    "Food during the pickup and drop transfers",
+    "Porter / mule charges",
+    "Personal expenses",
+    "Anything not listed under inclusions"
+  ],
+  "pricePerPerson": {
+    "currency": "INR",
+    "basis": "per person",
+    "route": "Dehradun to Dehradun",
+    "amount": 7500,
+    "gst": "Not stated in the PDF",
+    "sharing": null,
+    "note": "Single price as printed (RS. 7,500/- per person). No sharing tiers and no GST line in the PDF."
+  },
+  "addOns": {
+    "gearRental": [
+      {
+        "item": "Trekking poles",
+        "price": 200
+      },
+      {
+        "item": "Head torch",
+        "price": 150
+      },
+      {
+        "item": "Poncho",
+        "price": 200
+      },
+      {
+        "item": "Jacket",
+        "price": 400
+      },
+      {
+        "item": "Trekking shoes",
+        "price": 400
+      }
+    ],
+    "currency": "INR",
+    "note": "Rental prices as printed; the PDF does not say whether they are per day or per trek. Microspikes, crampons and gaiters are already in the package."
+  },
+  "media": {
+    "images": [
+      {
+        "file": "kedarkantha-01.webp",
+        "src": "/media/yaadigo/kedarkantha/kedarkantha-01.webp",
+        "width": 1600,
+        "height": 900,
+        "alt": "Kedarkantha base camp: tents on snow with the Himalayan range behind",
+        "role": "cover",
+        "original": "WhatsApp Image 2026-12-08 at 16.34.21.jpeg",
+        "originalBytes": 2863554,
+        "webpBytes": 193576
+      },
+      {
+        "file": "kedarkantha-02.webp",
+        "src": "/media/yaadigo/kedarkantha/kedarkantha-02.webp",
+        "width": 1280,
+        "height": 960,
+        "alt": "Tents on a snowy clearing in the pine forest",
+        "role": "gallery",
+        "original": "WhatsApp Image 2026-12-08 at 16.34.18 (1).jpeg",
+        "originalBytes": 204206,
+        "webpBytes": 176966
+      },
+      {
+        "file": "kedarkantha-03.webp",
+        "src": "/media/yaadigo/kedarkantha/kedarkantha-03.webp",
+        "width": 1280,
+        "height": 720,
+        "alt": "Red dome tents on fresh snow",
+        "role": "gallery",
+        "original": "WhatsApp Image 2026-12-08 at 16.34.18.jpeg",
+        "originalBytes": 209242,
+        "webpBytes": 195308
+      },
+      {
+        "file": "kedarkantha-04.webp",
+        "src": "/media/yaadigo/kedarkantha/kedarkantha-04.webp",
+        "width": 1280,
+        "height": 960,
+        "alt": "Campsite on a snowy ridge under a blue sky",
+        "role": "gallery",
+        "original": "WhatsApp Image 2026-12-08 at 16.34.29.jpeg",
+        "originalBytes": 165319,
+        "webpBytes": 135408
+      },
+      {
+        "file": "kedarkantha-05.webp",
+        "src": "/media/yaadigo/kedarkantha/kedarkantha-05.webp",
+        "width": 1280,
+        "height": 720,
+        "alt": "Wide view of the campsite and the valley",
+        "role": "gallery",
+        "original": "WhatsApp Image 2026-12-08 at 16.34.17.jpeg",
+        "originalBytes": 142210,
+        "webpBytes": 117834
+      }
+    ],
+    "videos": [
+      {
+        "file": "WhatsApp Video 2026-12-08 at 16.34.25.mp4",
+        "bytes": 3822797,
+        "sizeMB": 3.65,
+        "resolution": "478x850",
+        "durationSec": 16.6,
+        "content": "Snowy campsite with red dome tents",
+        "committed": false
+      },
+      {
+        "file": "WhatsApp Video 2026-12-08 at 16.34.27.mp4",
+        "bytes": 2970028,
+        "sizeMB": 2.83,
+        "resolution": "478x850",
+        "durationSec": 12.8,
+        "content": "Tent and snowy campsite with mountain view",
+        "committed": false
+      },
+      {
+        "file": "WhatsApp Video 2026-12-08 at 16.35.05 (1).mp4",
+        "bytes": 2706466,
+        "sizeMB": 2.58,
+        "resolution": "480x864",
+        "durationSec": 11.1,
+        "content": "Valley view from a guesthouse roof (likely Sankri)",
+        "committed": false
+      },
+      {
+        "file": "WhatsApp Video 2026-12-08 at 16.35.05 (2).mp4",
+        "bytes": 1867881,
+        "sizeMB": 1.78,
+        "resolution": "480x864",
+        "durationSec": 7.9,
+        "content": "Wooden guesthouse interior (likely Sankri)",
+        "committed": false
+      },
+      {
+        "file": "WhatsApp Video 2026-12-08 at 16.35.05.mp4",
+        "bytes": 4318675,
+        "sizeMB": 4.12,
+        "resolution": "480x864",
+        "durationSec": 18.0,
+        "content": "Guesthouse balcony and valley view (likely Sankri)",
+        "committed": false
+      }
+    ],
+    "leftOutImages": [
+      {
+        "original": "WhatsApp Image 2026-12-08 at 16.34.18 (2).jpeg",
+        "reason": "Near duplicate of the tents-in-forest shot (portrait crop)"
+      },
+      {
+        "original": "WhatsApp Image 2026-12-08 at 16.34.19.jpeg",
+        "reason": "Near duplicate of the base camp panorama"
+      },
+      {
+        "original": "WhatsApp Image 2026-12-08 at 16.34.20.jpeg",
+        "reason": "Near duplicate of the base camp panorama"
+      },
+      {
+        "original": "WhatsApp Image 2026-12-08 at 16.34.31.jpeg",
+        "reason": "Near duplicate of the snowy ridge campsite"
+      },
+      {
+        "original": "WhatsApp Image 2026-12-08 at 16.35.06 (1).jpeg",
+        "reason": "Bathroom photo stamped 'Pandukeshwar 2023' - a different place, not this trek"
+      },
+      {
+        "original": "WhatsApp Image 2026-12-08 at 16.35.06.jpeg",
+        "reason": "Sankri guesthouse with a 'BookMyHikes Homestay' sign - another brand's signage"
+      }
+    ]
+  },
+  "missing": [
+    "The brochure is BookMyHikes / globaleventstravels.com material, not YaadiGo's. Confirm YaadiGo may use its content and photos, and who runs the ground operation (the Sankri stay in the photos is a BookMyHikes homestay)",
+    "Departure dates or days (none in the PDF; every Friday used as the default)",
+    "Exact pickup point and time in Dehradun",
+    "Exact drop point and arrival time in Dehradun on Day 5",
+    "Whether GST is included in or added to the Rs 7,500 price",
+    "Sharing tiers (inclusions mention triple / double tents but only one price is given)",
+    "Whether gear rental prices are per day or per trek",
+    "Cancellation / refund schedule and advance / booking amount",
+    "Terms and conditions (none in the PDF)",
+    "Medical / fitness requirements and the backup plan if the summit is closed by weather",
+    "Day 4 summit day and descent distances, and the Day 5 trek distance",
+    "Travel from the traveller's city to Dehradun is not covered - say so on the page"
+  ]
+}
