@@ -71,9 +71,11 @@ describe("importVendorTrips", () => {
     const { importVendorTrips } = await import("./trip-import");
     const first = await importVendorTrips({ today: "2026-12-18" });
     expect(first.failed).toEqual([]);
-    expect(first.created).toHaveLength(6);
+    expect(first.created).toHaveLength(7);
+    expect(db.trips.find((t) => t.slug === "kedarkantha-trek")).toMatchObject({ status: "draft", live: null });
 
     const { getTrip } = await import("./catalogue");
+    expect(await getTrip("kedarkantha-trek")).toBeNull();
     const trip = await getTrip("chakrata-from-delhi");
     expect(trip).toMatchObject({ title: "Chakrata from Delhi", published: true, advanceAmount: 900 });
     expect(trip.departures[0]).toMatchObject({ start: "2026-12-25", price: 4999, capacity: 20 });
@@ -83,7 +85,7 @@ describe("importVendorTrips", () => {
     expect(again).toEqual({ created: [], topped: [], failed: [] });
 
     const week = await importVendorTrips({ today: "2026-12-25" });
-    expect(week.topped).toHaveLength(6);
+    expect(week.topped).toHaveLength(7);
     expect(week.topped[0].added).toBe(1);
   });
 });

@@ -6,6 +6,7 @@ import { TRIPS } from "@/lib/cms/trips";
 import { contentFromPackage, contentFromTour } from "@/lib/trip-model";
 import { withTripLock } from "@/lib/cms/seats";
 import { RAW_TRIPS, VENDOR, missingBatches, siteSlug, tripContent } from "@/lib/vendors/kisse-kahani";
+import { OWN_TRIPS, ownBatches, ownContent, ownSlug } from "@/lib/vendors/yaadigo-own";
 
 /**
  * Move the trips that still live in code (lib/tours.js, lib/packages.js) into
@@ -73,7 +74,8 @@ export async function importCodeTrips() {
 
 /**
  * Put Kisse Kahani's trips on the site (Pankaj, Dec 18, 2026) and keep a
- * batch on every Friday for the next KK_WEEKS_AHEAD weeks.
+ * batch on every Friday for the next KK_WEEKS_AHEAD weeks. YaadiGo's own
+ * trips (Kedarkantha) arrive as drafts with their batches ready.
  *
  * Runs after every deploy with the code-trip move. A trip that already has a
  * record is left as the admin last saved it (an edit, an archive or a pause
@@ -85,11 +87,31 @@ export async function importVendorTrips({ today = new Date().toISOString().slice
   const created = [];
   const topped = [];
   const failed = [];
-  for (const raw of RAW_TRIPS) {
-    const slug = siteSlug(raw);
+  const jobs = [
+    ...RAW_TRIPS.map((raw) => ({ raw, slug: siteSlug(raw), own: false })),
+    ...OWN_TRIPS.map((raw) => ({ raw, slug: ownSlug(raw), own: true })),
+  ];
+  for (const { raw, slug, own } of jobs) {
     try {
       const record = existing.get(slug);
-      if (!record) {
+      if (!record && own) {
+        // YaadiGo's own trip waits as a draft until its open points are settled.
+        await createRecord(TRIPS, {
+          slug,
+          kind: "group",
+          status: "draft",
+          live: null,
+          draft: ownContent(raw),
+          version: 0,
+          source: "operator",
+          sourceRef: `yaadigo/${raw.slug}`,
+          redirectTo: null,
+          createdByName: "YaadiGo trip file",
+          updatedById: null,
+          updatedByName: null,
+        });
+        created.push(slug);
+      } else if (!record) {
         await createRecord(TRIPS, {
           slug,
           kind: "group",
@@ -110,7 +132,7 @@ export async function importVendorTrips({ today = new Date().toISOString().slice
       }
       let added = 0;
       const outcome = await withTripLock(slug, async ({ departures }) => {
-        const extra = missingBatches(raw, departures, today);
+        const extra = own ? ownBatches(raw, departures, today) : missingBatches(raw, departures, today);
         added = extra.length;
         return { departures: [...departures, ...extra] };
       });
