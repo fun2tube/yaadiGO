@@ -149,6 +149,39 @@ inspect() {
   log "Port 5433 (the database's localhost port)"
   ss -ltn | awk 'NR==1 || /:5433 /'
   leads_report
+  travel_trips_export
+}
+
+# Read-only export of one travel-site account's published trips (marketing
+# content only: no leads, customers or user details) from the travel sites'
+# MySQL, for importing as YaadiGo customised trips. Printed gzipped+base64
+# between markers. Set TRAVEL_EXPORT_USER to the account id.
+travel_trips_export() {
+  local db
+  db="$(docker ps --format '{{.Names}}' | grep -E '^travel-backend-db' | head -1)"
+  [ -n "$db" ] || { echo "travel db container not found"; return 0; }
+  log "Travel sites: accounts and trip counts"
+  docker exec "$db" sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N travelcrm -e "SELECT u.id, u.website, COUNT(t.id), SUM(t.is_published) FROM users u JOIN trips t ON t.user_id = u.id GROUP BY u.id, u.website"' 2>/dev/null || true
+  log "Travel sites: trip export for account ${TRAVEL_EXPORT_USER:-4}"
+  echo "===TRAVEL-EXPORT-BEGIN==="
+  docker exec -e U="${TRAVEL_EXPORT_USER:-4}" "$db" sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N --raw travelcrm -e "
+    SET SESSION group_concat_max_len = 1000000;
+    SELECT JSON_OBJECT(
+      \"id\", t.id, \"title\", t.title, \"slug\", t.slug, \"overview\", t.overview,
+      \"destination\", d.title, \"destinationType\", t.destination_type, \"themes\", t.themes,
+      \"categoryId\", t.category_id, \"hotelCategory\", t.hotel_category,
+      \"pickup\", t.pickup_location, \"drop\", t.drop_location, \"days\", t.days, \"nights\", t.nights,
+      \"pricingModel\", t.pricing_model, \"highlights\", t.highlights, \"inclusions\", t.inclusions,
+      \"exclusions\", t.exclusions, \"heroImage\", t.hero_image, \"gallery\", t.gallery_images,
+      \"faqs\", t.faqs, \"metaTitle\", t.meta_title, \"metaDescription\", t.meta_description,
+      \"order\", t.display_order, \"published\", t.is_published,
+      \"pricing\", (SELECT p.data FROM trip_pricing p WHERE p.trip_id = t.id ORDER BY p.id DESC LIMIT 1),
+      \"media\", (SELECT JSON_OBJECT(\"hero\", m.hero_image_url, \"thumb\", m.thumbnail_url, \"gallery\", m.gallery_urls) FROM trip_media m WHERE m.trip_id = t.id ORDER BY m.id DESC LIMIT 1),
+      \"days_\", (SELECT JSON_ARRAYAGG(JSON_OBJECT(\"day\", i.day_number, \"title\", i.title, \"detail\", i.description, \"hotel\", i.hotel_name, \"meals\", i.meal_plan, \"activities\", i.activities)) FROM itineraries i WHERE i.trip_id = t.id)
+    ) FROM trips t LEFT JOIN destinations d ON d.id = t.destination_id
+    WHERE t.user_id = $U AND t.is_published = 1 ORDER BY t.display_order, t.id"' 2>/dev/null | gzip -9 | base64 -w 0
+  echo
+  echo "===TRAVEL-EXPORT-END==="
 }
 
 write_env() {
