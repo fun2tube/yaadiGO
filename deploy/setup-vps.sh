@@ -335,7 +335,7 @@ page_cache() {
     echo "page cache: removed"; return 0
   fi
 
-  docker exec -i "$proxy" sh -c "mkdir -p /var/cache/nginx/yaadigo && cat > $zone" <<'CONF'
+  docker exec -i "$proxy" sh -c "mkdir -p /var/cache/nginx/yaadigo && (chown -R nginx:nginx /var/cache/nginx/yaadigo 2>/dev/null || chmod 777 /var/cache/nginx/yaadigo) && cat > $zone" <<'CONF'
 proxy_cache_path /var/cache/nginx/yaadigo levels=1:2 keys_zone=yaadigo_pages:10m max_size=256m inactive=10m use_temp_path=off;
 map $args $yaadigo_cache_args {
   default $args;
@@ -379,6 +379,9 @@ CONF
     sleep 2
     for _ in 1 2 3; do curl -s -o /dev/null "https://${first}/" || true; done
     echo "page cache: on (10 s, visitors not signed in); cached pages now: $(docker exec "$proxy" sh -c 'find /var/cache/nginx/yaadigo -type f | wc -l')"
+    docker exec "$proxy" sh -c 'ls -ld /var/cache/nginx/yaadigo; ps -o user= -C nginx 2>/dev/null | sort | uniq -c' || true
+    curl -sI "https://${first}/" | grep -iE '^(cache-control|vary|set-cookie|x-nextjs-cache):' | sed -E 's/(set-cookie: [^=]*)=.*/\1=(hidden)/I' || true
+    docker logs --since 3m "$proxy" 2>&1 | grep -iE 'cache|crit|emerg|permission' | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/x.x.x.x/g' | cut -c1-200 | tail -5 || true
   else
     echo "page cache: not taken up by nginx, taking it back out"
     docker exec "$proxy" nginx -t 2>&1 | tail -3
