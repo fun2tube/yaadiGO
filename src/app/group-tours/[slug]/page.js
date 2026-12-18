@@ -20,6 +20,13 @@ export function generateStaticParams() {
   return groupTours.map((t) => ({ slug: t.slug }));
 }
 
+const META_MAX = 158;
+function metaDescription(text) {
+  const clean = String(text).replace(/\s+/g, " ").trim();
+  if (clean.length <= META_MAX) return clean;
+  return `${clean.slice(0, META_MAX - 1).replace(/[\s,;:.–—-]+\S*$/, "")}…`;
+}
+
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   // The merged catalogue, so admin-created and renamed trips get their own
@@ -27,7 +34,11 @@ export async function generateMetadata({ params }) {
   const tour = await getTrip(slug);
   if (!tour) return {};
   const cover = getImage(tour.coverImageId || tour.cardImageId || tour.slug);
-  const description = `${tour.heroNote} Fixed departure ${tour.nextDeparture}, starting at ₹${tour.price.toLocaleString("en-IN")} per person.`;
+  // Price and next date first, then the trip's own line, cut at a word so
+  // search results show a whole sentence-fragment, not a sliced word.
+  const description = metaDescription(
+    `From ₹${tour.price.toLocaleString("en-IN")} per person, next departure ${tour.nextDeparture}. ${tour.heroNote}`,
+  );
   return {
     title: `${tour.title} — ${tour.duration}`,
     description,
