@@ -190,7 +190,9 @@
     "required": true,
     "doctorCertificate": false,
     "how": "Signed online by each traveller before departure, through a link YaadiGo sends after booking",
-    "link": null,
+    "link": "https://yaadigo.com/trek-declaration/kedarkantha-trek",
+    "linkWithDetails": "https://yaadigo.com/trek-declaration/kedarkantha-trek?date=YYYY-MM-DD&ref=BOOKING-REF",
+    "signedDeclarationsFor": "Staff: /admin/declarations (needs bookings access)",
     "fields": [
       "Full name, age, phone, emergency contact name and phone",
       "Booking reference and departure date",
@@ -422,7 +424,6 @@
   },
   "missing": [
     "Terms and conditions: what happens if YaadiGo cancels a departure (see termsAndConditions.decisionsForYaadiGo)",
-    "Online medical declaration signing link - not built yet (medicalDeclaration.link is empty)",
     "Per-day trek distances are researched estimates, not measured by YaadiGo",
     "Travel from the traveller's city to Dehradun is not covered - say so on the page"
   ]

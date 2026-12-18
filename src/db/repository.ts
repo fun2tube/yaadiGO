@@ -161,6 +161,9 @@ const TABLES = {
   // the trip's lock (lib/cms/seats.js).
   seatHolds: { table: schema.seatHolds, money: {}, dates: ["expiresAt", "releasedAt", "convertedAt"] },
   waitlist: { table: schema.documents, money: {}, dates: [], document: true, keyField: "ref" },
+  // Signed medical and fitness declarations for treks (lib/declarations).
+  // Health answers: read only by staff who can read bookings.
+  medicalDeclarations: { table: schema.documents, money: {}, dates: [], document: true, keyField: "ref" },
   // The photo library (lib/media-library.js): uploaded hotel, trip and
   // activity photographs. The bytes live in object storage; this is the
   // catalogue — title, alt text, category, tags — keyed by storage path.

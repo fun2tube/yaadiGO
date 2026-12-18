@@ -49,3 +49,6 @@ next-env.d.ts
 # Photos uploaded to the local disk when Supabase Storage is not configured
 # (lib/media-store.js). Customer-facing images; back them up, never commit them.
 uploads/
+
+# Travellers' signed medical declarations (local file store): health data, never committed.
+content/medicalDeclarations.json
