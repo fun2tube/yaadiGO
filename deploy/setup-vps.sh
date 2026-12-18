@@ -163,9 +163,9 @@ trip_save_check() {
   log "Kedarkantha trip state"
   db_sql -At -F ' ' -c "
     select slug, status, version, (draft is not null) as has_draft, (live is not null) as has_live,
-           coalesce(draft->'captain'->>'name', '') <> '' as draft_has_captain_name,
-           coalesce(draft->'captain'->>'photoUrl', '') <> '' as draft_has_captain_photo,
-           left(coalesce(draft->'captain'->>'photoUrl', ''), 12) as photo_url_start,
+           coalesce(coalesce(draft, live)->'captain'->>'name', '') <> '' as draft_has_captain_name,
+           coalesce(coalesce(draft, live)->'captain'->>'photoUrl', '') <> '' as draft_has_captain_photo,
+           left(coalesce(coalesce(draft, live)->'captain'->>'photoUrl', ''), 12) as photo_url_start,
            jsonb_array_length(coalesce(draft->'pickups', live->'pickups', '[]'::jsonb)) as pickups,
            pg_column_size(draft) as draft_bytes, updated_at
     from trips where slug like 'kedarkantha%'" || true
