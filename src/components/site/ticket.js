@@ -1,4 +1,9 @@
 import Link from "next/link";
+import NextImage from "next/image";
+
+// Our own files and the travel backend's uploads go through Next's resizer;
+// any other address is shown as it is.
+const optimisable = (src) => src.startsWith("/") || src.startsWith("https://be.yaadigo.com/uploads/");
 
 /**
  * A trip as a ticket: photo on the left, a torn perforation, the date and
@@ -34,8 +39,16 @@ export default function Ticket({ trip, departure, more = 0, compact = false, bit
     >
       <div className={`relative flex-shrink-0 overflow-hidden bg-[#e3f3e6] ${compact ? "w-[92px]" : "w-[108px] sm:w-[132px]"}`}>
         {trip.photo && (
-          // eslint-disable-next-line @next/next/no-img-element -- small, already-sized catalogue photos
-          <img src={trip.photo} alt={trip.photoAlt} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+          // A 132 px thumbnail: Next sends a small WebP, not the full photo.
+          <NextImage
+            src={trip.photo}
+            alt={trip.photoAlt || ""}
+            fill
+            sizes={compact ? "92px" : "(min-width: 640px) 132px, 108px"}
+            quality={75}
+            unoptimized={!optimisable(trip.photo)}
+            className="object-cover transition-transform duration-500 group-hover:scale-105"
+          />
         )}
         <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#00390a]">
           {trip.duration?.split("/").pop()?.trim()}

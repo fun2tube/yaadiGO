@@ -168,8 +168,10 @@ const TABLES = {
   // activity photographs. The bytes live in object storage; this is the
   // catalogue — title, alt text, category, tags — keyed by storage path.
   mediaLibrary: { table: schema.documents, money: {}, dates: [], document: true, keyField: "storagePath" },
-  // Phone alerts (lib/crm/push.js): one row per phone, keyed by its push endpoint.
-  pushSubscriptions: { table: schema.documents, money: {}, dates: [], document: true, keyField: "endpoint" },
+  // Phone alerts (lib/crm/push.js): one row per person per phone.
+  pushSubscriptions: { table: schema.documents, money: {}, dates: [], document: true, keyField: "subKey" },
+  // When each partner agent last opened their bell (lib/partners/inbox.js).
+  partnerInbox: { table: schema.documents, money: {}, dates: [], document: true, keyField: "agentId" },
 } as const;
 
 export type Collection = keyof typeof TABLES;

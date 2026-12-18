@@ -3,7 +3,6 @@ import { describe, it, expect } from "vitest";
 import {
   POLICY_TEMPLATES,
   balanceDueOn,
-  checkOffer,
   departureFields,
   minBookingAmount,
   policyById,
@@ -11,6 +10,7 @@ import {
   refundShare,
   reviewedChanges,
 } from "./offers-shared";
+import { checkOffer } from "./offers-check";
 
 const TODAY = "2026-12-15";
 

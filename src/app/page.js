@@ -1,3 +1,4 @@
+import NextImage from "next/image";
 import Link from "next/link";
 import SiteNav from "@/components/site-nav";
 import SiteFooter from "@/components/site-footer";
@@ -6,6 +7,7 @@ import Editable from "@/components/cms/editable";
 import BuiltPage from "@/components/builder/render";
 import TripChat from "@/components/site/trip-chat";
 import LeavingSoon from "@/components/site/leaving-soon";
+import CustomisedTrips from "@/components/site/customised-trips";
 import SocialVideo from "@/components/social-video";
 import { getPublishedLayout } from "@/lib/cms/pages";
 import { getTrips, getDestinations } from "@/lib/cms/catalogue";
@@ -110,11 +112,17 @@ export default async function Home() {
               {photos.length > 0 && (
                 <div aria-hidden="true" className="mt-8 hidden h-40 items-end lg:flex">
                   {photos.map((t, i) => (
-                    // eslint-disable-next-line @next/next/no-img-element -- decorative stickers from the catalogue
-                    <img
+                    // Decorative stickers, desktop only: lazy, so a phone never fetches them.
+                    <NextImage
                       key={t.slug}
                       src={t.photo}
                       alt=""
+                      width={112}
+                      height={160}
+                      sizes="112px"
+                      quality={75}
+                      loading="lazy"
+                      unoptimized={!(t.photo.startsWith("/") || t.photo.startsWith("https://be.yaadigo.com/uploads/"))}
                       className={`h-36 w-28 rounded-[22px] object-cover shadow-xl ring-4 ring-white ${
                         i === 0 ? "-rotate-6" : i === 1 ? "-ml-4 rotate-3 h-40" : "-ml-4 -rotate-2"
                       }`}
@@ -145,6 +153,9 @@ export default async function Home() {
             </div>
           </div>
         </section>
+
+        {/* 2b — Customised trips: private, on the traveller's dates, by quote. */}
+        <CustomisedTrips packages={destinations} />
 
         {/* 3 — Vibes: one tap to a list that fits the mood. */}
         <section className="px-4 py-12 sm:px-6 lg:py-16">

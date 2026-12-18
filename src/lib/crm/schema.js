@@ -535,6 +535,8 @@ export const NOTIFICATION_EVENTS = {
   // The owner first — most of the time they are simply busy, and going
   // straight to the manager teaches the team that the system tells on them.
   "lead.sla.nudge": { audience: ["owner"], title: "A new lead has not been called" },
+  // The follow-up time the lead's owner set has come (lib/crm/sla.js).
+  "lead.followup.due": { audience: ["owner"], title: "Follow-up due" },
   // After a working day it is capacity or absence, not forgetfulness, so
   // somebody with the authority to reassign it needs to know.
   "lead.sla.escalated": {

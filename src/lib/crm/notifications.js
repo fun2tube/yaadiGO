@@ -4,8 +4,9 @@ import { createRecord, listRecords, updateRecord } from "@/lib/cms/records";
 import { listUsers } from "@/lib/cms/users";
 import { NOTIFICATION_EVENTS } from "@/lib/crm/schema";
 import { on } from "@/lib/crm/events";
-import { PUSH_EVENTS, pushToUser } from "@/lib/crm/push";
-import { getAgent } from "@/lib/partners/agents";
+import { pushToUser } from "@/lib/crm/push";
+import { getAgent, logActivity } from "@/lib/partners/agents";
+import { requireDb } from "@/db";
 import { SITE_URL } from "@/lib/site";
 
 /**
@@ -42,7 +43,7 @@ const whatsappConfigured = () => Boolean(process.env.WHATSAPP_TOKEN && process.e
 async function notifyUser({ userId, event, title, body, href }) {
   if (!userId) return null;
   // Phone alerts ride on the same row; a push failure never stops the bell.
-  if (PUSH_EVENTS.has(event)) pushToUser(userId, { title, body, href }).catch(() => {});
+  pushToUser(userId, { title, body, href }).catch(() => {});
   return createRecord(NOTIFICATIONS, {
     userId,
     event,
@@ -395,10 +396,19 @@ export function register() {
  * messages (pending until a provider is set). They also see it on their home
  * screen, which reads their activity log.
  */
+const AGENT_LOGGED_HERE = new Set(["lead.offered", "trip.upcoming"]);
+
 async function tellAgent(type, spec, event) {
   const p = event.payload ?? {};
   const agent = await getAgent(p.agentId);
   if (!agent || agent.status === "removed" || !p.agentMessage) return;
+  // These two are not in the agent's activity log otherwise; logging them
+  // puts them in the partner app's bell and on the agent's phone.
+  if (AGENT_LOGGED_HERE.has(type)) {
+    await logActivity(requireDb(), agent.id, type, { note: p.agentMessage, tripSlug: p.tripSlug ?? null }).catch((error) =>
+      console.error(`[notifications] ${type} not logged for agent`, error)
+    );
+  }
   const meta = { bookingId: event.bookingId };
   if (agent.phone) {
     await queueForCustomer({ to: agent.phone, channel: "whatsapp", body: p.agentMessage, event: type, meta });

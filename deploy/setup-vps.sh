@@ -149,6 +149,67 @@ inspect() {
   log "Port 5433 (the database's localhost port)"
   ss -ltn | awk 'NR==1 || /:5433 /'
   leads_report
+  app_install_check
+}
+
+# Can a phone install the apps? Headers of the manifests, icons and service
+# worker as the public site serves them, and the manifest link each app's
+# sign-in page carries. Public URLs only, nothing private.
+app_install_check() {
+  log "App install check"
+  local base="https://yaadigo.com" p
+  for p in /manifest.webmanifest /admin/manifest.webmanifest /partner/manifest.webmanifest /sw.js /offline \
+           /brand/icon-192.png /brand/icon-512.png /brand/icon-maskable-512.png; do
+    printf '%s  ' "$p"
+    curl -s -o /dev/null -w '%{http_code} %{content_type} %{size_download}B\n' --max-time 15 "$base$p" || echo "curl failed"
+  done
+  for p in /admin/manifest.webmanifest /partner/manifest.webmanifest; do
+    echo "$p:"; curl -s --max-time 15 "$base$p" | head -c 400; echo
+  done
+  for p in /admin/login /partner/login /admin; do
+    printf '%s manifest link: ' "$p"
+    curl -sL --max-time 15 "$base$p" | grep -o '<link rel="manifest"[^>]*>' | head -3 | tr '\n' ' '; echo
+  done
+  # Counts only: how many phones have alerts on, staff and partners.
+  printf 'phones with alerts: '
+  db_sql -A -t -c "select coalesce(string_agg(k || '=' || n, ' '), 'none') from (
+      select case when data->>'userId' like 'agent:%' then 'partner' else 'staff' end k, count(*) n
+      from documents where collection = 'pushSubscriptions' group by 1) t" || true
+  printf 'push keys made: '
+  db_sql -A -t -c "select count(*) from documents where collection = 'siteSettings' and data->>'key' = 'vapid' and data ? 'publicKey'" || true
+  printf 'sw.js cache headers: '; curl -sI --max-time 15 "$base/sw.js" | grep -i -E '^(cache-control|service-worker-allowed)' | tr -d '\r' | tr '\n' ' '; echo
+}
+
+# Read-only export of one travel-site account's published trips (marketing
+# content only: no leads, customers or user details) from the travel sites'
+# MySQL, for importing as YaadiGo customised trips. Printed gzipped+base64
+# between markers. Set TRAVEL_EXPORT_USER to the account id.
+travel_trips_export() {
+  local db
+  db="$(docker ps --format '{{.Names}}' | grep -E '^travel-backend-db' | head -1)"
+  [ -n "$db" ] || { echo "travel db container not found"; return 0; }
+  log "Travel sites: accounts and trip counts"
+  docker exec "$db" sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N travelcrm -e "SELECT u.id, u.website, COUNT(t.id), SUM(t.is_published) FROM users u JOIN trips t ON t.user_id = u.id GROUP BY u.id, u.website"' 2>/dev/null || true
+  log "Travel sites: trip export for account ${TRAVEL_EXPORT_USER:-4}"
+  echo "===TRAVEL-EXPORT-BEGIN==="
+  docker exec -e U="${TRAVEL_EXPORT_USER:-4}" "$db" sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N --raw travelcrm -e "
+    SET SESSION group_concat_max_len = 1000000;
+    SELECT JSON_OBJECT(
+      \"id\", t.id, \"title\", t.title, \"slug\", t.slug, \"overview\", t.overview,
+      \"destination\", d.title, \"destinationType\", t.destination_type, \"themes\", t.themes,
+      \"categoryId\", t.category_id, \"hotelCategory\", t.hotel_category,
+      \"pickup\", t.pickup_location, \"drop\", t.drop_location, \"days\", t.days, \"nights\", t.nights,
+      \"pricingModel\", t.pricing_model, \"highlights\", t.highlights, \"inclusions\", t.inclusions,
+      \"exclusions\", t.exclusions, \"heroImage\", t.hero_image, \"gallery\", t.gallery_images,
+      \"faqs\", t.faqs, \"metaTitle\", t.meta_title, \"metaDescription\", t.meta_description,
+      \"order\", t.display_order, \"published\", t.is_published,
+      \"pricing\", (SELECT p.data FROM trip_pricing p WHERE p.trip_id = t.id ORDER BY p.id DESC LIMIT 1),
+      \"media\", (SELECT JSON_OBJECT(\"hero\", m.hero_image_url, \"thumb\", m.thumbnail_url, \"gallery\", m.gallery_urls) FROM trip_media m WHERE m.trip_id = t.id ORDER BY m.id DESC LIMIT 1),
+      \"days_\", (SELECT JSON_ARRAYAGG(JSON_OBJECT(\"day\", i.day_number, \"title\", i.title, \"detail\", i.description, \"hotel\", i.hotel_name, \"meals\", i.meal_plan, \"activities\", i.activities)) FROM itineraries i WHERE i.trip_id = t.id)
+    ) FROM trips t LEFT JOIN destinations d ON d.id = t.destination_id
+    WHERE t.user_id = $U AND t.is_published = 1 ORDER BY t.display_order, t.id"' 2>/dev/null | gzip -9 | base64 -w 0
+  echo
+  echo "===TRAVEL-EXPORT-END==="
 }
 
 write_env() {
@@ -218,7 +279,7 @@ app() {
   # src/app/api/cron/maintenance. The secret is read inside the container.
   docker exec yaadigo-app node -e '
     fetch("http://127.0.0.1:3000/api/cron/maintenance", { headers: { authorization: "Bearer " + process.env.CRON_SECRET } })
-      .then(async (r) => { const b = await r.json(); console.log(r.status, JSON.stringify({ moved: b.trips?.moved?.length, skipped: b.trips?.skipped?.length, failed: b.trips?.failed ?? b.message, vendorCreated: b.vendor?.created, vendorTopped: b.vendor?.topped?.length, vendorFailed: b.vendor?.failed }));  process.exitCode = r.ok ? 0 : 1; })
+      .then(async (r) => { const b = await r.json(); console.log(r.status, JSON.stringify({ moved: b.trips?.moved?.length, skipped: b.trips?.skipped?.length, failed: b.trips?.failed ?? b.message, vendorCreated: b.vendor?.created, vendorTopped: b.vendor?.topped?.length, vendorFailed: b.vendor?.failed, customCreated: b.custom?.created, customFailed: b.custom?.failed }));  process.exitCode = r.ok ? 0 : 1; })
       .catch((e) => { console.log("maintenance failed:", e.message); process.exitCode = 1; });
   ' || echo "Maintenance did not complete: check docker logs yaadigo-app"
 

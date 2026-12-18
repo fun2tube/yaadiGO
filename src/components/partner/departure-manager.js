@@ -6,12 +6,12 @@ import { useRouter } from "next/navigation";
 import {
   POLICY_TEMPLATES,
   SHARING_KINDS,
-  checkOffer,
   formatRupees,
   minBookingAmount,
   offerFromDeparture,
   policyLines,
 } from "@/lib/partners/offers-shared";
+import { checkOffer } from "@/lib/partners/offers-check";
 import {
   dateRange,
   priceLine,

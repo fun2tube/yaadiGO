@@ -17,6 +17,8 @@
 // reference it with <Img id="your-id" />. When the admin panel lands this
 // module becomes the seam — the shape stays, the source becomes a table.
 
+import hpMedia from "../../content/vendors/holidays-planners/media.json";
+
 export const media = [
   {
     id: "andaman-honeymoon-escape",
@@ -1054,6 +1056,19 @@ export const media = [
     },
   },
 ];
+
+// Holidays Planners' trip photos (Dec 18, 2026), served from the partner's
+// own uploads on be.yaadigo.com and resized by next/image. The size is
+// nominal: every place these show uses a fixed frame with object-cover.
+for (const item of hpMedia) {
+  media.push({
+    ...item,
+    width: 1600,
+    height: 1067,
+    description: item.alt,
+    credit: { author: "Holidays Planners", source: "Trip partner", licence: "Supplied by the trip partner for YaadiGo" },
+  });
+}
 
 /** Fast lookup by id. */
 const BY_ID = new Map(media.map((item) => [item.id, item]));

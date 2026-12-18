@@ -7,6 +7,7 @@ import { ChevronIcon, GridIcon } from "@/components/icons";
 import BrandLogo from "@/components/brand-logo";
 import { userCan } from "@/lib/crm/schema";
 import NotificationBell from "@/components/cms/notification-bell";
+import InstallApp from "@/components/install-app";
 import { TABS, groupTabs, groupForPath } from "@/components/cms/admin-nav-items";
 
 /**
@@ -168,6 +169,7 @@ export default function AdminNav({ user }) {
           </span>
         </Link>
         <div className="flex items-center gap-1">
+          <InstallApp label="Install" />
           <Link
             href="/"
             className="rounded-lg px-2.5 py-1.5 text-[12px] font-semibold text-paper-text-muted"

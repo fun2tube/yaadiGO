@@ -12,15 +12,16 @@ export const dynamic = "force-dynamic";
  *   POST    { subscription }  turn alerts on for this phone
  *   DELETE  { endpoint }      turn them off for this phone
  */
-export async function GET() {
+export async function GET(request) {
   const { user, denied } = await authorise();
   if (denied) return denied;
   const publicKey = await publicVapidKey();
   if (!publicKey) {
     return Response.json({ message: "Phone alerts aren't available on this server yet." }, { status: 503 });
   }
-  const phones = (await subscriptionsFor(user.id)).length;
-  return Response.json({ publicKey, phones });
+  const subs = await subscriptionsFor(user.id);
+  const endpoint = new URL(request.url).searchParams.get("endpoint");
+  return Response.json({ publicKey, phones: subs.length, thisPhone: Boolean(endpoint && subs.some((s) => s.endpoint === endpoint)) });
 }
 
 export async function POST(request) {

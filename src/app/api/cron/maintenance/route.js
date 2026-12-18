@@ -1,4 +1,4 @@
-import { importCodeTrips, importVendorTrips } from "@/lib/cms/trip-import";
+import { importCodeTrips, importCustomisedVendorTrips, importVendorTrips } from "@/lib/cms/trip-import";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -10,6 +10,7 @@ export const maxDuration = 120;
  *
  *   trips   move the trips still defined in code into the `trips` table
  *   vendor  publish partner trips (Kisse Kahani) and keep their Friday batches
+ *   custom  add Holidays Planners' customised trips that are not on the site yet
  *
  * Gated by CRON_SECRET like /api/cron/follow-ups: closed, not open, when the
  * secret is missing.
@@ -27,8 +28,10 @@ export async function GET(request) {
     console.info("[maintenance] trips", JSON.stringify({ moved: trips.moved.length, skipped: trips.skipped.length, failed: trips.failed }));
     const vendor = await importVendorTrips();
     console.info("[maintenance] vendor", JSON.stringify(vendor));
-    const ok = trips.failed.length === 0 && vendor.failed.length === 0;
-    return Response.json({ ok, trips, vendor }, { status: ok ? 200 : 500 });
+    const custom = await importCustomisedVendorTrips();
+    console.info("[maintenance] custom", JSON.stringify(custom));
+    const ok = trips.failed.length === 0 && vendor.failed.length === 0 && custom.failed.length === 0;
+    return Response.json({ ok, trips, vendor, custom }, { status: ok ? 200 : 500 });
   } catch (error) {
     console.error("[maintenance] failed", error);
     return Response.json({ ok: false, message: String(error?.message ?? error) }, { status: 500 });

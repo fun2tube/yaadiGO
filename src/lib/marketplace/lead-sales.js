@@ -139,7 +139,36 @@ export async function addCredits(agentId, input, { by }) {
 // ---------------------------------------------------------------------------
 
 /** Agents running a live trip whose destination matches, for the first look. */
-export async function firstLookCandidates(destination) {
+/**
+ * Partners who sell customised trips on YaadiGo and buy those trips'
+ * enquiries. Keyed by the trip's sourceRef prefix; matched to the partner
+ * record by business name, so nothing happens until that partner exists and
+ * is approved.
+ */
+export const TRIP_VENDORS = [{ key: "holidays-planners", businessName: "holidays planners" }];
+
+/** The partner behind a customised trip, or null. */
+export async function vendorAgentForTrip(slug) {
+  if (!slug) return null;
+  const db = requireDb();
+  const [trip] = await db.select({ sourceRef: trips.sourceRef, title: trips.title }).from(trips).where(eq(trips.slug, slug)).limit(1);
+  const vendor = trip?.sourceRef ? TRIP_VENDORS.find((v) => trip.sourceRef.startsWith(`${v.key}/`)) : null;
+  if (!vendor) return null;
+  const rows = await db
+    .select({ agentId: agents.id, businessName: agents.businessName })
+    .from(agents)
+    .where(and(eq(agents.status, "approved"), sql`lower(${agents.businessName}) like ${`%${vendor.businessName}%`}`))
+    .limit(1);
+  return rows[0] ? { ...rows[0], tripTitle: trip.title, tripDestination: null, region: null, vendor: true } : null;
+}
+
+export async function firstLookCandidates(destination, { packageSlug = null } = {}) {
+  const vendor = await vendorAgentForTrip(packageSlug).catch(() => null);
+  const matched = await tripAgentCandidates(destination);
+  return vendor ? [vendor, ...matched.filter((r) => r.agentId !== vendor.agentId)] : matched;
+}
+
+async function tripAgentCandidates(destination) {
   const words = String(destination ?? "")
     .toLowerCase()
     .split(/[^a-z]+/)
@@ -233,7 +262,7 @@ export async function listLead(leadId, input, { by, now = Date.now() }) {
 
   let firstLookAgentId = input.firstLookAgentId || null;
   if (firstLookAgentId) {
-    const ok = (await firstLookCandidates(destination)).some((c) => c.agentId === firstLookAgentId);
+    const ok = (await firstLookCandidates(destination, { packageSlug: lead.packageSlug ?? null })).some((c) => c.agentId === firstLookAgentId);
     if (!ok) throw new PartnerError("The first look goes to an agent running a live trip to this destination.");
   }
   const hours = firstLookHours(process.env);

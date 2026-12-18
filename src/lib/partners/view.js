@@ -41,4 +41,18 @@ export const AGENT_NEWS = {
   "payout.reversed": { title: "Payout corrected", tone: "warn" },
   suspended: { title: "Account paused", tone: "warn" },
   reinstated: { title: "Account active again", tone: "good" },
+  "lead.offered": { title: "A new lead for you", tone: "info" },
+  "credits.added": { title: "Lead credits added", tone: "good" },
+  "lead.credited": { title: "Credits returned for a lead", tone: "good" },
+  "trip.upcoming": { title: "A traveller leaves soon", tone: "info" },
 };
+
+/** Where tapping a piece of news (in the app or on the phone) takes the agent. */
+export function agentNewsHref(type) {
+  const t = String(type ?? "");
+  if (t.startsWith("lead.") || t.startsWith("credits.")) return "/partner/leads";
+  if (t.startsWith("document.")) return "/partner/papers";
+  if (t.startsWith("payout.")) return "/partner/money";
+  if (t.startsWith("assigned.") || t.startsWith("departure.") || t === "booking.new" || t === "trip.upcoming") return "/partner/trips";
+  return "/partner";
+}
