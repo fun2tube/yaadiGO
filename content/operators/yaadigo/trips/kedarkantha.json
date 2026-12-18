@@ -21,7 +21,10 @@
   "type": "trek",
   "difficulty": "Moderate (brochure); suitable for first-time trekkers with reasonable fitness",
   "altitude": "Summit about 3,810 m / 12,500 ft",
-  "trekDistance": "About 20 km in total",
+  "trekDistance": {
+    "totalKm": "About 20-25 km",
+    "note": "Brochure says 20 km; guides give 20-23 km, and the per-day estimates below add up to 20-25 km. Per-day figures are approximate and vary with snow and campsite."
+  },
   "duration": {
     "label": "4N / 5D",
     "nights": 4,
@@ -35,43 +38,58 @@
   "season": "Snow season December to April; also run April to June (brochure FAQ)",
   "departures": {
     "pattern": "Every Friday",
-    "source": "Default - the PDF gives no departure dates or days"
+    "dayOfWeek": "Friday",
+    "note": "Day 1 (pickup) is the Friday; the trek ends on Day 5, the Tuesday",
+    "source": "Confirmed by YaadiGo, 2026-12-18"
   },
   "pickup": {
     "point": "Dehradun",
-    "time": "Morning, Day 1 (exact time not stated)",
+    "time": "11:00 AM to 12:00 PM, Day 1 (Friday)",
     "mode": "Road transfer to Sankri, about 240 km / 10 hours via Mussoorie, Barkot, Purola, Mori and Netwar"
   },
   "drop": {
     "point": "Dehradun",
-    "time": "Day 5 (time not stated)"
+    "time": "11:00 AM to 12:00 PM (as given by YaadiGo)",
+    "note": "Day 5 has the descent to Sankri and then a ~10 hour drive, so a late-morning drop in Dehradun falls on Day 6 (Wednesday) unless the itinerary changes - to confirm"
   },
   "itinerary": [
     {
       "day": 1,
-      "title": "Dehradun to Sankri",
-      "detail": "Morning pickup in Dehradun for the long, scenic drive (about 240 km, 10 hours) to Sankri along the Tons river, via Mussoorie, Barkot, Purola, Mori and Netwar. Sankri (about 6,400 ft) is a wooden-house village in the Govind Wildlife Sanctuary and the base for the trek. Dinner and overnight in Sankri."
+      "title": "Dehradun to Sankri (drive, about 240 km / 10 hrs)",
+      "detail": "Pickup in Dehradun between 11 AM and 12 PM for the long, scenic drive to Sankri along the Tons river, via Mussoorie, Barkot, Purola, Mori and Netwar, arriving in the evening. Sankri (about 6,400 ft) is a wooden-house village in the Govind Wildlife Sanctuary and the base for the trek. Dinner and overnight at the Sankri guest house.",
+      "trekKm": null
     },
     {
       "day": 2,
-      "title": "Sankri to Juda-ka-Talab (5 km trek)",
-      "detail": "Morning warm-up and breakfast, then start at 8 AM. The trail begins in a pine forest just outside the village and passes shepherd huts and open meadows. Camp beside the small lake at Juda-ka-Talab, ringed by pine and oak, with views of snow peaks. All three meals provided."
+      "title": "Sankri to Juda-ka-Talab (about 4-5 km, 4-5 hrs)",
+      "detail": "Morning warm-up and breakfast, then set off at 8 AM. The trail begins in a pine forest just outside the village and passes shepherd huts and open meadows. Camp beside the small lake at Juda-ka-Talab, ringed by pine and oak, with views of snow peaks.",
+      "trekKm": "4-5"
     },
     {
       "day": 3,
-      "title": "Juda-ka-Talab to Kedarkantha Base Camp",
-      "detail": "Early start to catch the first light on the peaks; after breakfast, about 4 hours through dense pine and oak forest and along ridges to base camp, with an arc of snow-covered mountains in view. Overnight in tents with the summit in sight."
+      "title": "Juda-ka-Talab to Kedarkantha Base Camp (about 3-4 km, up to 4 hrs)",
+      "detail": "Early start to catch the first light on the peaks; after breakfast, climb through dense pine and oak forest and along ridges to base camp, with an arc of snow-covered mountains in view. Overnight in tents with the summit in sight.",
+      "trekKm": "3-4"
     },
     {
       "day": 4,
-      "title": "Summit day: Base Camp to Kedarkantha Peak to Hargaon",
-      "detail": "Very early breakfast and climb to the summit for sunrise over the Himalaya, sometimes through knee-deep snow. Time at the top, then descend to camp at Hargaon."
+      "title": "Summit day: Base Camp to Kedarkantha Peak (3,810 m) to Hargaon (about 8-10 km, 7-9 hrs)",
+      "detail": "Pre-dawn start (usually 3-4 AM) to reach the summit for sunrise over the Himalaya, sometimes through knee-deep snow. Time at the top, then descend to camp at Hargaon. The trek leader may set a turn-around time for safety.",
+      "trekKm": "8-10"
     },
     {
       "day": 5,
-      "title": "Hargaon to Sankri to Dehradun",
-      "detail": "Descend on the stone trail through pine and maple forest to Sankri, then transfer back to Dehradun. End of the trek."
+      "title": "Hargaon to Sankri (about 5-6 km, 3-4 hrs), drive to Dehradun",
+      "detail": "Descend on the stone trail through pine and maple forest to Sankri, then the drive back to Dehradun. End of the trek.",
+      "trekKm": "5-6"
     }
+  ],
+  "distanceSources": [
+    "https://www.redbus.in/blog/kedarkantha-trek/",
+    "https://trekthehimalayas.com/kedarkantha-trek-guide-for-beginners",
+    "https://www.himalayashelter.com/comprehensive-guide-to-kedarkantha-trek",
+    "https://bikatadventures.com/Home/Itinerary/kedarkantha-trek",
+    "https://www.outlooktraveller.com/destinations/india/ot-travel-itinerary-all-you-need-to-know-about-the-kedarkantha-trek"
   ],
   "mealPlan": {
     "summary": "All meals on the trek are included (menu may change with weather and road access)",
@@ -154,19 +172,110 @@
         "amount": 6499
       }
     ],
-    "gst": "Not stated",
+    "gst": "Included",
     "source": "YaadiGo pricing, confirmed 2026-12-18. Replaces the brochure's single price of Rs 7,500."
   },
   "booking": {
     "bookingAmount": 1500,
     "currency": "INR",
-    "payOnline": "Booking amount of Rs 1,500, paid online",
-    "balance": "Rest of the trip price paid on the departure date",
+    "payOnline": "Booking amount of Rs 1,500 per person, paid online",
+    "balance": "Rest of the trip price paid on the departure date, before the trek starts",
     "cancellation": "Non-refundable: the Rs 1,500 booking amount is not refunded on cancellation"
   },
   "gear": {
     "included": "Basic trekking gear is included: tents, sleeping bags, ropes, gaiters, crampons / microspikes",
     "extra": "Any further gear travellers rent themselves from local shops; YaadiGo does not rent it out"
+  },
+  "termsAndConditions": {
+    "status": "draft - written by YaadiGo from industry practice; review before publishing",
+    "sections": [
+      {
+        "heading": "Booking and payment",
+        "points": [
+          "Your seat is confirmed once the booking amount of Rs 1,500 per person is paid online.",
+          "The balance is paid in full on the departure day in Dehradun, before the trek starts. Travellers who have not paid the balance cannot join the trek.",
+          "Prices are per person and include GST: Rs 5,999 on triple sharing, Rs 6,499 on double sharing."
+        ]
+      },
+      {
+        "heading": "Cancellation and refunds",
+        "points": [
+          "The Rs 1,500 booking amount is non-refundable if you cancel, for any reason.",
+          "No refund is given for a no-show, a late arrival at pickup, or leaving the trek part-way, and none for meals, stays or services not used.",
+          "If YaadiGo cancels a departure before it starts (for example, a road closure, heavy snowfall or a government order), you may move to another Friday departure or get your booking amount back."
+        ]
+      },
+      {
+        "heading": "Weather, safety and itinerary changes",
+        "points": [
+          "Mountain weather and trail conditions decide the plan. The trek leader may change the route, campsites or timings, set a summit turn-around time, or call off the summit attempt. Their decision on safety is final.",
+          "No refund is given if the summit is not reached because of weather, snow, health or safety.",
+          "Extra costs caused by events outside YaadiGo's control, such as landslides, road blocks or extra nights, are paid by the traveller."
+        ]
+      },
+      {
+        "heading": "Health and fitness",
+        "points": [
+          "Minimum age is 10. Travellers under 18 must be accompanied by a parent or guardian.",
+          "This is a moderate high-altitude trek, reaching 3,810 m. You must be reasonably fit, and should be able to walk 5 km in about 40 minutes before the trek.",
+          "Every traveller signs a fitness and medical declaration before the trek and must disclose any condition such as heart disease, high blood pressure, asthma, diabetes, recent surgery or pregnancy. YaadiGo may ask for a doctor's certificate.",
+          "The trek leader may stop a traveller from going higher if they show signs of altitude sickness, illness or injury, or cannot keep a safe pace. They are then escorted down, and the cost of the escort, extra stay or transport is the traveller's.",
+          "Medical treatment, evacuation and hospital costs are the traveller's. Travel insurance that covers high-altitude trekking is strongly recommended and is not included."
+        ]
+      },
+      {
+        "heading": "Documents and permits",
+        "points": [
+          "Carry an original government photo ID (Aadhaar, driving licence, passport or voter ID). It is needed for the forest permit and checks; travellers without one cannot start the trek."
+        ]
+      },
+      {
+        "heading": "Conduct and environment",
+        "points": [
+          "Alcohol, smoking and drugs are not allowed on the trek. Misconduct, or putting yourself or the group at risk, means removal from the trek with no refund.",
+          "Stay with the group and follow the trek leader's instructions; do not leave the trail or camp alone.",
+          "The trek passes through the Govind Wildlife Sanctuary. Leave no trace: carry back all litter, do not pick plants or disturb wildlife."
+        ]
+      },
+      {
+        "heading": "Transport, stay and gear",
+        "points": [
+          "Pickup in Dehradun is between 11 AM and 12 PM on the Friday. The vehicle cannot wait for late arrivals. Getting to Dehradun, and home from it, is your own arrangement and cost.",
+          "Stays are in the Sankri guest house and in tents on triple or double sharing, as booked. YaadiGo assigns rooms and tents.",
+          "Basic trekking gear is provided. Any other gear you rent from local shops yourself; YaadiGo is not responsible for it.",
+          "Your belongings are your responsibility. Damage to tents, gear or property caused by a traveller is paid by that traveller."
+        ]
+      },
+      {
+        "heading": "Photos",
+        "points": [
+          "YaadiGo may use group photos and videos from the trek on its website and social media. Tell your trek leader if you do not want to appear."
+        ]
+      },
+      {
+        "heading": "Agreement",
+        "points": [
+          "Paying the booking amount means you accept these terms.",
+          "Disputes are subject to the courts of [YaadiGo's registered city - to fill in]."
+        ]
+      }
+    ],
+    "decisionsForYaadiGo": [
+      "What happens if YaadiGo cancels a departure (drafted: move to another Friday or refund the booking amount)",
+      "Whether a doctor's certificate is required, or only the signed self-declaration",
+      "Whether YaadiGo uses travellers' photos by default (drafted: yes, with opt-out)",
+      "Jurisdiction city for disputes"
+    ],
+    "researchSources": [
+      "https://indiahikes.com/blog/cancellation-policy",
+      "https://trekthehimalayas.com/terms-and-condition",
+      "https://trekthehimalayas.com/uploads/Terms-and-Conditions.pdf",
+      "https://himalayandreamtreks.in/terms-conditions/",
+      "https://himalayanhigh.in/terms-of-travel",
+      "https://trekupindia.com/policy",
+      "https://sgtrekkers.in/booking-and-cancellation-policy/",
+      "https://www.justwravel.com/christmas-new-year-trips-treks/treks/india/uttarakhand/kedarkantha-trek-new-year-xmas"
+    ]
   },
   "media": {
     "images": [
@@ -301,13 +410,9 @@
     ]
   },
   "missing": [
-    "Departure dates or days (none in the PDF; every Friday used as the default)",
-    "Pickup and drop times in Dehradun",
-    "Whether the Rs 1,500 booking amount is per person or per booking",
-    "Whether GST is included in or added to the Rs 5,999 / 6,499 prices",
-    "Terms and conditions (none in the PDF)",
-    "Medical / fitness requirements and the backup plan if the summit is closed by weather",
-    "Day 4 summit day and descent distances, and the Day 5 trek distance",
+    "Drop time: 11 AM-12 PM in Dehradun does not fit Day 5 (descent plus ~10 hr drive) - is the drop on Day 6, or does the itinerary change?",
+    "Terms and conditions: four decisions listed under termsAndConditions.decisionsForYaadiGo",
+    "Per-day trek distances are researched estimates, not measured by YaadiGo",
     "Travel from the traveller's city to Dehradun is not covered - say so on the page"
   ]
 }
