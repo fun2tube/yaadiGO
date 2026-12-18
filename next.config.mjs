@@ -23,6 +23,8 @@ const nextConfig = {
   // at 75 (review 2026-10-14-full-function-test, F20).
   images: {
     qualities: [75, 78],
+    // Holidays Planners' trip photos live on the travel backend's uploads.
+    remotePatterns: [{ protocol: "https", hostname: "be.yaadigo.com", pathname: "/uploads/**" }],
   },
   experimental: {
     cpus: 2,

@@ -7,6 +7,7 @@ import { contentFromPackage, contentFromTour } from "@/lib/trip-model";
 import { withTripLock } from "@/lib/cms/seats";
 import { RAW_TRIPS, VENDOR, missingBatches, siteSlug, tripContent } from "@/lib/vendors/kisse-kahani";
 import { OWN_TRIPS, ownBatches, ownContent, ownSlug } from "@/lib/vendors/yaadigo-own";
+import { HP_TRIPS, hpRecord } from "@/lib/vendors/holidays-planners";
 
 /**
  * Move the trips that still live in code (lib/tours.js, lib/packages.js) into
@@ -143,4 +144,25 @@ export async function importVendorTrips({ today = new Date().toISOString().slice
     }
   }
   return { created, topped, failed };
+}
+
+/**
+ * Put Holidays Planners' customised trips on the site (Pankaj, Dec 18, 2026).
+ * Runs after every deploy. A trip that already has a record, under any status,
+ * is left exactly as the admin last saved it: only missing trips are added.
+ */
+export async function importCustomisedVendorTrips() {
+  const existing = new Set(((await listRecords(TRIPS)) ?? []).map((r) => r.slug));
+  const created = [];
+  const failed = [];
+  for (const trip of HP_TRIPS) {
+    if (existing.has(trip.slug)) continue;
+    try {
+      await createRecord(TRIPS, hpRecord(trip));
+      created.push(trip.slug);
+    } catch (error) {
+      failed.push({ slug: trip.slug, error: String(error?.message ?? error).slice(0, 200) });
+    }
+  }
+  return { created: created.length, failed };
 }

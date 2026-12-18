@@ -90,7 +90,7 @@ export default async function LeadPage({ params }) {
   const canSell = userCan(user, "partners.write");
   const market =
     databaseConfigured() && (canSell || userCan(user, "partners.read"))
-      ? await Promise.all([listingForLead(id), getLeadSettings(), firstLookCandidates(lead.destination)])
+      ? await Promise.all([listingForLead(id), getLeadSettings(), firstLookCandidates(lead.destination, { packageSlug: lead.packageSlug ?? null })])
           .then(([current, settings, candidates]) => ({ current, settings, candidates }))
           .catch((error) => {
             console.error("[lead] lead market not loaded", error);

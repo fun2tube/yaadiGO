@@ -89,3 +89,24 @@ describe("importVendorTrips", () => {
     expect(week.topped[0].added).toBe(1);
   });
 });
+
+describe("importCustomisedVendorTrips", () => {
+  beforeEach(() => {
+    for (const k of Object.keys(db)) delete db[k];
+  });
+
+  it("adds Holidays Planners' trips once and leaves an edited one alone", async () => {
+    vi.resetModules();
+    const { importCustomisedVendorTrips } = await import("./trip-import");
+    const first = await importCustomisedVendorTrips();
+    expect(first.failed).toEqual([]);
+    expect(first.created).toBeGreaterThan(70);
+
+    const { getDestinations } = await import("./catalogue");
+    const live = (await getDestinations()).filter((p) => p.managed !== false && p.slug === "kashmir-honeymoon-delight");
+    expect(live[0]).toMatchObject({ destination: "Kashmir", tripType: "customised" });
+
+    db.trips.find((t) => t.slug === "kashmir-honeymoon-delight").status = "archived";
+    expect(await importCustomisedVendorTrips()).toEqual({ created: 0, failed: [] });
+  });
+});

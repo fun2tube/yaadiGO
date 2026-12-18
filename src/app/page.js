@@ -6,6 +6,7 @@ import Editable from "@/components/cms/editable";
 import BuiltPage from "@/components/builder/render";
 import TripChat from "@/components/site/trip-chat";
 import LeavingSoon from "@/components/site/leaving-soon";
+import CustomisedTrips from "@/components/site/customised-trips";
 import SocialVideo from "@/components/social-video";
 import { getPublishedLayout } from "@/lib/cms/pages";
 import { getTrips, getDestinations } from "@/lib/cms/catalogue";
@@ -145,6 +146,9 @@ export default async function Home() {
             </div>
           </div>
         </section>
+
+        {/* 2b — Customised trips: private, on the traveller's dates, by quote. */}
+        <CustomisedTrips packages={destinations} />
 
         {/* 3 — Vibes: one tap to a list that fits the mood. */}
         <section className="px-4 py-12 sm:px-6 lg:py-16">

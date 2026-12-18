@@ -168,6 +168,8 @@ async function remindFollowUps(leads, now) {
     if (["won", "lost"].includes(lead.status)) continue;
     const due = new Date(lead.followUpAt).getTime();
     if (!Number.isFinite(due) || due > now) continue;
+    // A new lead's follow-up is "now" by default; only a time someone set counts.
+    if (Math.abs(due - new Date(lead.createdAt ?? 0).getTime()) < 60_000) continue;
     if (lead.followUpToldFor === lead.followUpAt) continue;
     // Older than a week: a stale date, not a reminder anyone wants now.
     if (now - due > 7 * 24 * 60 * 60 * 1000) continue;

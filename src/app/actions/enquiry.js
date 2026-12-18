@@ -130,6 +130,9 @@ function validate(formData) {
       message: clean(formData.get("message"), MAX_LENGTHS.message) || null,
       itinerary,
       source: clean(formData.get("source"), 40) || "unknown",
+      // The customised trip the enquiry came from, so the lead can go to the
+      // partner who runs it (lib/marketplace/lead-sales.js).
+      packageSlug: clean(formData.get("packageSlug"), 80) || null,
       receivedAt: new Date().toISOString(),
     },
     // Only the fixed-departure panel sends these. Carried separately from the
