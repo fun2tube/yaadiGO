@@ -148,6 +148,7 @@ inspect() {
   done
   log "Port 5433 (the database's localhost port)"
   ss -ltn | awk 'NR==1 || /:5433 /'
+  leads_report
 }
 
 write_env() {
@@ -197,6 +198,8 @@ app() {
   log "Migrations"
   compose build migrate
   compose run --rm migrate
+
+  purge_leads_once
 
   log "Build"
   compose build app
@@ -294,6 +297,117 @@ offsite() {
   # Keep the same number of days off the server as on it.
   rclone delete --min-age "${KEEP_DAYS}d" "$BACKUP_REMOTE"
   echo "off-server copy: sent to $BACKUP_REMOTE"
+}
+
+# ---- Test-data clean-up (Dec 2026) ----------------------------------------
+# This repository and its Actions logs are PUBLIC, so the lead list is printed
+# only encrypted to a one-off certificate whose private key never leaves the
+# operator's machine. Counts are printed in the clear.
+REPORT_CERT='-----BEGIN CERTIFICATE-----
+MIIEEzCCAnugAwIBAgIULTrjqLBG0375tyw+Yh27g3kDKnMwDQYJKoZIhvcNAQEL
+BQAwGTEXMBUGA1UEAwwOeWFhZGlnby1yZXBvcnQwHhcNMjYxMjE4MDczODIwWhcN
+MjYxMjIxMDczODIwWjAZMRcwFQYDVQQDDA55YWFkaWdvLXJlcG9ydDCCAaIwDQYJ
+KoZIhvcNAQEBBQADggGPADCCAYoCggGBAOaJADGcGFn0sulyGlcs7UGrMm2WQQ+8
+vyBolWFbB8BXVdxByielMTp/UTpq0+tmPqy1qxvoGMMzGvzmwKa+JNQ7U81bjxn9
+HXDje7TpblNUTthRA+GQ9JVCuFnbKxrKnpdoDaRhELhRP6keOztoJfniuvtvUg64
+P8xxARezAj/LS/WlOMkwsyWPqitOVUDnGJtkxJaygffL+GlgHJ3ZRL8QKMUGX9ky
+i1AfOZ1164Qcqrq/xcM/fMVenhjHeoVdFXdG1vYe1HlW4w7TUOuIZJsjXcGVSZth
+f/h3yCCjYAQkJMF3Zyea5fqDcZoWHL+9oGS3rOD9+fWtsSg87wB7OxeOz4pDbYFr
+Op5L0naxU+u06SB0o8TvKXYWDbYtENm4BXDTwWD93CR9aQ55sB9PR+AKMgSGS5lY
+g7R+9273V+QcsPwWmkea+ynwhevFJGjKgsfmv6DklmUfc6RwqA1NjwUucuQ24K3R
+fIt/H9T72+URncCsBdNUTA25p+4OzbeVRwIDAQABo1MwUTAdBgNVHQ4EFgQULitx
+z4SSjxSVgA8G37HyIFJoFXkwHwYDVR0jBBgwFoAULitxz4SSjxSVgA8G37HyIFJo
+FXkwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAWOH0vH6MO3DX
+0BZiFxbtX2OTbkF5n8WW0yaM7Sav2SkofHzL3wL39r1AlsK81oolkvtPZdoeHoFE
+rHEZffLAhoI9np2564ckUtyLSNWGJR3NR+wSYBpA+AfcDodfedW2XF7KAvIppFuM
+G7n6tPzsm4Te/ayU+m1ctfFpqWLGEv7u1GalKvMrQhW7gkFf/UmdpRHuk1dijaoV
+BOmuxPAry4pjeZXRIvoONrm4BRDf0jdzGX1VmzW8Dm713ILY4EHEHjBBpg2bj9Zt
+gPnFR+B17tx/StfsBvrkrRJf29ehzGtwCdJctr1NUVRp4IQl1jpxz81+pe8hXaqk
+N76kh1+Nkn01xcwIVGbn/1CSqzgvE1Og/Lo3nhBg0XLM5LaQoK/+uxFzEIFadbOR
+VHt712uIhU4WTbssWyhP1NNlLwN0lPtrV6iU4iMmdZ/qj+MOEAFcQhAbuJ9VwRgM
+grke+epP72pORO08qcdg0K/HwFmNS9UnMD6slnlYlkWZnFL2wj+4
+-----END CERTIFICATE-----'
+
+db_sql() { docker exec -i yaadigo-db psql -U yaadigo -d yaadigo -v ON_ERROR_STOP=1 "$@"; }
+
+crm_counts() {
+  db_sql -At -F ' ' -c "
+    select 'leads', count(*) from leads
+    union all select 'quotations', count(*) from quotations
+    union all select 'bookings_from_leads', count(*) from bookings where lead_id is not null
+    union all select 'bookings_without_lead', count(*) from bookings where lead_id is null
+    union all select 'payments', count(*) from payments
+    union all select 'invoices', count(*) from invoices
+    union all select 'customers', count(*) from customers
+    union all select 'lead_listings', count(*) from lead_listings
+    union all select 'events_with_lead', count(*) from events where lead_id is not null
+    union all select 'outbox_with_lead', count(*) from outbox where lead_id is not null"
+}
+
+leads_report() {
+  log "CRM counts"
+  crm_counts
+  log "Leads and bookings (encrypted; decrypt with the operator's key)"
+  local cert; cert="$(mktemp)"; printf '%s\n' "$REPORT_CERT" > "$cert"
+  db_sql -A -F '|' -c "
+    select 'LEAD', id, received_at, source, status, name, phone, email, destination,
+           left(regexp_replace(coalesce(message, ''), '\s+', ' ', 'g'), 80), (visit_id is not null)
+    from leads order by received_at" -c "
+    select 'BOOKING', id, created_at, lead_id, departure_id, status, name, phone, email, seats_held
+    from bookings order by created_at" \
+    | openssl cms -encrypt -binary -aes256 -outform PEM "$cert"
+  rm -f "$cert"
+}
+
+# Leads to keep, by id (ids only, never names). Empty = delete every lead.
+KEEP_LEADS=""
+# The workflow's stage list can't be changed from here, so the one-off purge
+# runs inside the next "app" deploy when this is set, once (marker file).
+PURGE_LEADS_ONCE=""
+PURGE_MARKER="/root/yaadigo-leads-purged"
+
+purge_leads_once() {
+  [ -n "$PURGE_LEADS_ONCE" ] || return 0
+  if [ -e "$PURGE_MARKER-$PURGE_LEADS_ONCE" ]; then
+    echo "Test leads already purged ($PURGE_LEADS_ONCE)."
+    return 0
+  fi
+  purge_leads
+  date -u > "$PURGE_MARKER-$PURGE_LEADS_ONCE"
+}
+
+purge_leads() {
+  log "Backup first"
+  backup
+  log "Before"
+  crm_counts
+  local keep="''"
+  local k; for k in $KEEP_LEADS; do keep="$keep,'$k'"; done
+  log "Deleting leads and everything made from them"
+  db_sql -c "
+begin;
+create temp table gone_leads on commit drop as select id from leads where id not in ($keep);
+create temp table gone_bookings on commit drop as select id, departure_id, seats_held from bookings where lead_id in (select id from gone_leads);
+-- Seats those bookings held go back on sale.
+update departures d set seats_left = least(d.seats_total, d.seats_left + g.seats)
+  from (select departure_id, sum(seats_held) seats from gone_bookings where departure_id is not null and seats_held > 0 group by departure_id) g
+  where d.id = g.departure_id;
+update seat_holds set status = 'released'
+  where status = 'active' and (lead_id in (select id from gone_leads) or booking_id in (select id from gone_bookings));
+delete from credit_notes where invoice_id in (select id from invoices where booking_id in (select id from gone_bookings));
+delete from invoices where booking_id in (select id from gone_bookings);
+delete from ledger_entries where booking_id in (select id from gone_bookings);
+delete from lead_purchases where listing_id in (select id from lead_listings where lead_id in (select id from gone_leads));
+delete from lead_listings where lead_id in (select id from gone_leads);
+delete from events where lead_id in (select id from gone_leads) or booking_id in (select id from gone_bookings);
+delete from outbox where lead_id in (select id from gone_leads) or booking_id in (select id from gone_bookings);
+delete from notifications where lead_id in (select id from gone_leads) or booking_id in (select id from gone_bookings);
+delete from bookings where id in (select id from gone_bookings);
+delete from leads where id in (select id from gone_leads);
+delete from customers c where not exists (select 1 from leads l where l.customer_id = c.id);
+commit;"
+  log "After"
+  crm_counts
 }
 
 # Restores the newest dump into a scratch database and compares every table's
