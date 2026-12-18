@@ -161,7 +161,7 @@ inspect() {
 # box's 2 CPUs and is capped at half of one, so these numbers understate what
 # the site does for visitors arriving from outside. Stops a page early when
 # errors pass 1% or p97.5 passes 5 s. Writes nothing.
-RUN_LOADTEST=0
+RUN_LOADTEST=1
 load_test() {
   log "Load test (GET only, 15 s per level)"
   local page c out
@@ -308,6 +308,86 @@ travel_trips_export() {
   echo "===TRAVEL-EXPORT-END==="
 }
 
+# Short page cache in the shared nginx-proxy, for visitors who are not signed in.
+#
+# Every public page is rendered on each request (the root layout checks the
+# admin cookie), and the Dec 18 load test measured about 21 pages a second on
+# one CPU core. With this, nginx keeps each rendered page for 10 seconds and
+# serves it to everyone else in that window, so a burst of visitors costs one
+# render per page every 10 seconds. Never cached: signed-in staff (admin
+# cookie), anything but GET/HEAD, /admin, /api, /partner, /team, /q/, /trip/,
+# /my-trips, /saved, /plan, /chat, /pdf,
+# and any response that sets a cookie. Ad-click tags (utm_*, fbclid, gclid...)
+# don't split the cache when they are the only query parameters.
+#
+# Safe to run on every deploy: it writes two small files, tests the whole
+# nginx config, and takes them back out if the test fails, so the other sites
+# on this proxy never see a broken config. PAGE_CACHE=0 removes it.
+page_cache() {
+  local proxy=nginx-proxy zone=/etc/nginx/conf.d/yaadigo-page-cache.conf
+  docker ps --format '{{.Names}}' | grep -qx "$proxy" || { echo "page cache: no $proxy container, skipped"; return 0; }
+  local hosts; hosts="$(printf '%s' "$HOSTS" | tr ',' ' ')"
+  [ -n "$hosts" ] || { echo "page cache: no hosts, skipped"; return 0; }
+
+  if [ "${PAGE_CACHE:-1}" = 0 ]; then
+    docker exec "$proxy" sh -c "rm -f $zone $(for h in $hosts; do printf '/etc/nginx/vhost.d/%s_location ' "$h"; done)"
+    docker exec "$proxy" nginx -t >/dev/null 2>&1 && docker exec "$proxy" nginx -s reload
+    echo "page cache: removed"; return 0
+  fi
+
+  docker exec -i "$proxy" sh -c "mkdir -p /var/cache/nginx/yaadigo && cat > $zone" <<'CONF'
+proxy_cache_path /var/cache/nginx/yaadigo levels=1:2 keys_zone=yaadigo_pages:10m max_size=256m inactive=10m use_temp_path=off;
+map $args $yaadigo_cache_args {
+  default $args;
+  "~^((utm_[a-z_]+|fbclid|gclid|gbraid|wbraid|msclkid|ttclid|igshid|srsltid|_gl)=[^&]*&?)+$" "";
+}
+CONF
+  local location
+  location=$(cat <<'CONF'
+set $yaadigo_skip 0;
+if ($request_method !~ ^(GET|HEAD)$) { set $yaadigo_skip 1; }
+if ($http_cookie ~* "yaadigo_admin|__prerender_bypass") { set $yaadigo_skip 1; }
+if ($uri ~* "^/(admin|api|partner|team|q/|trip/|my-trips|saved|plan|chat|pdf|_next/image)") { set $yaadigo_skip 1; }
+proxy_cache yaadigo_pages;
+proxy_cache_key "$scheme$host$uri?$yaadigo_cache_args|$http_rsc|$http_next_router_state_tree|$http_next_router_prefetch|$http_next_url";
+proxy_cache_valid 200 10s;
+proxy_ignore_headers Cache-Control Expires;
+proxy_cache_lock on;
+proxy_cache_lock_timeout 5s;
+proxy_cache_background_update on;
+proxy_cache_use_stale updating error timeout http_500 http_502 http_503 http_504;
+proxy_cache_bypass $yaadigo_skip;
+proxy_no_cache $yaadigo_skip;
+CONF
+)
+  for h in $hosts; do
+    printf '%s\n' "$location" | docker exec -i "$proxy" sh -c "cat > /etc/nginx/vhost.d/${h}_location"
+  done
+
+  # nginx-proxy only adds the include for a *_location file when it rebuilds
+  # its config, which it does on container events. A throwaway container
+  # starting and stopping is such an event.
+  regen() {
+    docker run --rm --network none --entrypoint true "$(docker inspect -f '{{.Config.Image}}' "$proxy")" >/dev/null 2>&1 || true
+    sleep 4
+  }
+  regen
+  local first; first="${hosts%% *}"
+  if docker exec "$proxy" grep -q "vhost.d/${first}_location" /etc/nginx/conf.d/default.conf \
+     && docker exec "$proxy" nginx -t >/dev/null 2>&1; then
+    docker exec "$proxy" nginx -s reload
+    sleep 2
+    for _ in 1 2 3; do curl -s -o /dev/null "https://${first}/" || true; done
+    echo "page cache: on (10 s, visitors not signed in); cached pages now: $(docker exec "$proxy" sh -c 'find /var/cache/nginx/yaadigo -type f | wc -l')"
+  else
+    echo "page cache: not taken up by nginx, taking it back out"
+    docker exec "$proxy" nginx -t 2>&1 | tail -3
+    docker exec "$proxy" sh -c "rm -f $zone $(for h in $hosts; do printf '/etc/nginx/vhost.d/%s_location ' "$h"; done)"
+    regen
+    docker exec "$proxy" nginx -t >/dev/null 2>&1 && docker exec "$proxy" nginx -s reload
+  fi
+}
+
 write_env() {
   [ -f "$ENV_SOURCE" ] || { echo "Missing $ENV_SOURCE: upload the production env file first (see runbook)."; exit 1; }
   local password base
@@ -380,6 +460,7 @@ app() {
   ' || echo "Maintenance did not complete: check docker logs yaadigo-app"
 
   if [ -s "$APP_DIR/.env.routing" ]; then
+    page_cache || echo "page cache: step failed, site still served without it"
     echo "Live: routed to $HOSTS."
   else
     echo "Not routed yet. yaadigo.com still shows $OLD_CONTAINER. Run: bash $0 cutover"
