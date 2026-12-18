@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 import { createTestDb } from "./test-db";
 
@@ -37,7 +38,6 @@ afterAll(async () => {
 });
 
 const PDF = Buffer.from("%PDF-1.4\n% test paper\n");
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
 let n = 0;
 async function apply(over: Record<string, unknown> = {}) {
@@ -120,12 +120,16 @@ describe("applying", () => {
 describe("papers", () => {
   it("stores the file privately and lists it without the bytes", async () => {
     const agent = await apply();
-    await p.addDocument(agent.id, { kind: "pan", fileName: "pan card.png", mime: "image/png", bytes: PNG });
+    const photo = await sharp({ create: { width: 3000, height: 2000, channels: 3, background: "#e8e2d0" } }).png().toBuffer();
+    await p.addDocument(agent.id, { kind: "pan", fileName: "pan card.png", mime: "image/png", bytes: photo });
     const list = await p.listDocuments(agent.id);
     expect(list).toHaveLength(1);
     expect(list[0]).not.toHaveProperty("data");
+    expect(list[0]).toMatchObject({ fileName: "pan card.webp", mime: "image/webp" });
+    // A photo of a paper is stored shrunk: 2000 px long edge, WebP.
     const file = await p.getDocumentFile(list[0].id, { agentId: agent.id });
-    expect(Buffer.from(file!.data).equals(PNG)).toBe(true);
+    const meta = await sharp(Buffer.from(file!.data)).metadata();
+    expect(meta).toMatchObject({ format: "webp", width: 2000, height: 1333 });
   });
 
   it("never hands one partner's paper to another", async () => {

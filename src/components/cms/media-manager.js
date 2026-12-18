@@ -222,8 +222,8 @@ export default function MediaManager({ canEdit, storage }) {
             <UploadIcon size={16} /> Choose photos to upload
           </button>
           <p className="mt-1.5 text-center text-[11.5px] text-paper-text-faint">
-            Or drop them here. JPEG, PNG or WebP — shrunk to 2000 px on your device before upload, and
-            location data removed.
+            Or drop them here. JPEG, PNG or WebP. Every photo is saved small: 1600 px WebP, with location
+            data removed.
           </p>
           <input
             ref={fileInput}
