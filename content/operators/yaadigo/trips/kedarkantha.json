@@ -179,6 +179,7 @@
     "bookingAmount": 1500,
     "currency": "INR",
     "payOnline": "Booking amount of Rs 1,500 per person, paid online",
+    "paymentStatus": "Online payment (Razorpay) is not connected yet; until it is, the website takes the booking request and YaadiGo collects the booking amount directly. Confirmed by YaadiGo, Dec 18, 2026.",
     "balance": "Rest of the trip price paid on the departure date, before the trek starts",
     "cancellation": "Non-refundable: the Rs 1,500 booking amount is not refunded on cancellation"
   },
@@ -218,7 +219,7 @@
         "points": [
           "The Rs 1,500 booking amount is non-refundable if you cancel, for any reason.",
           "No refund is given for a no-show, a late arrival at pickup, or leaving the trek part-way, and none for meals, stays or services not used.",
-          "If YaadiGo cancels a departure before it starts (for example, a road closure, heavy snowfall or a government order), you may move to another Friday departure or get your booking amount back."
+          "If YaadiGo cancels a departure before it starts (for example, a road closure, heavy snowfall or a government order), YaadiGo will offer you another Friday departure; if you do not agree to move, YaadiGo refunds your booking amount in full."
         ]
       },
       {
@@ -276,9 +277,7 @@
         ]
       }
     ],
-    "decisionsForYaadiGo": [
-      "What happens if YaadiGo cancels a departure (drafted: move to another Friday or refund the booking amount)"
-    ],
+    "decisionsForYaadiGo": [],
     "researchSources": [
       "https://indiahikes.com/blog/cancellation-policy",
       "https://trekthehimalayas.com/terms-and-condition",
@@ -423,7 +422,6 @@
     ]
   },
   "missing": [
-    "Terms and conditions: what happens if YaadiGo cancels a departure (see termsAndConditions.decisionsForYaadiGo)",
     "Per-day trek distances are researched estimates, not measured by YaadiGo",
     "Travel from the traveller's city to Dehradun is not covered - say so on the page"
   ]
