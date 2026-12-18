@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertIcon, CheckIcon } from "@/components/icons";
 import PdfDownloadButton from "@/components/pdf-download-button";
+import { quotationMessage, whatsappLink } from "@/lib/crm/whatsapp-link";
 
 /**
  * What the desk can do with a quotation that already exists.
@@ -12,7 +13,7 @@ import PdfDownloadButton from "@/components/pdf-download-button";
  * because a salesperson on the phone wants to paste it into WhatsApp there and
  * then — which is how most of these actually reach people.
  */
-export default function QuoteActions({ quotation, canWrite }) {
+export default function QuoteActions({ quotation, canWrite, customer = {} }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -20,6 +21,78 @@ export default function QuoteActions({ quotation, canWrite }) {
 
   const link =
     typeof window !== "undefined" ? `${window.location.origin}/q/${quotation.token}` : "";
+
+  const message = quotationMessage({
+    name: customer.name,
+    title: quotation.title,
+    total: quotation.total,
+    travellers: quotation.travellers,
+    link,
+  });
+  const whatsapp = whatsappLink(customer.phone, message);
+
+  // Sharing the PDF file itself needs the phone's share sheet, and the share
+  // has to start straight from a tap. Rendering takes a few seconds, so it is
+  // two taps: make the file, then share it.
+  const [pdfFile, setPdfFile] = useState(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const canShareFiles =
+    typeof navigator !== "undefined" &&
+    typeof navigator.canShare === "function" &&
+    navigator.canShare({ files: [new File([""], "x.pdf", { type: "application/pdf" })] });
+
+  async function preparePdf() {
+    setPdfBusy(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/admin/quotations/${quotation.id}/pdf`);
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.message ?? "The PDF couldn't be made just now.");
+      }
+      const blob = await response.blob();
+      setPdfFile(
+        new File([blob], `YaadiGo-Quotation-v${quotation.version}.pdf`, { type: "application/pdf" })
+      );
+    } catch (e) {
+      setError(e?.message || "The PDF couldn't be made just now.");
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
+  async function sharePdf() {
+    try {
+      await navigator.share({ files: [pdfFile], text: message });
+    } catch (e) {
+      if (e?.name !== "AbortError") setError("This phone couldn't share the file. Use Download PDF instead.");
+    }
+  }
+
+  async function sendOnWhatsApp() {
+    // A draft is invisible to the customer, so it is marked sent first —
+    // otherwise the link in the message would open a "not found" page.
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/admin/quotations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: quotation.id, action: "send" }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.message ?? "Couldn't mark it sent.");
+        return;
+      }
+      window.location.href = whatsapp;
+      router.refresh();
+    } catch {
+      setError("Couldn't reach the server.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function act(action) {
     setBusy(true);
@@ -66,6 +139,16 @@ export default function QuoteActions({ quotation, canWrite }) {
               {busy ? "Sending…" : "Send to customer"}
             </button>
           )}
+          {canWrite && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={sendOnWhatsApp}
+              className="mt-2 w-full rounded-xl bg-[#25D366] px-4 py-3 text-[14px] font-bold text-white disabled:opacity-40"
+            >
+              {busy ? "Opening WhatsApp…" : `Send on WhatsApp${customer.phone ? "" : " (pick the chat)"}`}
+            </button>
+          )}
         </>
       ) : (
         <>
@@ -91,6 +174,14 @@ export default function QuoteActions({ quotation, canWrite }) {
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
+          <a
+            href={whatsapp}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2.5 flex w-full items-center justify-center rounded-xl bg-[#25D366] px-4 py-3 text-[14px] font-bold text-white"
+          >
+            {customer.phone ? "Send on WhatsApp" : "Send on WhatsApp (pick the chat)"}
+          </a>
 
           {quotation.status === "sent" && canWrite && (
             <div className="mt-3 flex gap-2">
@@ -146,6 +237,16 @@ export default function QuoteActions({ quotation, canWrite }) {
           fullWidth
           className="w-full rounded-xl border border-paper-line-strong px-4 py-2.5 text-[13px] font-bold text-paper-text transition-colors hover:border-accent"
         />
+        {canShareFiles && quotation.status !== "draft" && (
+          <button
+            type="button"
+            disabled={pdfBusy}
+            onClick={pdfFile ? sharePdf : preparePdf}
+            className="mt-2 w-full rounded-xl border border-[#25D366] px-4 py-2.5 text-[13px] font-bold text-[#128C7E] disabled:opacity-50"
+          >
+            {pdfBusy ? "Making the PDF…" : pdfFile ? "Share PDF to WhatsApp" : "Prepare PDF to share"}
+          </button>
+        )}
       </div>
 
       {/* Discarding an unsent draft.

@@ -55,7 +55,11 @@ export default async function QuotationPage({ params }) {
         </p>
       </header>
 
-      <QuoteActions quotation={quotation} canWrite={userCan(user, "quotations.write")} />
+      <QuoteActions
+        quotation={quotation}
+        canWrite={userCan(user, "quotations.write")}
+        customer={{ name: lead?.name ?? "", phone: lead?.phone ?? "" }}
+      />
 
       {userCan(user, "quotations.write") && (
         <div className="mt-4">
