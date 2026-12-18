@@ -21,7 +21,7 @@ function PromoCard({ promo, tone }) {
       </div>
       {promo.image?.url && (
         // eslint-disable-next-line @next/next/no-img-element -- admin-picked promo picture
-        <img src={promo.image.url} alt={promo.image.alt || ""} className="w-[38%] shrink-0 object-cover" />
+        <img src={promo.image.url} alt={promo.image.alt || ""} loading="lazy" decoding="async" className="w-[38%] shrink-0 object-cover" />
       )}
     </div>
   );

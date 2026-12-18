@@ -26,6 +26,16 @@ const nextConfig = {
     // Holidays Planners' trip photos live on the travel backend's uploads.
     remotePatterns: [{ protocol: "https", hostname: "be.yaadigo.com", pathname: "/uploads/**" }],
   },
+  // Static files cache in the visitor's browser. Font names carry a version
+  // (-v5), so they never change in place. Photos and brand marks can be
+  // replaced under the same name, so they keep a month and refresh quietly.
+  async headers() {
+    return [
+      { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      { source: "/media/:path+", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
+      { source: "/brand/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
+    ];
+  },
   experimental: {
     cpus: 2,
     staticGenerationMaxConcurrency: 2,
