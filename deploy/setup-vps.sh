@@ -351,7 +351,7 @@ if ($uri ~* "^/(admin|api|partner|team|q/|trip/|my-trips|saved|plan|chat|pdf|_ne
 proxy_cache yaadigo_pages;
 proxy_cache_key "$scheme$host$uri?$yaadigo_cache_args|$http_rsc|$http_next_router_state_tree|$http_next_router_prefetch|$http_next_url";
 proxy_cache_valid 200 10s;
-proxy_ignore_headers Cache-Control Expires;
+proxy_ignore_headers Cache-Control Expires X-Accel-Buffering;
 proxy_cache_lock on;
 proxy_cache_lock_timeout 5s;
 proxy_cache_background_update on;
@@ -380,7 +380,7 @@ CONF
     for _ in 1 2 3; do curl -s -o /dev/null "https://${first}/" || true; done
     echo "page cache: on (10 s, visitors not signed in); cached pages now: $(docker exec "$proxy" sh -c 'find /var/cache/nginx/yaadigo -type f | wc -l')"
     docker exec "$proxy" sh -c 'ls -ld /var/cache/nginx/yaadigo; ps -o user= -C nginx 2>/dev/null | sort | uniq -c' || true
-    curl -sI "https://${first}/" | grep -iE '^(cache-control|vary|set-cookie|x-nextjs-cache):' | sed -E 's/(set-cookie: [^=]*)=.*/\1=(hidden)/I' || true
+    curl -sI "https://${first}/" | grep -iE '^(cache-control|vary|set-cookie|x-nextjs-cache|x-accel-buffering):' | sed -E 's/(set-cookie: [^=]*)=.*/\1=(hidden)/I' || true
     docker logs --since 3m "$proxy" 2>&1 | grep -iE 'cache|crit|emerg|permission' | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/x.x.x.x/g' | cut -c1-200 | tail -5 || true
   else
     echo "page cache: not taken up by nginx, taking it back out"
