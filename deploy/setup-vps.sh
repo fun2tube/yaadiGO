@@ -154,8 +154,12 @@ inspect() {
   payments_check
   if [ "${RUN_AICHECK:-0}" = 1 ]; then ai_check; fi
   if [ "${RUN_DISK:-0}" = 1 ]; then disk_report; fi
-  site_status
-  cleanup_plan
+  if [ -n "$DOCKER_CLEANUP_ONCE" ] && [ ! -e "/root/docker-cleanup-$DOCKER_CLEANUP_ONCE" ]; then
+    docker_cleanup_once
+  else
+    site_status
+    cleanup_plan
+  fi
   server_health
   if [ "$RUN_LOADTEST" = 1 ]; then load_test; fi
 }
@@ -893,7 +897,7 @@ cleanup_plan() {
   docker buildx du --filter until=168h 2>/dev/null | tail -2 || true
 }
 
-DOCKER_CLEANUP_ONCE=""
+DOCKER_CLEANUP_ONCE="2026-12-18-old-rentals-images"
 docker_cleanup_once() {
   [ -n "$DOCKER_CLEANUP_ONCE" ] || return 0
   local marker="/root/docker-cleanup-$DOCKER_CLEANUP_ONCE"
@@ -904,8 +908,8 @@ docker_cleanup_once() {
   for id in $(cleanup_candidates | awk '{print $1}'); do
     docker rmi "$id" >/dev/null 2>&1 && echo "removed $id" || echo "kept $id (in use or shared)"
   done
-  log "Build cache older than 7 days"
-  docker buildx prune -f --filter until=168h 2>&1 | tail -1
+  # Build cache is shared by every site's builds, Indian Mountain Rovers'
+  # included, so it stays until Pankaj says otherwise.
   log "Disk after"; df -BG / | tail -1
   docker system df
   sleep 5
