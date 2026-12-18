@@ -1,4 +1,5 @@
 import "server-only";
+import { clientIp } from "@/lib/client-ip";
 
 import { PRESETS, PRESET_NAMES, customPreset } from "@/lib/ai/presets";
 import { createGemini } from "@/lib/ai/providers/gemini";
@@ -164,9 +165,7 @@ export function enforceRateLimit(request, bucket, limit) {
   // `x-forwarded-for` is only trustworthy behind a proxy that sets it
   // (Vercel does). Direct-to-Node deployments should put this behind one.
   const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
+    clientIp(request) || "unknown";
 
   const key = `${bucket}:${ip}`;
   const times = (hits.get(key) ?? []).filter((t) => now - t < WINDOW_MS);

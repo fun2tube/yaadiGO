@@ -1,4 +1,5 @@
 import "server-only";
+import { clientIp } from "@/lib/client-ip";
 
 import { and, desc, eq, lt } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -33,7 +34,7 @@ export const AUDIT_LABELS = {
 export function requestIp(request) {
   const h = request?.headers;
   if (!h) return null;
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
+  return clientIp(h);
 }
 
 /**

@@ -1,3 +1,4 @@
+import { clientIp } from "@/lib/client-ip";
 import { audit } from "@/lib/cms/audit";
 import {
   adminConfigured,
@@ -60,9 +61,7 @@ export async function POST(request) {
   await ensureBootstrapAdmin();
 
   const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
+    clientIp(request) || "unknown";
 
   const { email, password } = await request.json().catch(() => ({}));
 

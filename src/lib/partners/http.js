@@ -1,4 +1,5 @@
 import "server-only";
+import { clientIp as proxyIp } from "@/lib/client-ip";
 
 import { describeDbError } from "@/db";
 import { PartnerError } from "@/lib/partners/agents";
@@ -30,9 +31,7 @@ export async function readJson(request) {
 
 export function clientIp(request) {
   return (
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    null
+    proxyIp(request) || null
   );
 }
 

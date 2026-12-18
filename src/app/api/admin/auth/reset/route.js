@@ -1,3 +1,4 @@
+import { clientIp } from "@/lib/client-ip";
 import { z } from "zod";
 import { beginPasswordReset, changePassword, completePasswordReset } from "@/lib/cms/users";
 import { authorise } from "@/lib/cms/auth";
@@ -33,9 +34,7 @@ export async function POST(request) {
   const parsed = RequestSchema.safeParse(await request.json().catch(() => ({})));
 
   const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
+    clientIp(request) || "unknown";
 
   // The SAME answer regardless of what happened — whether the address is
   // unknown, suspended, or a mail was really sent. Anything else turns this

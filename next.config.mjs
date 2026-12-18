@@ -5,6 +5,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  poweredByHeader: false,
   turbopack: {
     // Pin the project root. Without this, Turbopack walks up looking for a
     // lockfile and can land on a stray package-lock.json in the home
@@ -31,6 +32,19 @@ const nextConfig = {
   // replaced under the same name, so they keep a month and refresh quietly.
   async headers() {
     return [
+      // Basic hardening on every response. No Content-Security-Policy yet:
+      // GTM, GA4, Pixel, Clarity and Razorpay load scripts from many hosts,
+      // and a wrong policy silently breaks tracking or checkout.
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Location is used by staff check-in on this site only.
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(self \"https://api.razorpay.com\")" },
+        ],
+      },
       { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       { source: "/media/:path+", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },
       { source: "/brand/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=604800" }] },

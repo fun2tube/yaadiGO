@@ -152,6 +152,65 @@ inspect() {
   app_install_check
   trip_save_check
   payments_check
+  server_health
+  [ "$RUN_LOADTEST" = 1 ] && load_test
+}
+
+# Measured load on the public pages, from this server, read-only GETs through
+# the public address (TLS and nginx included). The load tool shares this
+# box's 2 CPUs and is capped at half of one, so these numbers understate what
+# the site does for visitors arriving from outside. Stops a page early when
+# errors pass 1% or p97.5 passes 5 s. Writes nothing.
+RUN_LOADTEST=1
+load_test() {
+  log "Load test (GET only, 15 s per level)"
+  local page c out
+  echo "page | concurrency | req/s | p50 ms | p97.5 ms | p99 ms | non-2xx | errors | app cpu, db cpu mid-run"
+  for page in / /group-tours /group-tours/chakrata-from-delhi /customized-tours; do
+    for c in 10 25 50 100; do
+      docker run --rm --cpus 0.5 --network host node:22-alpine \
+        sh -c "npx -y autocannon@8 -j -c $c -d 15 https://yaadigo.com$page 2>/dev/null" > /tmp/ac.json &
+      local pid=$!
+      sleep 12
+      local mid; mid="$(docker stats --no-stream --format '{{.Name}}={{.CPUPerc}}' yaadigo-app yaadigo-db | tr '\n' ' ')"
+      wait $pid
+      out="$(python3 -c '
+import json,sys
+d=json.load(open("/tmp/ac.json")); l=d["latency"]; t=max(d["requests"]["total"],1)
+bad=(d["non2xx"]+d["errors"]+d["timeouts"])/t>0.01 or l["p97_5"]>5000
+print(round(d["requests"]["average"],1), l["p50"], l["p97_5"], l["p99"], d["non2xx"], d["errors"]+d["timeouts"], "STOP" if bad else "ok")' 2>/dev/null || echo "no result")"
+      echo "$page | $c | $out | $mid"
+      case "$out" in *STOP*|"no result") echo "  stopped this page at $c"; sleep 20; break ;; esac
+      sleep 5
+    done
+  done
+  rm -f /tmp/ac.json
+}
+
+# Server hardening and headroom, read-only. Settings and counts, no secrets.
+server_health() {
+  log "Resources"
+  uptime; free -m | sed -n 1,2p; df -h / | tail -1; nproc
+  docker stats --no-stream --format '{{.Name}} cpu {{.CPUPerc}} mem {{.MemUsage}}'
+  docker inspect -f '{{.Name}} restart={{.HostConfig.RestartPolicy.Name}} memlimit={{.HostConfig.Memory}}' $(docker ps -q)
+  log "SSH settings"
+  sshd -T 2>/dev/null | grep -Ei '^(port|permitrootlogin|passwordauthentication|kbdinteractiveauthentication|pubkeyauthentication|maxauthtries) ' || true
+  log "Firewall"
+  (ufw status 2>/dev/null | head -12) || true
+  echo "iptables INPUT policy: $(iptables -S INPUT 2>/dev/null | head -1)"
+  echo "fail2ban: $(systemctl is-active fail2ban 2>/dev/null || echo absent)"
+  log "Listening ports (address:port only)"
+  ss -ltnH | awk '{print $4}' | sort -u | tr '\n' ' '; echo
+  log "Updates"
+  echo "unattended-upgrades: $(systemctl is-active unattended-upgrades 2>/dev/null || echo absent)"
+  echo "pending updates: $(apt list --upgradable 2>/dev/null | grep -c upgradable)"
+  echo "reboot required: $([ -f /var/run/reboot-required ] && echo yes || echo no)"
+  log "Backups"
+  ls -lt "$BACKUP_DIR" 2>/dev/null | sed -n 2,4p | awk '{print $6, $7, $8, $5, $9}' || true
+  echo "off-server copy configured: $([ -n "${BACKUP_REMOTE:-}" ] && echo yes || echo no); rclone: $(command -v rclone >/dev/null && echo installed || echo absent)"
+  tail -3 /var/log/yaadigo-backup.log 2>/dev/null | cut -c1-160 || true
+  log "Response headers of the home page"
+  curl -sI --max-time 15 https://yaadigo.com/ | grep -Ei '^(strict-transport|x-frame|x-content-type|referrer-policy|permissions-policy|content-security|server|x-powered-by|cache-control)' || true
 }
 
 # Payments wiring: key source, test or live, whether Razorpay accepts the keys
