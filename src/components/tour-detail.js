@@ -9,7 +9,7 @@ import TicketBooking from "./booking/ticket-booking";
 import Ticket from "./site/ticket";
 import { slimTrip } from "@/lib/site/slim-trips";
 import Img from "./img";
-import { getImage } from "@/lib/media";
+import { getImage, tripImages } from "@/lib/media";
 import { quickEnquiryHref, whatsappLink } from "@/lib/site";
 import Link from "next/link";
 import { CalendarIcon, UsersIcon, CheckIcon, AlertIcon, ChevronIcon, WhatsAppIcon } from "./icons";
@@ -109,6 +109,26 @@ export default function TourDetail({ tour, related, seatsNote = null }) {
               ))}
             </div>
           </section>
+
+          {/* The trip's own photos beyond the cover, each with its registered
+              alt text: real photos of the place are what people look for
+              before booking, and what image search can rank. */}
+          {(() => {
+            const gallery = tripImages(tour.slug, tour.coverImageId).slice(1, 9);
+            if (!gallery.length) return null;
+            return (
+              <section className="mt-10">
+                <h2 className="font-display text-[24px] font-extrabold text-[#00390a]">Photos from this trip</h2>
+                <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {gallery.map((img) => (
+                    <li key={img.id} className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-paper-line">
+                      <Img id={img.id} fill sizes="(min-width: 640px) 30vw, 50vw" className="object-cover" />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })()}
 
           <section className="mt-10 grid gap-8 sm:grid-cols-2">
             <div>

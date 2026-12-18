@@ -14,7 +14,7 @@ import { tripReviews } from "@/lib/reviews";
 import JsonLd from "@/components/json-ld";
 import { tripSchema as buildTripSchema } from "@/lib/seo/trip-schema";
 import { SITE_URL } from "@/lib/site";
-import { getImage } from "@/lib/media";
+import { getImage, tripImages } from "@/lib/media";
 
 export function generateStaticParams() {
   return groupTours.map((t) => ({ slug: t.slug }));
@@ -61,7 +61,8 @@ export default async function TourDetailPage({ params }) {
 
   const reviews = await tripReviews(tour.slug).catch(() => []);
   const cover = getImage(tour.coverImageId || tour.cardImageId || tour.slug);
-  const tripSchema = buildTripSchema(tour, { image: cover?.src, reviews });
+  const photos = tripImages(tour.slug, tour.coverImageId || tour.cardImageId).slice(0, 9).map((img) => img.src);
+  const tripSchema = buildTripSchema(tour, { image: photos.length ? photos : cover?.src, reviews });
 
   // The FAQ is rendered on this page under "Questions people ask before
   // booking" but was never marked up, so the one block of content most likely

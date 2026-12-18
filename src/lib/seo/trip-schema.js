@@ -64,7 +64,8 @@ export function reviewSchema(reviews) {
 export function tripSchema(tour, { image, reviews = [] } = {}) {
   const offers = departureOffers(tour);
   const url = `${SITE_URL}/group-tours/${tour.slug}`;
-  const img = absolute(image);
+  // One image or several (cover first); every one is shown on the page.
+  const imgs = (Array.isArray(image) ? image : [image]).map(absolute).filter(Boolean);
   return {
     "@context": "https://schema.org",
     "@type": ["Product", "TouristTrip"],
@@ -72,7 +73,7 @@ export function tripSchema(tour, { image, reviews = [] } = {}) {
     name: tour.title,
     description: tour.heroNote,
     url,
-    ...(img ? { image: [img] } : {}),
+    ...(imgs.length ? { image: imgs } : {}),
     brand: { "@type": "Brand", name: SITE_NAME },
     ...(tour.theme ? { touristType: tour.theme, category: tour.theme } : {}),
     provider: { "@id": `${SITE_URL}/#organization` },

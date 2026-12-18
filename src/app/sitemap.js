@@ -2,6 +2,12 @@ import { getTrips } from "@/lib/cms/catalogue";
 import { publishedPosts } from "@/lib/blog";
 import { getDestinations } from "@/lib/cms/catalogue";
 import { SITE_URL } from "@/lib/site";
+import { tripImages } from "@/lib/media";
+
+// Google and Bing read <image:image> entries: every photo a page shows, as an
+// absolute URL, so trip photos can rank in image search.
+const abs = (src) => (/^https?:/.test(src) ? src : `${SITE_URL}${src.startsWith("/") ? "" : "/"}${src}`);
+const photos = (slug, coverId) => tripImages(slug, coverId).map((img) => abs(img.src));
 
 // Rendered per request: an unpublished trip must disappear from the sitemap the
 // moment staff hide it, and a build-time sitemap cannot know about CMS edits.
@@ -35,6 +41,7 @@ export default async function sitemap() {
   const tourRoutes = groupTours.map((tour) => ({
     url: `${SITE_URL}/group-tours/${tour.slug}`,
     lastModified: now,
+    images: photos(tour.slug, tour.coverImageId || tour.cardImageId),
     changeFrequency: "weekly",
     priority: 0.8,
   }));
@@ -42,6 +49,7 @@ export default async function sitemap() {
   const packageRoutes = packages.map((pkg) => ({
     url: `${SITE_URL}/customized-tours/${pkg.slug}`,
     lastModified: now,
+    images: photos(pkg.slug, pkg.coverImageId || pkg.cardImageId),
     changeFrequency: "monthly",
     priority: 0.8,
   }));
@@ -50,6 +58,7 @@ export default async function sitemap() {
   const postRoutes = posts.map((post) => ({
     url: `${SITE_URL}/blog/${post.slug}`,
     lastModified: new Date(post.updatedAt ?? post.date),
+    ...(post.cover ? { images: [abs(post.cover)] } : {}),
     changeFrequency: "monthly",
     priority: 0.6,
   }));
