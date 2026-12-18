@@ -153,6 +153,7 @@ inspect() {
   trip_save_check
   payments_check
   ai_check
+  disk_report
   server_health
   if [ "$RUN_LOADTEST" = 1 ]; then load_test; fi
 }
@@ -179,24 +180,50 @@ ai_check() {
   echo "lines: $(wc -l < /tmp/yd-ai.log)"
   sed -E 's/^.{0,25}//; s/[0-9]+/#/g' /tmp/yd-ai.log | cut -c1-70 | sort | uniq -c | sort -rn | head -8
   tail -12 /tmp/yd-ai.log; rm -f /tmp/yd-ai.log
-  log "Build my itinerary: one live test through the public address (3 days, Manali)"
-  docker exec yaadigo-app node -e '
-    const t0 = Date.now(); const at = () => ((Date.now() - t0) / 1000).toFixed(1) + "s";
-    fetch("https://yaadigo.com/api/plan/generate", { method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ destination: "Manali", durationDays: 3, month: "", travellers: 2, travelWith: "couple",
-        budget: "comfortable", pace: "balanced", interests: ["Adventure"], notes: "" }) })
-    .then(async (r) => {
-      console.log("status", r.status, "type", r.headers.get("content-type"), "encoding", r.headers.get("content-encoding"), "after", at());
-      const dec = new TextDecoder(); let buf = ""; const seen = [];
-      for await (const chunk of r.body) {
-        buf += dec.decode(chunk, { stream: true });
-        for (const m of buf.matchAll(/^event: (\S+)$/gm)) seen.push(m[1] + "@" + at());
-        buf = buf.slice(buf.lastIndexOf("\n\n") + 1);
-      }
-      console.log("events:", seen.join(" "));
-    }).catch((e) => console.log("failed:", e.message, "after", at()));
-  ' || true
+  for target in http://127.0.0.1:3001 http://127.0.0.1:3000 https://yaadigo.com; do
+    log "Build my itinerary: live test at $target (3 days, Manali)"
+    docker exec -e TARGET="$target" yaadigo-app node -e '
+      const t0 = Date.now(); const at = () => ((Date.now() - t0) / 1000).toFixed(1) + "s";
+      fetch(process.env.TARGET + "/api/plan/generate", { method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": "10.255.0." + Math.floor(Math.random() * 200) },
+        body: JSON.stringify({ destination: "Manali", durationDays: 3, month: "", travellers: 2, travelWith: "couple",
+          budget: "comfortable", pace: "balanced", interests: ["Adventure"], notes: "" }) })
+      .then(async (r) => {
+        console.log("status", r.status, "encoding", r.headers.get("content-encoding"), "headers after", at());
+        const dec = new TextDecoder(); const seen = []; let n = 0;
+        for await (const chunk of r.body) { n++; for (const m of dec.decode(chunk, { stream: true }).matchAll(/^event: (\S+)$/gm)) seen.push(m[1] + "@" + at()); }
+        console.log("chunks", n, "events:", seen.join(" "));
+      }).catch((e) => console.log("failed:", e.message, "after", at()));
+    ' || true
+  done
+}
+
+disk_report() {
+  log "Disk (read only)"
+  df -h / | tail -1
+  log "Top folders on / (same disk only)"
+  du -xh -d1 / 2>/dev/null | sort -rh | head -12
+  log "Inside /var/lib/docker"
+  du -xh -d1 /var/lib/docker 2>/dev/null | sort -rh | head -8
+  log "Docker's own summary"
+  docker system df
+  log "Biggest Docker volumes"
+  docker system df -v 2>/dev/null | awk '/^VOLUME NAME/{f=1;next} /^$/{f=0} f' | sort -k3 -rh | head -15
+  log "Biggest images"
+  docker images --format '{{.Size}}\t{{.Repository}}:{{.Tag}}\t{{.CreatedSince}}' | sort -rh | head -15
+  log "Dangling images and stopped containers"
+  echo "dangling images: $(docker images -f dangling=true -q | wc -l)"
+  docker ps -a -f status=exited --format '{{.Names}}\t{{.Size}}\t{{.Status}}' | head -10
+  log "Build cache"
+  docker buildx du 2>/dev/null | tail -2 || true
+  log "Logs"
+  du -sh /var/log 2>/dev/null; journalctl --disk-usage 2>/dev/null | tail -1
+  find /var/lib/docker/containers -name '*-json.log' -size +50M -printf '%s %p\n' 2>/dev/null | sort -rn | head -5 \
+    | while read -r size path; do id=$(basename "$(dirname "$path")"); echo "$((size/1024/1024)) MB $(docker inspect -f '{{.Name}}' "$id" 2>/dev/null)"; done
+  log "Folders under /opt, /root, /home, /srv (top 12)"
+  du -xh -d2 /opt /root /home /srv 2>/dev/null | sort -rh | head -12
+  log "YaadiGo backups"
+  du -sh "$BACKUP_DIR" 2>/dev/null; ls "$BACKUP_DIR" 2>/dev/null | wc -l
 }
 
 load_test() {
