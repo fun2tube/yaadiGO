@@ -11,6 +11,7 @@ import { userCan, money, BOOKING_STAGES, TONE_CLASSES, bookingHoldsSeats } from 
 import ServiceList from "@/components/cms/service-list";
 import HandoverButton from "@/components/cms/handover-button";
 import PaymentLinkButton from "@/components/cms/payment-link-button";
+import ConfirmBookingButton from "@/components/cms/confirm-booking-button";
 import RecordPayment from "@/components/cms/record-payment";
 import { WhatsAppIcon } from "@/components/icons";
 
@@ -143,9 +144,13 @@ export default async function BookingPage({ params }) {
       {/* Collecting comes BEFORE the handover in the page order, because it
           comes before it in the process: operations should not pick up a trip
           that has not been paid for. */}
-      {canSell && !needsConfirmation && booking.status !== "cancelled" && (
-        <div className="mt-4">
-          <PaymentLinkButton booking={booking} outstanding={outstanding} me={user} />
+      {canSell && booking.status !== "cancelled" && (
+        <div id="collect" className="mt-4 scroll-mt-20">
+          {needsConfirmation ? (
+            <ConfirmBookingButton bookingId={booking.id} seats={booking.travellers} />
+          ) : (
+            <PaymentLinkButton booking={booking} outstanding={outstanding} me={user} />
+          )}
         </div>
       )}
 

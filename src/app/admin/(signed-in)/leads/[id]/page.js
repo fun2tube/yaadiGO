@@ -313,6 +313,22 @@ export default async function LeadPage({ params }) {
         )}
       </section>
 
+      {/* Taking money is done on the booking: send the salesperson there. */}
+      {(() => {
+        const open = bookings.find(
+          (b) => b.status !== "cancelled" && Math.max(0, (b.total ?? 0) - (b.collected ?? 0)) > 0
+        );
+        if (!open) return null;
+        return (
+          <Link
+            href={`/admin/bookings/${open.id}#collect`}
+            className="mt-6 flex items-center justify-center rounded-xl bg-accent px-4 py-3 text-[13.5px] font-bold text-white"
+          >
+            Send payment link or UPI QR · {money(Math.max(0, (open.total ?? 0) - (open.collected ?? 0)))} due
+          </Link>
+        );
+      })()}
+
       {/* Bookings */}
       {bookings.length > 0 && (
         <section className="mt-6">

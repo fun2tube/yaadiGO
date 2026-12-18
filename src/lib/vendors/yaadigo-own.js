@@ -15,6 +15,8 @@ export const OWN_TRIPS = [kedarkantha];
 
 /** Kedarkantha batch size: the brochure's group size. */
 const SEATS = { kedarkantha: 30 };
+/** Advance per person (Pankaj, Dec 18, 2026: Kedarkantha "1500 per person advance"). */
+export const ADVANCE = { kedarkantha: 1500 };
 const CUTOFF_DAYS = 3;
 const DAY = 86_400_000;
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
@@ -45,7 +47,7 @@ export function ownContent(raw) {
     ],
     groupSize: `Up to ${raw.groupSize.max}`,
     ageGroup: `${raw.minAge}+`,
-    advanceAmount: 0,
+    advanceAmount: ADVANCE[raw.slug] ?? 0,
     sharing: [{ id: "tent", label: "Tent sharing", detail: "Triple or double tents", delta: 0 }],
     pickups: [{ id: "dehradun", city: "Dehradun", detail: "Pickup point shared before departure", delta: 0 }],
   });

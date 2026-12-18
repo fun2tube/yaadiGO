@@ -349,14 +349,33 @@ function BookingCard({ booking, onPatch, busy, error }) {
             </button>
           </form>
 
-          {booking.leadId && (
+          {/* The payment link, the QR and the ledger live on the booking's
+              own page. This card had no way there, so on a phone the
+              option to send a link could not be found (2026-12-18). */}
+          {booking.status !== "cancelled" && (
             <Link
-              href="/admin/leads"
-              className="mt-3 inline-flex items-center gap-1 text-[12px] font-semibold text-accent-deep"
+              href={`/admin/bookings/${booking.id}#collect`}
+              className="mt-3 flex items-center justify-center rounded-xl bg-accent px-4 py-3 text-[13px] font-bold text-white"
             >
-              Open the enquiry <ChevronIcon size={11} />
+              Payments: send link or UPI QR
             </Link>
           )}
+          <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
+            <Link
+              href={`/admin/bookings/${booking.id}`}
+              className="inline-flex items-center gap-1 text-[12px] font-semibold text-accent-deep"
+            >
+              Open the booking <ChevronIcon size={11} />
+            </Link>
+            {booking.leadId && (
+              <Link
+                href={`/admin/leads/${booking.leadId}`}
+                className="inline-flex items-center gap-1 text-[12px] font-semibold text-accent-deep"
+              >
+                Open the enquiry <ChevronIcon size={11} />
+              </Link>
+            )}
+          </div>
         </div>
       )}
     </article>

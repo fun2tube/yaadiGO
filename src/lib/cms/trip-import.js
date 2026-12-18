@@ -1,12 +1,12 @@
 import "server-only";
 
-import { createRecord, listRecords } from "@/lib/cms/records";
+import { createRecord, listRecords, mutateBy } from "@/lib/cms/records";
 import { getDestinations, getTrips } from "@/lib/cms/catalogue";
 import { TRIPS } from "@/lib/cms/trips";
 import { contentFromPackage, contentFromTour } from "@/lib/trip-model";
 import { withTripLock } from "@/lib/cms/seats";
 import { RAW_TRIPS, VENDOR, missingBatches, siteSlug, tripContent } from "@/lib/vendors/kisse-kahani";
-import { OWN_TRIPS, ownBatches, ownContent, ownSlug } from "@/lib/vendors/yaadigo-own";
+import { ADVANCE, OWN_TRIPS, ownBatches, ownContent, ownSlug } from "@/lib/vendors/yaadigo-own";
 import { HP_TRIPS, hpRecord } from "@/lib/vendors/holidays-planners";
 
 /**
@@ -131,6 +131,18 @@ export async function importVendorTrips({ today = new Date().toISOString().slice
       } else if (record.status === "archived") {
         continue;
       }
+      // An own trip saved before its advance was settled: fill the advance in
+      // once, without touching anything else that was edited in the admin.
+      if (record && own && ADVANCE[raw.slug]) {
+        await mutateBy(TRIPS, "slug", slug, (row) => {
+          const patch = {};
+          for (const side of ["live", "draft"]) {
+            if (row?.[side] && !row[side].advanceAmount) patch[side] = { ...row[side], advanceAmount: ADVANCE[raw.slug] };
+          }
+          return Object.keys(patch).length ? { ...row, ...patch } : null;
+        });
+      }
+
       let added = 0;
       const outcome = await withTripLock(slug, async ({ departures }) => {
         const extra = own ? ownBatches(raw, departures, today) : missingBatches(raw, departures, today);

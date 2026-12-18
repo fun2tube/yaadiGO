@@ -95,6 +95,17 @@ describe("importCustomisedVendorTrips", () => {
     for (const k of Object.keys(db)) delete db[k];
   });
 
+  it("fills in Kedarkantha's ₹1,500 advance once on a trip saved without one", async () => {
+    vi.resetModules();
+    const { importVendorTrips } = await import("./trip-import");
+    await importVendorTrips({ today: "2026-12-18" });
+    const row = db.trips.find((t) => t.slug === "kedarkantha-trek");
+    expect(row.draft.advanceAmount).toBe(1500);
+    Object.assign(row, { status: "published", live: { ...row.draft, advanceAmount: 0, title: "Edited" }, draft: null });
+    await importVendorTrips({ today: "2026-12-18" });
+    expect(row.live).toMatchObject({ advanceAmount: 1500, title: "Edited" });
+  });
+
   it("adds Holidays Planners' trips once and leaves an edited one alone", async () => {
     vi.resetModules();
     const { importCustomisedVendorTrips } = await import("./trip-import");
