@@ -192,6 +192,59 @@ export async function createPaymentLink({
 }
 
 /**
+ * A UPI QR code for one booking, for the customer who would rather scan than
+ * tap a link (at the office, or a QR image sent on WhatsApp).
+ *
+ * Single use and fixed amount, so one scan pays one instalment and the
+ * payment can be matched: the booking id rides in `notes` exactly as on a
+ * payment link, and comes back on the `qr_code.credited` webhook. A static
+ * shop QR carries no booking, so it can never be matched automatically.
+ */
+export async function createPaymentQr({ booking, amount, kind = "advance", expiresInDays = 7 }) {
+  const creds = await credentials();
+  if (!creds) {
+    return { error: "Razorpay is not set up. Add the keys in Admin → Site settings → Payments." };
+  }
+  const blocked = liveKeyGuard(creds);
+  if (blocked) return { error: blocked };
+
+  const rupees = Math.round(Number(amount) || 0);
+  if (rupees <= 0) return { error: "Enter an amount to collect." };
+
+  try {
+    const qr = await call(creds, "/payments/qr_codes", {
+      body: {
+        type: "upi_qr",
+        name: "YaadiGo",
+        usage: "single_use",
+        fixed_amount: true,
+        payment_amount: rupees * 100,
+        description: `${booking.tripTitle ?? "Trip"} — ${kind}`.slice(0, 255),
+        close_by: Math.floor(Date.now() / 1000) + expiresInDays * 86400,
+        notes: {
+          bookingId: String(booking.id),
+          bookingReference: String(booking.reference),
+          kind,
+        },
+      },
+    });
+    return {
+      qr: {
+        id: qr.id,
+        imageUrl: qr.image_url,
+        amount: rupees,
+        kind,
+        status: qr.status,
+        expiresAt: qr.close_by ? new Date(qr.close_by * 1000).toISOString() : null,
+      },
+    };
+  } catch (error) {
+    console.error("[razorpay] could not create a QR code", error);
+    return { error: String(error?.message ?? error).slice(0, 300) };
+  }
+}
+
+/**
  * Is this webhook genuinely from Razorpay?
  *
  * HMAC-SHA256 of the RAW body with the webhook secret. The raw body matters:

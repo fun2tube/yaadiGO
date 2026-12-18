@@ -583,11 +583,11 @@ export const payments = pgTable(
   (t) => [
     index("payments_booking_idx").on(t.bookingId, t.receivedAt),
     index("payments_lead_idx").on(t.leadId),
-    // A Razorpay payment id can be recorded once. Re-delivered webhooks that
+    // A Razorpay payment or refund id can be recorded once. Re-delivered webhooks that
     // race each other are refused here, not only by the check in the route.
     uniqueIndex("payments_gateway_ref_unique")
       .on(t.reference)
-      .where(sql`${t.reference} like 'pay\\_%'`),
+      .where(sql`${t.reference} like 'pay\\_%' or ${t.reference} like 'rfnd\\_%'`),
     check(
       "payments_refunds_negative",
       sql`(${t.kind} = 'refund' and ${t.amountPaise} < 0) or (${t.kind} <> 'refund' and ${t.amountPaise} > 0)`

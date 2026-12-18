@@ -493,6 +493,8 @@ export async function refundLatePayment(booking, { paymentId, amountPaise, why }
   });
   if (result.error || !result.refund?.id) return { reason: `The automatic refund failed (${result.error ?? "no refund id"}).` };
 
+  // The refund.processed webhook may have recorded this refund id first; the
+  // unique index then refuses the second row, which is the right outcome.
   const recorded = await recordPayment({
     bookingId: booking.id,
     amount: Number(amountPaise) / 100,
@@ -502,6 +504,9 @@ export async function refundLatePayment(booking, { paymentId, amountPaise, why }
     note: `${marker}: the batch filled before the payment arrived.`,
     actor: null,
     fromGateway: true,
+  }).catch((error) => {
+    if (error?.code === "23505" || error?.cause?.code === "23505") return { already: true };
+    throw error;
   });
   if (recorded.error) console.error(`[checkout] refund ${result.refund.id} sent but not recorded — ${recorded.error}`);
 

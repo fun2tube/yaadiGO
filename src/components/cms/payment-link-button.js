@@ -32,12 +32,16 @@ export default function PaymentLinkButton({ booking, outstanding, me }) {
     return String(first ? Math.min(booking.advance, outstanding) : outstanding ?? "");
   });
   const [link, setLink] = useState(null);
+  const [qr, setQr] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
   const router = useRouter();
 
   const existing = booking.paymentLinks ?? [];
+  const expired = existing.filter((l) => l.status === "expired").length;
+  const qrs = booking.paymentQrs ?? [];
+  const failed = booking.paymentAttempts ?? [];
 
   if (outstanding <= 0) {
     return (
@@ -47,7 +51,7 @@ export default function PaymentLinkButton({ booking, outstanding, me }) {
     );
   }
 
-  async function create() {
+  async function create(via = "link") {
     setBusy(true);
     setError(null);
     try {
@@ -57,6 +61,7 @@ export default function PaymentLinkButton({ booking, outstanding, me }) {
         body: JSON.stringify({
           bookingId: booking.id,
           amount: Number(amount) || undefined,
+          via,
         }),
       });
       const data = await response.json();
@@ -64,7 +69,8 @@ export default function PaymentLinkButton({ booking, outstanding, me }) {
         setError(data.message);
         return;
       }
-      setLink(data.link);
+      if (data.qr) setQr(data.qr);
+      else setLink(data.link);
       // The link is recorded on the booking, so the page should show it.
       router.refresh();
     } catch {
@@ -88,7 +94,7 @@ export default function PaymentLinkButton({ booking, outstanding, me }) {
         <WalletIcon size={16} /> Collect payment
       </h3>
 
-      {!link && (
+      {!link && !qr && (
         <>
           <label className="mt-3 block font-mono text-[10px] uppercase tracking-[0.1em] text-paper-text-faint">
             Amount to collect
@@ -110,6 +116,14 @@ export default function PaymentLinkButton({ booking, outstanding, me }) {
               className="shrink-0 rounded-xl bg-accent px-4 py-2.5 text-[13.5px] font-bold text-white disabled:opacity-50"
             >
               {busy ? "Creating…" : "Create link"}
+            </button>
+            <button
+              type="button"
+              onClick={() => create("qr")}
+              disabled={busy}
+              className="shrink-0 rounded-xl border border-paper-line-strong px-3 py-2.5 text-[13.5px] font-bold text-paper-text disabled:opacity-50"
+            >
+              QR
             </button>
           </div>
           <p className="mt-1.5 text-[11.5px] text-paper-text-faint">
@@ -175,6 +189,43 @@ export default function PaymentLinkButton({ booking, outstanding, me }) {
             it again.
           </p>
         </div>
+      )}
+
+      {qr && (
+        <div className="mt-3">
+          <p className="text-[12.5px] font-semibold text-good">
+            QR ready for {money(qr.amount)}. One scan, one payment.
+          </p>
+          {/* eslint-disable-next-line @next/next/no-img-element -- Razorpay-hosted image */}
+          <img src={qr.imageUrl} alt={`UPI QR for ${money(qr.amount)}`} className="mt-2 w-full max-w-[260px] rounded-xl border border-paper-line" />
+          <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+            {whatsappTo(booking.phone, `Scan this QR to pay ${money(qr.amount)} for ${booking.tripTitle ?? "your trip"}: ${qr.imageUrl}`) && (
+              <a
+                href={whatsappTo(booking.phone, `Scan this QR to pay ${money(qr.amount)} for ${booking.tripTitle ?? "your trip"}: ${qr.imageUrl}`)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-[13.5px] font-bold text-white"
+              >
+                <WhatsAppIcon size={15} /> Send on WhatsApp
+              </a>
+            )}
+          </div>
+          <p className="mt-2 text-[11.5px] leading-relaxed text-paper-text-faint">
+            The payment records itself when they scan and pay.
+          </p>
+        </div>
+      )}
+
+      {(expired > 0 || qrs.length > 0 || failed.length > 0) && (
+        <p className="mt-3 border-t border-paper-line pt-2.5 text-[11.5px] text-paper-text-faint">
+          {[
+            expired > 0 && `${expired} link${expired === 1 ? "" : "s"} expired, send a fresh one`,
+            qrs.length > 0 && `${qrs.length} QR${qrs.length === 1 ? "" : "s"} made`,
+            failed.length > 0 && `${failed.length} failed attempt${failed.length === 1 ? "" : "s"} (last: ${failed.at(-1).reason})`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
       )}
 
       {existing.length > 0 && (
