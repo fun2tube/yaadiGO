@@ -329,7 +329,7 @@ page_cache() {
   local hosts; hosts="$(printf '%s' "$HOSTS" | tr ',' ' ')"
   [ -n "$hosts" ] || { echo "page cache: no hosts, skipped"; return 0; }
 
-  if [ "${PAGE_CACHE:-1}" = 0 ]; then
+  if [ "${PAGE_CACHE:-0}" = 0 ]; then
     docker exec "$proxy" sh -c "rm -f $zone $(for h in $hosts; do printf '/etc/nginx/vhost.d/%s_location ' "$h"; done)"
     docker exec "$proxy" nginx -t >/dev/null 2>&1 && docker exec "$proxy" nginx -s reload
     echo "page cache: removed"; return 0
@@ -383,11 +383,6 @@ CONF
     docker exec "$proxy" sh -c 'ls -ld /var/cache/nginx/yaadigo; ps -o user= -C nginx 2>/dev/null | sort | uniq -c' || true
     for _ in 1 2; do curl -s -D - -o /dev/null "https://${first}/group-tours" | grep -iE '^(x-page-cache|content-length|transfer-encoding|x-accel|expires|vary):' | tr '\n' ' '; echo; done || true
     curl -sI "https://${first}/" | grep -iE '^(cache-control|vary|set-cookie|x-nextjs-cache|x-accel-buffering):' | sed -E 's/(set-cookie: [^=]*)=.*/\1=(hidden)/I' || true
-    docker ps --format '{{.Names}} {{.Ports}}' | grep -E ':(80|443|8080|8443)->' || true
-    docker exec rentals-caddy-1 sh -c 'cat /etc/caddy/Caddyfile' 2>/dev/null | grep -nE 'yaadigo|8080|8443|host\.docker|nginx|^[^[:space:]#]' | grep -vE 'password|token|secret|key' | head -40 || true
-    docker exec rentals-caddy-1 sh -c 'grep -l yaadigo /etc/caddy/sites/*.caddy /data/migrated/*.caddy 2>/dev/null' | while read -r f; do echo "-- $f"; docker exec rentals-caddy-1 cat "$f" | grep -vE 'password|token|secret|key|basicauth' | head -40; done || true
-    docker inspect rentals-caddy-1 --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{"\n"}}{{end}}' 2>/dev/null | grep -i caddy || true
-    docker exec "$proxy" sh -c 'cat /etc/nginx/conf.d/custom.conf' | grep -vE 'ssl_|certificate|password|secret' | head -12 || true
     docker exec "$proxy" nginx -T 2>/dev/null | grep -nE 'server_name .*yaadigo|listen ' | cut -c1-100 | head -40 || true
     docker exec "$proxy" nginx -T 2>/dev/null | grep -nE 'proxy_buffering|proxy_cache |yaadigo.com_location|proxy_max_temp_file_size|^# configuration file' | cut -c1-120 | head -30 || true
     docker exec "$proxy" sh -c 'awk "/server_name yaadigo.com/,/^}/" /etc/nginx/conf.d/default.conf | grep -vE "ssl_|certificate" | head -40' || true

@@ -36,4 +36,6 @@ COPY --from=builder --chown=node:node /app ./
 RUN mkdir -p uploads && chown node:node uploads
 USER node
 EXPOSE 3000
-CMD ["node_modules/.bin/next", "start", "-H", "0.0.0.0", "-p", "3000"]
+# Next listens inside on 3001; the 10-second page cache (scripts/page-cache.mjs)
+# answers on 3000. PAGE_CACHE=0 in the env turns storing off.
+CMD ["node", "scripts/serve.mjs"]
