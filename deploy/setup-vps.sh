@@ -152,8 +152,10 @@ inspect() {
   app_install_check
   trip_save_check
   payments_check
-  ai_check
-  disk_report
+  if [ "${RUN_AICHECK:-0}" = 1 ]; then ai_check; fi
+  if [ "${RUN_DISK:-0}" = 1 ]; then disk_report; fi
+  site_status
+  cleanup_plan
   server_health
   if [ "$RUN_LOADTEST" = 1 ]; then load_test; fi
 }
@@ -818,6 +820,99 @@ schedule() {
 EOF
   chmod 644 /etc/cron.d/yaadigo-backup
   cat /etc/cron.d/yaadigo-backup
+}
+
+# ---------------------------------------------------------------------------
+# Docker cleanup (Dec 18, Pankaj's yes): only build cache and old versions of
+# images whose app still runs a newer one. Never: volumes, containers, any
+# image a container uses (running or stopped), any image named in a compose
+# file, the newest unused version of each app (rollback), dangling images,
+# and nothing at all that belongs to Indian Mountain Rovers or the shared
+# travel sites (his words: "dont delete anything for indianmountainrovers.com").
+# Prints host names, status codes, image names and sizes only. Never config.
+# ---------------------------------------------------------------------------
+PROTECT_RE='rover|mountain|imr|travel|holiday|hp-|be-yaadigo|wordpress|wp_|mysql|mongo|postgres|redis|caddy|nginx'
+
+site_hosts() {
+  { docker exec rentals-caddy-1 sh -c 'cat /etc/caddy/Caddyfile /etc/caddy/sites/*.caddy /data/migrated/*.caddy 2>/dev/null' 2>/dev/null \
+      | grep -E '^[^#[:space:]][^{]*\{' | sed 's/{.*//' | tr ', ' '\n\n' ; } \
+    | sed 's#^https\?://##; s#:.*##' | grep -E '^[a-z0-9.-]+\.[a-z]{2,}$' | grep -v '^\*' | sort -u
+}
+
+site_status() {
+  log "Sites (host  status  seconds)"
+  local h
+  for h in $(site_hosts); do
+    printf '%-40s %s\n' "$h" "$(curl -s -o /dev/null -m 20 -w '%{http_code} %{time_total}' --resolve "$h:443:127.0.0.1" "https://$h/" || echo 'fail')"
+  done
+  log "Containers up: $(docker ps -q | wc -l), stopped: $(docker ps -aq -f status=exited | wc -l)"
+  docker ps -a --format '{{.Names}}\t{{.Status}}' | sort
+}
+
+# Image ids that must stay: used by any container, named in a compose file,
+# or matching the protected names.
+cleanup_keep_ids() {
+  docker ps -aq | xargs -r docker inspect --format '{{.Image}}' | sed 's/^sha256://' | cut -c1-12
+  local ref
+  for ref in $(grep -rhoE '^\s*image:\s*\S+' /opt /root /home /srv 2>/dev/null --include='*.yml' --include='*.yaml' | awk '{print $2}' | tr -d '"'"'" | sort -u); do
+    docker image inspect --format '{{.Id}}' "$ref" 2>/dev/null | sed 's/^sha256://' | cut -c1-12
+  done
+  docker images --format '{{.ID}} {{.Repository}}:{{.Tag}}' | grep -iE "$PROTECT_RE" | awk '{print $1}'
+  # Images whose labels point at a protected compose project.
+  docker images -q | sort -u | while read -r id; do
+    docker image inspect --format '{{json .Config.Labels}}' "$id" 2>/dev/null | grep -qiE "$PROTECT_RE" && echo "$id"
+  done
+}
+
+# Prints "id repo:tag size" for every image cleanup would remove.
+cleanup_candidates() {
+  local keep; keep="$(cleanup_keep_ids | sort -u)"
+  # Repositories with at least one image in use by a container.
+  local used_repos
+  used_repos="$(docker ps -a --format '{{.Image}}' | sed 's/:[^:/]*$//' | sort -u)"
+  docker images --format '{{.ID}} {{.Repository}} {{.Tag}} {{.Size}} {{.CreatedAt}}' \
+    | grep -v ' <none> <none> ' | sort -k5,6r \
+    | awk -v keep="$keep" -v used="$used_repos" '
+        BEGIN { n=split(keep,k,"\n"); for(i=1;i<=n;i++) K[k[i]]=1; m=split(used,u,"\n"); for(i=1;i<=m;i++) U[u[i]]=1 }
+        { id=$1; repo=$2; tag=$3; size=$4
+          if (id in K) next
+          if (!(repo in U)) next          # app not running: unclear, keep
+          if (!(repo in SEEN)) { SEEN[repo]=1; next }   # newest unused version: keep for rollback
+          if (id in DONE) next; DONE[id]=1
+          print id, repo ":" tag, size }'
+}
+
+cleanup_plan() {
+  log "Disk now"; df -BG / | tail -1
+  docker system df
+  log "Old image versions that cleanup would remove"
+  local c; c="$(cleanup_candidates)"
+  if [ -n "$c" ]; then echo "$c"; else echo "(none)"; fi
+  echo "count: $(printf '%s' "$c" | grep -c . || true)"
+  log "Build cache older than 7 days that cleanup would remove"
+  docker buildx du --filter until=168h 2>/dev/null | tail -2 || true
+}
+
+DOCKER_CLEANUP_ONCE=""
+docker_cleanup_once() {
+  [ -n "$DOCKER_CLEANUP_ONCE" ] || return 0
+  local marker="/root/docker-cleanup-$DOCKER_CLEANUP_ONCE"
+  [ -e "$marker" ] && { echo "Docker cleanup already done ($DOCKER_CLEANUP_ONCE)."; return 0; }
+  site_status > /tmp/sites-before.txt; cat /tmp/sites-before.txt
+  log "Disk before"; df -BG / | tail -1
+  local id
+  for id in $(cleanup_candidates | awk '{print $1}'); do
+    docker rmi "$id" >/dev/null 2>&1 && echo "removed $id" || echo "kept $id (in use or shared)"
+  done
+  log "Build cache older than 7 days"
+  docker buildx prune -f --filter until=168h 2>&1 | tail -1
+  log "Disk after"; df -BG / | tail -1
+  docker system df
+  sleep 5
+  site_status > /tmp/sites-after.txt; cat /tmp/sites-after.txt
+  log "Sites whose status changed"
+  diff <(awk '{print $1, $2}' /tmp/sites-before.txt) <(awk '{print $1, $2}' /tmp/sites-after.txt) || true
+  date -u > "$marker"
 }
 
 case "${1:-}" in
