@@ -49,8 +49,8 @@
   },
   "drop": {
     "point": "Dehradun",
-    "time": "11:00 AM to 12:00 PM (as given by YaadiGo)",
-    "note": "Day 5 has the descent to Sankri and then a ~10 hour drive, so a late-morning drop in Dehradun falls on Day 6 (Wednesday) unless the itinerary changes - to confirm"
+    "time": "11:00 AM to 12:00 PM",
+    "note": "Confirmed by YaadiGo, 2026-12-18. With the Day 5 descent and ~10 hr drive, this is the morning after Day 5"
   },
   "itinerary": [
     {
@@ -186,6 +186,20 @@
     "included": "Basic trekking gear is included: tents, sleeping bags, ropes, gaiters, crampons / microspikes",
     "extra": "Any further gear travellers rent themselves from local shops; YaadiGo does not rent it out"
   },
+  "medicalDeclaration": {
+    "required": true,
+    "doctorCertificate": false,
+    "how": "Signed online by each traveller before departure, through a link YaadiGo sends after booking",
+    "link": null,
+    "fields": [
+      "Full name, age, phone, emergency contact name and phone",
+      "Booking reference and departure date",
+      "Yes / no with details: heart condition, high or low blood pressure, asthma or breathing problems, diabetes, epilepsy, recent surgery or injury, pregnancy, past altitude sickness, regular medication, allergies",
+      "Statement that the traveller is fit for a moderate trek to 3,810 m, has disclosed all conditions truthfully, and accepts the trek leader's decisions on safety",
+      "Parent or guardian also signs for travellers under 18",
+      "Typed full name as signature, date and time; record kept by YaadiGo"
+    ]
+  },
   "termsAndConditions": {
     "status": "draft - written by YaadiGo from industry practice; review before publishing",
     "sections": [
@@ -218,7 +232,7 @@
         "points": [
           "Minimum age is 10. Travellers under 18 must be accompanied by a parent or guardian.",
           "This is a moderate high-altitude trek, reaching 3,810 m. You must be reasonably fit, and should be able to walk 5 km in about 40 minutes before the trek.",
-          "Every traveller signs a fitness and medical declaration before the trek and must disclose any condition such as heart disease, high blood pressure, asthma, diabetes, recent surgery or pregnancy. YaadiGo may ask for a doctor's certificate.",
+          "Every traveller signs YaadiGo's online fitness and medical declaration before departure, using the link sent after booking, and must disclose any condition such as heart disease, high blood pressure, asthma, diabetes, recent surgery or pregnancy. No doctor's certificate is needed. Travellers who have not signed cannot start the trek.",
           "The trek leader may stop a traveller from going higher if they show signs of altitude sickness, illness or injury, or cannot keep a safe pace. They are then escorted down, and the cost of the escort, extra stay or transport is the traveller's.",
           "Medical treatment, evacuation and hospital costs are the traveller's. Travel insurance that covers high-altitude trekking is strongly recommended and is not included."
         ]
@@ -249,22 +263,19 @@
       {
         "heading": "Photos",
         "points": [
-          "YaadiGo may use group photos and videos from the trek on its website and social media. Tell your trek leader if you do not want to appear."
+          "YaadiGo uses photos and videos taken on the trip on its website and social media. Tell your trek leader if you do not want to appear."
         ]
       },
       {
         "heading": "Agreement",
         "points": [
           "Paying the booking amount means you accept these terms.",
-          "Disputes are subject to the courts of [YaadiGo's registered city - to fill in]."
+          "Disputes are subject to the exclusive jurisdiction of the courts in Delhi."
         ]
       }
     ],
     "decisionsForYaadiGo": [
-      "What happens if YaadiGo cancels a departure (drafted: move to another Friday or refund the booking amount)",
-      "Whether a doctor's certificate is required, or only the signed self-declaration",
-      "Whether YaadiGo uses travellers' photos by default (drafted: yes, with opt-out)",
-      "Jurisdiction city for disputes"
+      "What happens if YaadiGo cancels a departure (drafted: move to another Friday or refund the booking amount)"
     ],
     "researchSources": [
       "https://indiahikes.com/blog/cancellation-policy",
@@ -410,8 +421,8 @@
     ]
   },
   "missing": [
-    "Drop time: 11 AM-12 PM in Dehradun does not fit Day 5 (descent plus ~10 hr drive) - is the drop on Day 6, or does the itinerary change?",
-    "Terms and conditions: four decisions listed under termsAndConditions.decisionsForYaadiGo",
+    "Terms and conditions: what happens if YaadiGo cancels a departure (see termsAndConditions.decisionsForYaadiGo)",
+    "Online medical declaration signing link - not built yet (medicalDeclaration.link is empty)",
     "Per-day trek distances are researched estimates, not measured by YaadiGo",
     "Travel from the traveller's city to Dehradun is not covered - say so on the page"
   ]
