@@ -258,3 +258,37 @@ export function methodFromRazorpay(method) {
       return "Payment link";
   }
 }
+
+/**
+ * Are payments wired up? For the deploy check, so it answers in counts and
+ * words, never a key: where the keys come from, test or live, whether
+ * Razorpay accepts them (a read-only list of one order — nothing is created
+ * and nobody is charged) and whether a webhook secret is set.
+ */
+export async function razorpayHealth() {
+  const fromEnv = razorpayEnvConfigured();
+  const creds = await credentials();
+  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || (await savedSecret("razorpayWebhookSecret"));
+  const out = {
+    keysFrom: creds ? (fromEnv ? "server environment" : "admin settings") : "none",
+    mode: creds ? (String(creds.keyId).startsWith("rzp_live_") ? "live" : String(creds.keyId).startsWith("rzp_test_") ? "test" : "unknown") : null,
+    webhookSecretFrom: webhookSecret ? (process.env.RAZORPAY_WEBHOOK_SECRET ? "server environment" : "admin settings") : "none",
+    keysAccepted: null,
+  };
+  if (creds) {
+    try {
+      await call(creds, "/orders?count=1", { method: "GET" });
+      out.keysAccepted = true;
+    } catch (error) {
+      out.keysAccepted = false;
+      out.keysProblem = String(error?.message ?? error).slice(0, 120);
+    }
+  }
+  return out;
+}
+
+/** Sign a body as Razorpay would, for the webhook self-test. Null without a secret. */
+export async function signForSelfTest(rawBody) {
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET || (await savedSecret("razorpayWebhookSecret"));
+  return secret ? crypto.createHmac("sha256", secret).update(rawBody).digest("hex") : null;
+}

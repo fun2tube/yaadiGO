@@ -151,6 +151,18 @@ inspect() {
   leads_report
   app_install_check
   trip_save_check
+  payments_check
+}
+
+# Payments wiring: key source, test or live, whether Razorpay accepts the keys
+# (read-only) and a signed webhook self-test. The route answers without keys.
+payments_check() {
+  log "Payments check"
+  docker exec yaadigo-app node -e '
+    fetch("http://127.0.0.1:3000/api/cron/payments-check", { headers: { authorization: "Bearer " + process.env.CRON_SECRET } })
+      .then(async (r) => console.log(r.status, await r.text()))
+      .catch((e) => console.log("payments check failed:", e.message));
+  ' || true
 }
 
 # Why did a trip save or publish fail? Status codes of the editor's requests
