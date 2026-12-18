@@ -237,7 +237,18 @@ function fromDb(collection: Collection, row: Record<string, unknown> | undefined
   const out: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(row)) {
-    out[key] = value instanceof Date ? value.toISOString() : value;
+    // A bigint column Postgres computes (trips.fromPricePaise) came back as a
+    // BigInt, which JSON cannot hold: publishing a trip saved it and then
+    // failed to answer the editor (found 2026-12-18). Plain numbers are safe
+    // up to 2^53 paise.
+    out[key] =
+      value instanceof Date
+        ? value.toISOString()
+        : typeof value === "bigint"
+          ? Number.isSafeInteger(Number(value))
+            ? Number(value)
+            : value.toString()
+          : value;
   }
 
   for (const [appField, dbField] of Object.entries(spec.money)) {

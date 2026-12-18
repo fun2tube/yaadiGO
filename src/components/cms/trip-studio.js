@@ -456,15 +456,20 @@ export default function TripStudio({ trip, departureTrip, photos, redirectOption
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, slug: trip.slug, ...extra }),
       });
-      const data = await response.json();
-      if (!response.ok) {
-        setNotice({ kind: "error", message: data.message });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data) {
+        setNotice({
+          kind: "error",
+          message:
+            data?.message ??
+            `The server answered ${response.status}. Reload the trip to see what was saved before trying again.`,
+        });
         return null;
       }
       if (okMessage) setNotice({ kind: "ok", message: okMessage });
       return data;
     } catch {
-      setNotice({ kind: "error", message: "Couldn't reach the server. Nothing was changed." });
+      setNotice({ kind: "error", message: "Couldn't reach the server. Check the connection and try again." });
       return null;
     } finally {
       setBusy(null);

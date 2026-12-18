@@ -150,6 +150,30 @@ inspect() {
   ss -ltn | awk 'NR==1 || /:5433 /'
   leads_report
   app_install_check
+  trip_save_check
+}
+
+# Why did a trip save or publish fail? Status codes of the editor's requests
+# (no client addresses), the trip's state, and the app's recent error lines
+# with long numbers and email addresses masked. Public log: nothing private.
+trip_save_check() {
+  log "Trip editor requests, last 6 hours (time, method, status, bytes)"
+  docker logs --since 6h nginx-proxy 2>&1 | grep 'trips/manage' \
+    | sed -n -E 's/^.*\[([^]]+)\] "([A-Z]+) ([^ ?"]+)[^"]*" ([0-9]{3}) ([0-9]+).*/\1 \2 \3 \4 \5/p' | tail -40 || true
+  log "Kedarkantha trip state"
+  db_sql -At -F ' ' -c "
+    select slug, status, version, (draft is not null) as has_draft, (live is not null) as has_live,
+           coalesce(draft->'captain'->>'name', '') <> '' as draft_has_captain_name,
+           coalesce(draft->'captain'->>'photoUrl', '') <> '' as draft_has_captain_photo,
+           left(coalesce(draft->'captain'->>'photoUrl', ''), 12) as photo_url_start,
+           jsonb_array_length(coalesce(draft->'pickups', live->'pickups', '[]'::jsonb)) as pickups,
+           pg_column_size(draft) as draft_bytes, updated_at
+    from trips where slug like 'kedarkantha%'" || true
+  db_sql -At -F ' ' -c "select key, status, published_at from trip_versions where trip_slug like 'kedarkantha%' order by version" || true
+  log "App errors, last 6 hours (masked, first 160 characters)"
+  docker logs --since 6h yaadigo-app 2>&1 \
+    | grep -E -A4 '⨯|Error|error|Unhandled|FATAL|413|Payload' \
+    | sed -E 's/[[:alnum:]._%+-]+@[[:alnum:].-]+/<email>/g; s/[0-9]{6,}/<n>/g' | cut -c1-160 | tail -80 || true
 }
 
 # Can a phone install the apps? Headers of the manifests, icons and service
