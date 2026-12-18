@@ -152,6 +152,7 @@ inspect() {
   app_install_check
   trip_save_check
   payments_check
+  ai_check
   server_health
   [ "$RUN_LOADTEST" = 1 ] && load_test
 }
@@ -162,6 +163,40 @@ inspect() {
 # the site does for visitors arriving from outside. Stops a page early when
 # errors pass 1% or p97.5 passes 5 s. Writes nothing.
 RUN_LOADTEST=0
+ai_check() {
+  log "AI settings (names only)"
+  docker exec yaadigo-app node -e '
+    const e = process.env;
+    console.log("provider:", e.AI_PROVIDER || "(default)", "| model:", e.AI_MODEL || "(preset default)",
+      "| gemini key set:", Boolean(e.GEMINI_API_KEY || e.GOOGLE_API_KEY),
+      "| fallback models:", e.AI_FALLBACK_MODELS || "(none)",
+      "| thinking visitor/admin:", e.GEMINI_THINKING_BUDGET ?? "(0)", "/", e.GEMINI_ADMIN_THINKING_BUDGET ?? "(-1)");
+  ' || true
+  log "AI messages in the app log, last 48 hours (masked, counts then last 12)"
+  docker logs --since 48h yaadigo-app 2>&1 | grep -E '\[ai\]|RESOURCE_EXHAUSTED|UNAVAILABLE|quota|429|planner' \
+    | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/(email)/g; s/[0-9]{8,}/(n)/g; s/AIza[0-9A-Za-z_-]+/(key)/g' \
+    | cut -c1-180 > /tmp/yd-ai.log || true
+  echo "lines: $(wc -l < /tmp/yd-ai.log)"
+  sed -E 's/^.{0,25}//; s/[0-9]+/#/g' /tmp/yd-ai.log | cut -c1-70 | sort | uniq -c | sort -rn | head -8
+  tail -12 /tmp/yd-ai.log; rm -f /tmp/yd-ai.log
+  log "Build my itinerary: one live test (3 days, Manali)"
+  docker exec yaadigo-app node -e '
+    const t0 = Date.now();
+    fetch("http://127.0.0.1:3000/api/plan/generate", { method: "POST",
+      headers: { "content-type": "application/json", "x-real-ip": "10.255.0.9" },
+      body: JSON.stringify({ destination: "Manali", durationDays: 3, month: "", travellers: 2, travelWith: "couple",
+        budget: "comfortable", pace: "balanced", interests: ["Adventure"], notes: "" }) })
+    .then(async (r) => {
+      console.log("status", r.status, "type", r.headers.get("content-type"));
+      const text = await r.text();
+      const events = {}; let last = "";
+      for (const m of text.matchAll(/^event: (\S+)\ndata: (.*)$/gm)) { events[m[1]] = (events[m[1]] || 0) + 1; last = m[1] + " " + m[2].slice(0, 220); }
+      console.log("seconds", Math.round((Date.now() - t0) / 1000), "events", JSON.stringify(events));
+      console.log("last:", last || text.slice(0, 220));
+    }).catch((e) => console.log("failed:", e.message));
+  ' || true
+}
+
 load_test() {
   log "Load test (GET only, 15 s per level)"
   local page c out
