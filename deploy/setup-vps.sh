@@ -363,7 +363,7 @@ leads_report() {
 KEEP_LEADS=""
 # The workflow's stage list can't be changed from here, so the one-off purge
 # runs inside the next "app" deploy when this is set, once (marker file).
-PURGE_LEADS_ONCE=""
+PURGE_LEADS_ONCE="2026-12-18"
 PURGE_MARKER="/root/yaadigo-leads-purged"
 
 purge_leads_once() {
