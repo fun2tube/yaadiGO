@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LazyMotion,
   domMax,
@@ -191,9 +191,7 @@ export default function Planner({ initialTrip }) {
             <span className="flex h-8 w-8 animate-pulse items-center justify-center rounded-full bg-accent/15 text-accent-deep">
               <SparkleIcon size={16} />
             </span>
-            <p className="text-[14.5px] font-semibold text-paper-text">
-              Reading the map, checking the season…
-            </p>
+            <WaitingNote />
           </div>
         )}
 
@@ -308,6 +306,45 @@ export default function Planner({ initialTrip }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * What the visitor reads while the plan hasn't started arriving.
+ *
+ * On Gemini's free tier the first words can take anything from 2 seconds to
+ * 2 minutes (measured on the live site, Dec 18). Once they start, each day
+ * follows in about a second and a half. A fixed line that never changes for
+ * two minutes reads as broken, so people left. This says how long it can take
+ * and keeps a second hand moving.
+ */
+function WaitingNote() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const id = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const line =
+    seconds < 12
+      ? "Reading the map, checking the season…"
+      : seconds < 40
+        ? "Still writing. Plans usually start showing within a minute."
+        : "Busier than usual, so this one is taking longer. Keep this page open: it can take up to 2 minutes, and each day appears as soon as it's written.";
+
+  return (
+    <div className="flex flex-col gap-0.5" aria-live="polite">
+      <p className="text-[14.5px] font-semibold text-paper-text">{line}</p>
+      {seconds >= 5 && (
+        <p className="font-mono text-[11px] text-paper-text-faint">{seconds}s</p>
+      )}
+      {seconds >= 40 && (
+        <p className="text-[12.5px] text-paper-text-muted">
+          In a hurry? Tap the WhatsApp button and our team will plan it with you.
+        </p>
+      )}
     </div>
   );
 }
