@@ -12,7 +12,8 @@
     "menuPdf": "FOOD MENU - KEDARKANTHA BMH_.pdf",
     "extractedOn": "2026-12-18",
     "method": "Facts taken from the brochure; itinerary text rewritten in YaadiGo's words, prices as printed, nothing estimated",
-    "brochureBranding": "BookMyHikes (bookmyhikes.com) and globaleventstravels.com - not YaadiGo"
+    "brochureBranding": "BookMyHikes (bookmyhikes.com) and globaleventstravels.com - not YaadiGo",
+    "rights": "Confirmed by YaadiGo on 2026-12-18: same trip, and the trip content and photos are YaadiGo's to use"
   },
   "name": "Kedarkantha Trek",
   "destination": "Kedarkantha Peak via Sankri, Juda-ka-Talab and Hargaon (Uttarkashi, Uttarakhand)",
@@ -299,12 +300,11 @@
       },
       {
         "original": "WhatsApp Image 2026-12-08 at 16.35.06.jpeg",
-        "reason": "Sankri guesthouse with a 'BookMyHikes Homestay' sign - another brand's signage"
+        "reason": "Sankri guesthouse; usable, but its sign reads 'BookMyHikes Homestay', so kept off the YaadiGo page"
       }
     ]
   },
   "missing": [
-    "The brochure is BookMyHikes / globaleventstravels.com material, not YaadiGo's. Confirm YaadiGo may use its content and photos, and who runs the ground operation (the Sankri stay in the photos is a BookMyHikes homestay)",
     "Departure dates or days (none in the PDF; every Friday used as the default)",
     "Exact pickup point and time in Dehradun",
     "Exact drop point and arrival time in Dehradun on Day 5",
