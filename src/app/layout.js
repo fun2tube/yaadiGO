@@ -10,7 +10,7 @@ import { describeStorage } from "@/lib/cms/store";
 import TrackingTags from "@/components/tracking-tags";
 import { ExitNudge } from "@/components/site/nudges";
 import { siteCoupons } from "@/lib/offers";
-import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME, OFFICES } from "@/lib/site";
+import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME, OFFICES, GOOGLE_PROFILE_URL } from "@/lib/site";
 import { getSiteSettings } from "@/lib/cms/site-settings";
 import { contactFrom, socialLinks } from "@/lib/site-settings-shared";
 
@@ -135,7 +135,8 @@ function organizationSchema(settings) {
     foundingDate: "2018",
     priceRange: "₹₹",
     areaServed: "IN",
-    sameAs: socialLinks(settings).map((s) => s.url),
+    sameAs: [GOOGLE_PROFILE_URL, ...socialLinks(settings).map((s) => s.url)],
+    hasMap: GOOGLE_PROFILE_URL,
   };
 }
 

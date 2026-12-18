@@ -3,7 +3,7 @@ import { getNavigation } from "@/lib/cms/navigation";
 import { getTrips } from "@/lib/cms/catalogue";
 import { getSiteSettings } from "@/lib/cms/site-settings";
 import { addressLines, contactFrom, socialLinks } from "@/lib/site-settings-shared";
-import { HOURS, HOURS_LABEL, OFFICES, officeLines } from "@/lib/site";
+import { GOOGLE_PROFILE_URL, HOURS, HOURS_LABEL, OFFICES, officeLines } from "@/lib/site";
 import { ORG_LEGAL_NAME } from "@/lib/site";
 import { ChevronIcon, SparkleIcon, WhatsAppIcon, ChatIcon } from "./icons";
 import { SocialLinks } from "./social-icons";
@@ -146,6 +146,9 @@ export default async function SiteFooter() {
                   </address>
                 );
               })}
+              <a href={GOOGLE_PROFILE_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>
+                Google reviews and map
+              </a>
             </div>
           </div>
         </div>

@@ -51,6 +51,13 @@ export const ADDRESS = {
   country: "IN",
 };
 
+// The verified Google Business Profile (registered office, Nehru Place), by
+// its permanent Maps id. Linked from the footer and from the organisation
+// schema (sameAs, hasMap) so search engines read the site and the listing as
+// one business. Its star rating is NOT put in schema: Google does not allow a
+// business to mark up its Google reviews as its own rating.
+export const GOOGLE_PROFILE_URL = "https://maps.google.com/?cid=8304654460309265499";
+
 // Both offices, shown in the footer, on Contact and About, in llms.txt and in
 // the Organization schema. The team works from Kalkaji day to day.
 export const OFFICES = [
