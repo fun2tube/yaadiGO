@@ -169,6 +169,10 @@ const TABLES = {
   pushSubscriptions: { table: schema.documents, money: {}, dates: [], document: true, keyField: "subKey" },
   // When each partner agent last opened their bell (lib/partners/inbox.js).
   partnerInbox: { table: schema.documents, money: {}, dates: [], document: true, keyField: "agentId" },
+  // Staff attendance (lib/crm/attendance.js): one row per person per IST day.
+  attendance: { table: schema.documents, money: {}, dates: [], document: true, keyField: "dayKey" },
+  // Working hours, office pin and the incentive rule (one row, key "rules").
+  staffRules: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },
 } as const;
 
 export type Collection = keyof typeof TABLES;
