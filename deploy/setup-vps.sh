@@ -154,7 +154,7 @@ inspect() {
   payments_check
   ai_check
   server_health
-  [ "$RUN_LOADTEST" = 1 ] && load_test
+  if [ "$RUN_LOADTEST" = 1 ]; then load_test; fi
 }
 
 # Measured load on the public pages, from this server, read-only GETs through
@@ -179,21 +179,23 @@ ai_check() {
   echo "lines: $(wc -l < /tmp/yd-ai.log)"
   sed -E 's/^.{0,25}//; s/[0-9]+/#/g' /tmp/yd-ai.log | cut -c1-70 | sort | uniq -c | sort -rn | head -8
   tail -12 /tmp/yd-ai.log; rm -f /tmp/yd-ai.log
-  log "Build my itinerary: one live test (3 days, Manali)"
+  log "Build my itinerary: one live test through the public address (3 days, Manali)"
   docker exec yaadigo-app node -e '
-    const t0 = Date.now();
-    fetch("http://127.0.0.1:3000/api/plan/generate", { method: "POST",
-      headers: { "content-type": "application/json", "x-real-ip": "10.255.0.9" },
+    const t0 = Date.now(); const at = () => ((Date.now() - t0) / 1000).toFixed(1) + "s";
+    fetch("https://yaadigo.com/api/plan/generate", { method: "POST",
+      headers: { "content-type": "application/json" },
       body: JSON.stringify({ destination: "Manali", durationDays: 3, month: "", travellers: 2, travelWith: "couple",
         budget: "comfortable", pace: "balanced", interests: ["Adventure"], notes: "" }) })
     .then(async (r) => {
-      console.log("status", r.status, "type", r.headers.get("content-type"));
-      const text = await r.text();
-      const events = {}; let last = "";
-      for (const m of text.matchAll(/^event: (\S+)\ndata: (.*)$/gm)) { events[m[1]] = (events[m[1]] || 0) + 1; last = m[1] + " " + m[2].slice(0, 220); }
-      console.log("seconds", Math.round((Date.now() - t0) / 1000), "events", JSON.stringify(events));
-      console.log("last:", last || text.slice(0, 220));
-    }).catch((e) => console.log("failed:", e.message));
+      console.log("status", r.status, "type", r.headers.get("content-type"), "encoding", r.headers.get("content-encoding"), "after", at());
+      const dec = new TextDecoder(); let buf = ""; const seen = [];
+      for await (const chunk of r.body) {
+        buf += dec.decode(chunk, { stream: true });
+        for (const m of buf.matchAll(/^event: (\S+)$/gm)) seen.push(m[1] + "@" + at());
+        buf = buf.slice(buf.lastIndexOf("\n\n") + 1);
+      }
+      console.log("events:", seen.join(" "));
+    }).catch((e) => console.log("failed:", e.message, "after", at()));
   ' || true
 }
 
