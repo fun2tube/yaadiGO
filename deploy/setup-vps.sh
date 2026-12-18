@@ -385,6 +385,7 @@ CONF
     curl -sI "https://${first}/" | grep -iE '^(cache-control|vary|set-cookie|x-nextjs-cache|x-accel-buffering):' | sed -E 's/(set-cookie: [^=]*)=.*/\1=(hidden)/I' || true
     docker ps --format '{{.Names}} {{.Ports}}' | grep -E ':(80|443|8080|8443)->' || true
     docker exec rentals-caddy-1 sh -c 'cat /etc/caddy/Caddyfile' 2>/dev/null | grep -nE 'yaadigo|8080|8443|host\.docker|nginx|^[^[:space:]#]' | grep -vE 'password|token|secret|key' | head -40 || true
+    docker exec rentals-caddy-1 sh -c 'grep -l yaadigo /etc/caddy/sites/*.caddy /data/migrated/*.caddy 2>/dev/null' | while read -r f; do echo "-- $f"; docker exec rentals-caddy-1 cat "$f" | grep -vE 'password|token|secret|key|basicauth' | head -40; done || true
     docker inspect rentals-caddy-1 --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{"\n"}}{{end}}' 2>/dev/null | grep -i caddy || true
     docker exec "$proxy" sh -c 'cat /etc/nginx/conf.d/custom.conf' | grep -vE 'ssl_|certificate|password|secret' | head -12 || true
     docker exec "$proxy" nginx -T 2>/dev/null | grep -nE 'server_name .*yaadigo|listen ' | cut -c1-100 | head -40 || true
