@@ -154,6 +154,7 @@ inspect() {
   payments_check
   if [ "${RUN_AICHECK:-0}" = 1 ]; then ai_check; fi
   if [ "${RUN_DISK:-0}" = 1 ]; then disk_report; fi
+  quote_reminder_check
   if [ -n "$DOCKER_CLEANUP_ONCE" ] && [ ! -e "/root/docker-cleanup-$DOCKER_CLEANUP_ONCE" ]; then
     docker_cleanup_once
   else
@@ -895,6 +896,23 @@ cleanup_plan() {
   echo "count: $(printf '%s' "$c" | grep -c . || true)"
   log "Build cache older than 7 days that cleanup would remove"
   docker buildx du --filter until=168h 2>/dev/null | tail -2 || true
+}
+
+# Quote reminder check (counts only, never names or contacts).
+quote_reminder_check() {
+  log "Quote reminders (counts only)"
+  db_sql -At -F ' | ' -c "
+    select 'sent quotations', count(*)::text from quotations where status = 'sent'
+    union all select 'reminder events, last 7 days', count(*)::text from events where type = 'quotation.reminder' and at > now() - interval '7 days'
+    union all select 'reminder events, last 24 hours', count(*)::text from events where type = 'quotation.reminder' and at > now() - interval '24 hours'
+    union all select 'reminder events, last 2 hours', count(*)::text from events where type = 'quotation.reminder' and at > now() - interval '2 hours'
+    union all select 'quotations reminded (7 days)', count(distinct quotation_id)::text from events where type = 'quotation.reminder' and at > now() - interval '7 days'
+    union all select 'leads reminded (7 days)', count(distinct lead_id)::text from events where type = 'quotation.reminder' and at > now() - interval '7 days'
+    union all select 'most reminders on one quotation (7 days)', coalesce(max(c), 0)::text from (select count(*) c from events where type = 'quotation.reminder' and at > now() - interval '7 days' group by quotation_id) x
+    union all select 'first reminder event', coalesce(min(at)::text, '-') from events where type = 'quotation.reminder'
+    union all select 'quotations now at 2 reminders', count(*)::text from quotations where jsonb_array_length(reminders) >= 2
+    union all select 'cold-alert events, last 24 hours', count(*)::text from events where type = 'quotation.cold' and at > now() - interval '24 hours'
+  " 2>&1 || true
 }
 
 DOCKER_CLEANUP_ONCE="2026-12-18-old-rentals-images"

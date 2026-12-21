@@ -31,7 +31,24 @@ const DAY = 86400000;
  * desperate; two days reads as attentive. Ten days is where a quotation stops
  * being live — but see the note on `cold` below.
  */
-export const LADDER = { firstChase: 2, secondChase: 5, cold: 10 };
+export const LADDER = { firstChase: 2, secondChase: 3, cold: 10 };
+
+/** Never more than this many reminders per quotation, ever. */
+export const MAX_REMINDERS = 2;
+
+/**
+ * Which reminder to send now, or null.
+ *
+ * At most MAX_REMINDERS in total, never two within a day of each other, and
+ * none before the quotation is LADDER.firstChase days old.
+ */
+export function nextReminderStep(reminders = [], ageDays, now = Date.now()) {
+  if (ageDays == null || ageDays < LADDER.firstChase) return null;
+  if (reminders.length >= MAX_REMINDERS) return null;
+  const last = reminders[reminders.length - 1];
+  if (last?.at && now - new Date(last.at).getTime() < DAY) return null;
+  return reminders.length + 1;
+}
 
 export function quoteAge(quotation, now = Date.now()) {
   if (!quotation.sentAt) return null;
@@ -146,16 +163,10 @@ export async function runFollowUps({ now = Date.now() } = {}) {
 
     // --- Nudges ----------------------------------------------------------
     //
-    // Driven by how OLD the quotation is, not by the exact rung it is on. The
-    // first version matched state to step, so a quotation that jumped from
-    // fresh to cold — because the cron was off for a fortnight, or the secret
-    // was unset — went cold having never been chased once. The customer got
-    // nothing at all, which is the precise failure this feature exists to
-    // prevent.
-    //
-    // Now: send the next reminder the age has earned, catching up if needed.
-    const earned = chase.age >= LADDER.secondChase ? 2 : chase.age >= LADDER.firstChase ? 1 : 0;
-    const step = earned > reminders.length ? reminders.length + 1 : null;
+    // Pankaj's rule (Dec 21): at most one reminder a day, and only for two
+    // days. So reminder 1 on day 2, reminder 2 a day later at the earliest,
+    // then nothing. The decision is in nextReminderStep() so it can be tested.
+    const step = nextReminderStep(reminders, chase.age, now);
 
     if (step) {
       const lead = await getRecord(LEADS, quotation.leadId);

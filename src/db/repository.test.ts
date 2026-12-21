@@ -303,3 +303,20 @@ describe("the whole chain lands", () => {
     expect(bookings[0].leadId).toBeNull();
   });
 });
+
+describe("quote reminders are kept", () => {
+  it("stores reminders and the cold flag on the quotation", async () => {
+    const [lead] = await db.insert(schema.leads).values({ name: "Reminder test" }).returning();
+    const [q] = await db
+      .insert(schema.quotations)
+      .values({ leadId: lead.id, version: 1, title: "Kasol", token: "tok-reminders" })
+      .returning();
+    expect(q.reminders).toEqual([]);
+    const reminders = [{ step: 1, at: "2026-12-21T10:00:00.000Z" }];
+    const coldAt = new Date("2026-12-21T10:00:00Z");
+    await db.update(schema.quotations).set({ reminders, coldFlaggedAt: coldAt }).where(eq(schema.quotations.id, q.id));
+    const [back] = await db.select().from(schema.quotations).where(eq(schema.quotations.id, q.id));
+    expect(back.reminders).toEqual(reminders);
+    expect(back.coldFlaggedAt?.toISOString()).toBe(coldAt.toISOString());
+  });
+});

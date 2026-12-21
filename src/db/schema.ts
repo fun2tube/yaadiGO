@@ -479,6 +479,13 @@ export const quotations = pgTable(
     decisionNote: text("decision_note"),
     validUntil: text("valid_until"),
     currency: text("currency").notNull().default("INR"),
+    /**
+     * Reminders already sent to the customer, oldest first: [{ step, at }].
+     * Before Dec 21 this column did not exist, the repository dropped the
+     * field on every write, and the hourly job re-sent reminder 1 each hour.
+     */
+    reminders: jsonb("reminders").$type<{ step: number; at: string }[]>().notNull().default(sql`'[]'::jsonb`),
+    coldFlaggedAt: timestamp("cold_flagged_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [

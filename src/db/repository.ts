@@ -57,7 +57,7 @@ const TABLES = {
       perPerson: "perPersonPaise",
       grossMargin: "grossMarginPaise",
     },
-    dates: ["sentAt", "decidedAt"],
+    dates: ["sentAt", "decidedAt", "coldFlaggedAt"],
   },
   bookings: {
     table: schema.bookings,
