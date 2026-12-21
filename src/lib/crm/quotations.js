@@ -1,4 +1,5 @@
 import "server-only";
+import { SITE_URL } from "@/lib/site";
 
 import crypto from "node:crypto";
 import { createRecord, getRecord, listRecords, updateRecord } from "@/lib/cms/records";
@@ -273,7 +274,8 @@ export async function sendQuotation(id, { actor } = {}) {
       summary: `v${sent.version} · ₹${Number(sent.total).toLocaleString("en-IN")}`,
       customerMessage: `Your quotation for ${sent.title} is ready: ₹${Number(
         sent.total
-      ).toLocaleString("en-IN")} for ${sent.travellers} travellers. View it here: /q/${sent.token}`,
+      ).toLocaleString("en-IN")} for ${sent.travellers} travellers. View it here: ${SITE_URL}/q/${sent.token}`,
+      url: `${SITE_URL}/q/${sent.token}`,
     },
     {
       leadId: sent.leadId,

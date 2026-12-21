@@ -1,4 +1,5 @@
 import "server-only";
+import { SITE_URL } from "@/lib/site";
 
 import { getRecord, listRecords, updateRecord } from "@/lib/cms/records";
 import { QUOTATIONS } from "@/lib/crm/quotations";
@@ -185,6 +186,7 @@ export async function runFollowUps({ now = Date.now() } = {}) {
           customerEmail: lead?.email ?? null,
           customerPhone: lead?.phone ?? null,
           title: quotation.title,
+          url: quotation.token ? `${SITE_URL}/q/${quotation.token}` : null,
           step,
           summary: `Reminder ${step} · v${quotation.version} · ${chase.age} days`,
           customerMessage:

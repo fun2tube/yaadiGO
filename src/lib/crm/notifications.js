@@ -8,6 +8,7 @@ import { pushToUser } from "@/lib/crm/push";
 import { getAgent, logActivity } from "@/lib/partners/agents";
 import { requireDb } from "@/db";
 import { SITE_URL } from "@/lib/site";
+import { customerEmailFor, teamEmailFor, renderEmailHtml, renderEmailText } from "@/lib/crm/email-template";
 
 /**
  * Who gets told what.
@@ -63,7 +64,11 @@ async function notifyUser({ userId, event, title, body, href }) {
  * provider accepted it, "pending" when there is no provider, "failed" when one
  * refused. The outbox screen groups by that field.
  */
-async function queueForCustomer({ to, channel, subject, body, event, meta = {} }) {
+async function queueForCustomer({ to, channel, subject, body, event, details = null, meta = {} }) {
+  if (channel === "email" && details) {
+    subject = details.subject ?? subject;
+    body = renderEmailText(details);
+  }
   const configured = channel === "email" ? emailConfigured() : whatsappConfigured();
 
   const row = await createRecord(OUTBOX, {
@@ -72,6 +77,7 @@ async function queueForCustomer({ to, channel, subject, body, event, meta = {} }
     subject: subject ?? null,
     body,
     event,
+    ...(channel === "email" && details ? { details } : {}),
     status: configured ? "queued" : "pending",
     reason: configured ? null : `No ${channel} provider configured`,
     attempts: 0,
@@ -154,6 +160,7 @@ async function deliverBySmtp(row) {
     to: row.to,
     subject: row.subject ?? "YaadiGo",
     text: row.body,
+    ...(row.details ? { html: renderEmailHtml(row.details) } : {}),
     // Replies go to a human, not into a no-reply void. The desk works from
     // this mailbox already.
     replyTo: process.env.NOTIFY_REPLY_TO || from,
@@ -218,6 +225,7 @@ async function deliver(channel, row) {
         to: [row.to],
         subject: row.subject ?? "YaadiGo",
         text: row.body,
+        ...(row.details ? { html: renderEmailHtml(row.details) } : {}),
       }),
       signal: AbortSignal.timeout(10000),
     });
@@ -356,6 +364,7 @@ export function register() {
               channel: "email",
               subject: text.title,
               body,
+              details: teamEmailFor({ title: text.title, text: body, href: text.href }),
               event: type,
               meta: { leadId: event.leadId, bookingId: event.bookingId },
             })
@@ -373,6 +382,7 @@ export function register() {
           channel: "email",
           subject: text.customerSubject,
           body: text.customerBody,
+          details: customerEmailFor(event, text.customerSubject),
           event: type,
           meta: { leadId: event.leadId, bookingId: event.bookingId },
         });

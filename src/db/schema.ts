@@ -803,6 +803,8 @@ export const outbox = pgTable(
 
     leadId: text("lead_id"),
     bookingId: text("booking_id"),
+    /** Structured email (heading, details, button) for the branded HTML version. */
+    details: jsonb("details"),
     ...timestamps,
   },
   (t) => [

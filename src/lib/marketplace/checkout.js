@@ -415,6 +415,7 @@ export async function settleCheckout(bookingId, { paymentId = null, amountPaise 
       customerPhone: booking.phone,
       customerEmail: booking.email,
       reference: booking.reference,
+      url: `${SITE_URL}/trip/${hold.token}`,
       summary: `${booking.tripTitle} · ${when} · ${booking.travellers} travelling · paid online`,
       customerMessage: [
         `Your seats are booked: ${booking.tripTitle}, ${when}. Booking ${booking.reference}.`,
