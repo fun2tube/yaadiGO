@@ -955,6 +955,17 @@ const t0 = Date.now();
       await p.emulateMediaType("print");
       const r = await p.goto(`http://127.0.0.1:3001/pdf/quotation/${encodeURIComponent(qid)}?exp=${exp}&sig=${sig}`, { waitUntil: "networkidle0", timeout: 45000 });
       await p.waitForSelector("[data-pdf-ready]", { timeout: 20000 });
+      const facts = await p.evaluate(() => {
+        const t = document.body.innerText;
+        return {
+          dayByDay: t.includes("Day by day"),
+          days: (t.match(/\bDay \d+\b/g) || []).length,
+          cookieNotice: t.includes("Can we use cookies"),
+          minusBalance: /₹-|−₹/.test(t),
+          images: Array.from(document.images).filter((i) => i.naturalWidth > 0).length,
+        };
+      });
+      console.log("quotation page facts", JSON.stringify(facts));
       const pdf = await p.pdf({ format: "A4", printBackground: true });
       console.log("quotation page status", r && r.status(), "pdf bytes", pdf.length, "ms", Date.now() - t);
     } catch (e) { console.log("quotation page failed:", String(e.message).split("\n")[0].replace(/sig=[^& ]+/, "sig=***"), "ms", Date.now() - t); }
