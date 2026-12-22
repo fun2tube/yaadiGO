@@ -974,7 +974,7 @@ quote_data_check() {
       coalesce(q.content->>'template', '-') as template,
       (q.content ? 'heroImageId' or q.content ? 'heroImageUrl') as hero,
       coalesce(jsonb_array_length(q.content->'galleryImageIds'), 0) as gallery,
-      (l.trip_slug is not null) as lead_trip, (l.itinerary is not null) as lead_plan,
+      (l.itinerary is not null) as lead_plan, left(coalesce(l.source, '-'), 20) as source,
       q.duration_days, left(coalesce(q.destination, '-'), 30)
     from quotations q left join leads l on l.id = q.lead_id order by q.created_at desc limit 10" 2>&1 || true
   db_sql -At -c "select string_agg(distinct k, ' ') from quotations, jsonb_object_keys(coalesce(content, '{}'::jsonb)) k" 2>&1 || true
