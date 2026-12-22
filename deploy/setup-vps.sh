@@ -154,7 +154,7 @@ inspect() {
   payments_check
   if [ "${RUN_AICHECK:-0}" = 1 ]; then ai_check; fi
   if [ "${RUN_DISK:-0}" = 1 ]; then disk_report; fi
-  quote_reminder_check
+  pdf_check
   if [ -n "$DOCKER_CLEANUP_ONCE" ] && [ ! -e "/root/docker-cleanup-$DOCKER_CLEANUP_ONCE" ]; then
     docker_cleanup_once
   else
@@ -913,6 +913,39 @@ quote_reminder_check() {
     union all select 'quotations now at 2 reminders', count(*)::text from quotations where jsonb_array_length(reminders) >= 2
     union all select 'cold-alert events, last 24 hours', count(*)::text from events where type = 'quotation.cold' and at > now() - interval '24 hours'
   " 2>&1 || true
+}
+
+# PDF check: masked [pdf] log lines and a test render inside the app container.
+pdf_check() {
+  log "PDF errors in the app log (signatures masked)"
+  docker logs --since 72h yaadigo-app 2>&1 | grep -A4 '\[pdf\]' \
+    | sed -E 's/(sig|exp|token)=[^&" ]*/\1=***/g; s#/q/[A-Za-z0-9_-]+#/q/***#g' | tail -40 || true
+  log "Test render inside the app container"
+  docker exec -i yaadigo-app node - <<'JS' 2>&1 | tail -20
+const t0 = Date.now();
+(async () => {
+  let puppeteer;
+  try { puppeteer = (await import("puppeteer-core")).default; } catch (e) { console.log("puppeteer-core import failed:", e.message); return; }
+  console.log("chrome path", process.env.CHROME_PATH, "no-sandbox", process.env.CHROME_NO_SANDBOX);
+  let b;
+  try {
+    b = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, headless: true,
+      args: ["--no-first-run", "--no-default-browser-check", "--disable-extensions", "--no-sandbox"] });
+    console.log("launched in", Date.now() - t0, "ms, version", await b.version());
+  } catch (e) { console.log("launch failed:", String(e.message).split("\n").slice(0, 6).join(" | ")); return; }
+  for (const url of ["http://127.0.0.1:3001/", "http://127.0.0.1:3000/", "https://yaadigo.com/"]) {
+    const p = await b.newPage(); const t = Date.now();
+    try {
+      const r = await p.goto(url, { waitUntil: "networkidle0", timeout: 30000 });
+      const pdf = await p.pdf({ format: "A4" });
+      console.log(url, "status", r && r.status(), "pdf bytes", pdf.length, "ms", Date.now() - t);
+    } catch (e) { console.log(url, "failed:", String(e.message).split("\n")[0], "ms", Date.now() - t); }
+    await p.close();
+  }
+  await b.close();
+})();
+JS
+  docker exec yaadigo-app sh -c 'df -h /dev/shm | tail -1; free -m | sed -n 2p' 2>&1
 }
 
 DOCKER_CLEANUP_ONCE="2026-12-18-old-rentals-images"
