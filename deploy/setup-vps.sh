@@ -1010,7 +1010,7 @@ const t0 = Date.now();
   // Through the app itself, three times running: from the second render on, a
   // leftover service worker once broke every PDF (Dec 22). A made-up plan.
   const day = { day: 1, title: "Arrive", location: "Manali", morning: "Arrive.", afternoon: "Rest.", evening: "Walk.", stay: "Hotel", meals: "Dinner", travelTime: "None", tips: ["Carry a jacket"] };
-  const plan = { title: "PDF self test", tagline: "Test", destination: "Manali", durationDays: 1, summary: "A test.", bestTimeToVisit: "Any", estimatedCostPerPerson: { currency: "INR", min: 1, max: 2, note: "Test" }, days: [day], packing: ["Jacket"], watchOuts: ["None"] };
+  const plan = { title: "PDF self test", destination: "Manali", durationDays: 1, summary: "A test.", bestTimeNote: "Any", estimatedCostPerPerson: { currency: "INR", min: 1, max: 2, note: "Test" }, days: [day], packing: ["Jacket"], watchOuts: ["None"] };
   for (let i = 1; i <= 3; i += 1) {
     const r = await fetch("http://127.0.0.1:3000/api/plan/pdf", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(plan) }).catch((e) => ({ status: e.message }));
     console.log("app render", i, "status", r.status, r.ok ? (await r.arrayBuffer()).byteLength + " bytes" : r.text ? (await r.text()).slice(0, 160) : "");
