@@ -13,6 +13,8 @@ export const maxDuration = 120;
 
 const BodySchema = z.object({
   leadId: z.string().max(80).nullable().optional(),
+  aloud: z.boolean().optional(),
+  replyIn: z.enum(["Hindi", "English"]).optional(),
   messages: z
     .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(4000) }))
     .min(1)
@@ -38,7 +40,7 @@ export async function POST(request) {
     return Response.json({ message: assistantError(error, provider) }, { status: 429 });
   }
 
-  const { messages } = parsed.data;
+  const { messages, aloud, replyIn } = parsed.data;
   const currentLeadId =
     parsed.data.leadId && canSeeLead(user, await getLead(parsed.data.leadId)) ? parsed.data.leadId : null;
 
@@ -48,7 +50,7 @@ export async function POST(request) {
       const send = (event, data) => controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
       try {
         for await (const event of provider.streamWithTools({
-          system: assistantPrompt(user, { currentLeadId }),
+          system: assistantPrompt(user, { currentLeadId, aloud, replyIn }),
           messages,
           tools: buildTools(user, { currentLeadId, onProposal: (proposal) => send("proposal", proposal) }),
           maxOutputTokens: 1500,
