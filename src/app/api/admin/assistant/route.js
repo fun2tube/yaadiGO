@@ -2,10 +2,10 @@ import { z } from "zod";
 
 import { authorise } from "@/lib/cms/auth";
 import "@/lib/crm";
-import { enforceRateLimit, ADMIN_THINKING_BUDGET } from "@/lib/ai";
+import { enforceRateLimit } from "@/lib/ai";
 import { getAssistantProvider, assistantError } from "@/lib/assistant/provider";
 import { assistantPrompt } from "@/lib/assistant/prompt";
-import { buildTools, canSeeLead } from "@/lib/assistant/tools";
+import { buildTools, canSeeLead, knownNow } from "@/lib/assistant/tools";
 import { giveBack, takeMessage } from "@/lib/assistant/usage";
 import { getLead } from "@/lib/crm/leads";
 
@@ -15,6 +15,7 @@ export const maxDuration = 120;
 const BodySchema = z.object({
   leadId: z.string().max(80).nullable().optional(),
   aloud: z.boolean().optional(),
+  roman: z.boolean().optional(),
   replyIn: z.enum(["Hindi", "English"]).optional(),
   messages: z
     .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(4000) }))
@@ -49,7 +50,7 @@ export async function POST(request) {
     );
   }
 
-  const { messages, aloud, replyIn } = parsed.data;
+  const { messages, aloud, roman, replyIn } = parsed.data;
   const currentLeadId =
     parsed.data.leadId && canSeeLead(user, await getLead(parsed.data.leadId)) ? parsed.data.leadId : null;
 
@@ -57,18 +58,38 @@ export async function POST(request) {
   const stream = new ReadableStream({
     async start(controller) {
       const send = (event, data) => controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+      const asked = Date.now();
+      let firstWords = null;
+      const text = (value) => {
+        firstWords ??= Date.now() - asked;
+        send("text", { text: value });
+      };
       try {
+        const known = await knownNow(user, { currentLeadId });
         for await (const event of provider.streamWithTools({
-          system: assistantPrompt(user, { currentLeadId, aloud, replyIn }),
+          system: assistantPrompt(user, { currentLeadId, aloud, roman, known, replyIn }),
           messages,
           tools: buildTools(user, { currentLeadId, onProposal: (proposal) => send("proposal", proposal) }),
           maxOutputTokens: 1500,
-          thinkingBudget: ADMIN_THINKING_BUDGET,
+          // Someone is waiting to be spoken to. Nothing here is saved without
+          // a person's Save, so there is no reason to buy accuracy with silence;
+          // and Gemini takes its thinking out of maxOutputTokens, which could
+          // leave only a scrap of an answer.
+          thinkingBudget: 0,
+          fast: true,
           signal: request.signal,
         })) {
-          if (event.type === "text") send("text", { text: event.text });
-          else if (event.type === "tool") send("tool", { name: event.name });
+          if (event.type === "text") text(event.text);
+          else if (event.type === "tool") {
+            send("tool", { name: event.name });
+            // The card is up and the words came with it: no second trip to the AI.
+            if (event.result?.shown) {
+              text(event.result.say);
+              break;
+            }
+          }
         }
+        console.info(`[assistant] first words ${firstWords ?? "never"}ms, done ${Date.now() - asked}ms`);
         send("done", { left: usage.left });
       } catch (error) {
         await giveBack(user.id).catch(() => {});

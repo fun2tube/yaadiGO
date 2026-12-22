@@ -40,13 +40,16 @@ export function canSeeLead(user, lead) {
 
 const seesTeam = (user) => userCan(user, "team.read");
 
+const istTime = (value) =>
+  value ? new Date(value).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : null;
+
 function leadLine(lead, names) {
   return {
     leadId: lead.id,
     name: lead.name,
     destination: lead.destination ?? null,
     stage: lead.status ?? "new",
-    nextCall: lead.followUpAt ?? null,
+    nextCall: istTime(lead.followUpAt),
     due: dueBucket(lead),
     ...(names ? { owner: names.get(lead.ownerId) ?? "nobody" } : {}),
   };
@@ -148,15 +151,16 @@ export function buildTools(user, { currentLeadId = null, onProposal } = {}) {
         leadId: currentLeadId
           ? z.string().max(80).optional().describe("Leave out for the lead open on screen")
           : z.string().min(1).max(80).describe("From find_leads or work_today"),
+        say: z.string().trim().min(1).max(400).describe("What to tell the person now, in their language: the entry is ready, one thing still missing if any, and to check it and say save"),
       }),
-      run: async (input) => {
+      run: async ({ say, ...input }) => {
         const update = { ...input, leadId: input.leadId ?? currentLeadId };
         const lead = await getLead(update.leadId);
         if (!canSeeLead(user, lead)) return { error: "No such lead, or it isn't theirs to change." };
         const problem = updateProblem(update);
         if (problem) return { error: problem, whatToDo: "Ask the person, then call this again." };
         onProposal?.({ update, customer: lead.name, phone: lead.phone ?? null, rows: describeUpdate(update) });
-        return { shown: true, saved: false, note: "The card is on screen. It is saved only when they press Save." };
+        return { shown: true, say, saved: false, note: "The card is on screen. It is saved only when they press Save." };
       },
     });
   }
@@ -236,4 +240,23 @@ function staffLine(r) {
     followUps: r.followUps, crmActions: r.actions, quotesSent: r.quotesSent, bookings: r.bookings,
     bookedValue: r.bookedValue, collected: r.collected, target: r.target, targetPercent: r.targetPercent, incentive: r.incentive?.ruleSet ? r.incentive.amount : null,
   };
+}
+
+/**
+ * What nearly every question needs, looked up before the AI is asked: today's
+ * work, and the lead on screen. It saves the AI a round trip to fetch them,
+ * which is about half the wait.
+ */
+export async function knownNow(user, { currentLeadId = null } = {}) {
+  const tools = buildTools(user, { currentLeadId });
+  const run = async (name, input) => {
+    try {
+      return (await tools.find((t) => t.name === name)?.run(input)) ?? null;
+    } catch (error) {
+      console.error("[assistant] could not preload", name, error);
+      return null;
+    }
+  };
+  const [work, lead] = await Promise.all([run("work_today", {}), currentLeadId ? run("read_lead", {}) : null]);
+  return { ...(work ? { work_today: work } : {}), ...(lead ? { lead_on_screen: lead } : {}) };
 }
