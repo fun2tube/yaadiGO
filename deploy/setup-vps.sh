@@ -921,7 +921,8 @@ pdf_check() {
   docker logs --since 72h yaadigo-app 2>&1 | grep -A4 '\[pdf\]' \
     | sed -E 's/(sig|exp|token)=[^&" ]*/\1=***/g; s#/q/[A-Za-z0-9_-]+#/q/***#g' | tail -40 || true
   log "Test render inside the app container"
-  docker exec -i yaadigo-app node - <<'JS' 2>&1 | tail -20
+  local qid; qid="$(db_sql -At -c "select id from quotations order by created_at desc limit 1" 2>/dev/null)"
+  docker exec -i -e PDF_TEST_QUOTATION="$qid" yaadigo-app node - <<'JS' 2>&1 | tail -20
 const t0 = Date.now();
 (async () => {
   let puppeteer;
@@ -940,6 +941,22 @@ const t0 = Date.now();
       const pdf = await p.pdf({ format: "A4" });
       console.log(url, "status", r && r.status(), "pdf bytes", pdf.length, "ms", Date.now() - t);
     } catch (e) { console.log(url, "failed:", String(e.message).split("\n")[0], "ms", Date.now() - t); }
+    await p.close();
+  }
+  // End to end: the newest quotation's own PDF page, signed like the app does.
+  const qid = process.env.PDF_TEST_QUOTATION;
+  if (qid && process.env.ADMIN_SESSION_SECRET) {
+    const crypto = await import("node:crypto");
+    const exp = Math.floor(Date.now() / 1000) + 300;
+    const sig = crypto.createHmac("sha256", process.env.ADMIN_SESSION_SECRET).update(`pdf:quotation:${qid}:${exp}`).digest("base64url");
+    const p = await b.newPage(); const t = Date.now();
+    try {
+      await p.emulateMediaType("print");
+      const r = await p.goto(`http://127.0.0.1:3001/pdf/quotation/${encodeURIComponent(qid)}?exp=${exp}&sig=${sig}`, { waitUntil: "networkidle0", timeout: 45000 });
+      await p.waitForSelector("[data-pdf-ready]", { timeout: 20000 });
+      const pdf = await p.pdf({ format: "A4", printBackground: true });
+      console.log("quotation page status", r && r.status(), "pdf bytes", pdf.length, "ms", Date.now() - t);
+    } catch (e) { console.log("quotation page failed:", String(e.message).split("\n")[0].replace(/sig=[^& ]+/, "sig=***"), "ms", Date.now() - t); }
     await p.close();
   }
   await b.close();

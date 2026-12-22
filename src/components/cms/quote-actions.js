@@ -52,7 +52,16 @@ export default function QuoteActions({ quotation, canWrite, customer = {} }) {
       }
       const blob = await response.blob();
       setPdfFile(
-        new File([blob], `YaadiGo-Quotation-v${quotation.version}.pdf`, { type: "application/pdf" })
+        new File(
+          [blob],
+          `YaadiGo-Quotation-${String(quotation.title ?? "")
+            .normalize("NFKD")
+            .replace(/[^\w\s-]/g, "")
+            .trim()
+            .replace(/\s+/g, "-")
+            .slice(0, 60)}-v${quotation.version}.pdf`.replace("--", "-"),
+          { type: "application/pdf" }
+        )
       );
     } catch (e) {
       setError(e?.message || "The PDF couldn't be made just now.");

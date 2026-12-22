@@ -121,7 +121,16 @@ export function renderOrigin(request) {
 
   // `next dev`, or `next start` on a machine. Never on Vercel, where a
   // "localhost" Host header can only be forged.
-  if (local && !IS_SERVERLESS) return requested.origin;
+  //
+  // Always plain http here. Behind the live server's proxy the request
+  // arrives with x-forwarded-proto: https, so Next reports
+  // https://localhost:3001 — but nothing local speaks TLS, and Chromium
+  // failed every render with ERR_SSL_PROTOCOL_ERROR (found Dec 22). And
+  // 127.0.0.1 rather than "localhost", because Next listens on IPv4 only.
+  if (local && !IS_SERVERLESS) {
+    const name = host === "[::1]" ? "[::1]" : "127.0.0.1";
+    return `http://${name}${requested.port ? `:${requested.port}` : ""}`;
+  }
   if (allowed.has(host)) return `https://${host}`;
   return SITE_URL;
 }
