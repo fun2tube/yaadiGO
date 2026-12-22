@@ -59,6 +59,8 @@ export const TABS = [
   // Each team member's sales, follow-ups, attendance and incentive.
   { href: "/admin/staff", label: "Staff", Icon: CalendarIcon, permission: "team.read" },
   { href: "/admin/team", label: "Team", Icon: UsersIcon, permission: "team.read" },
+  // Hinglish how-to videos for each role, open to everyone on the team.
+  { href: "/admin/training", label: "Training", Icon: SparkleIcon, permission: null },
   { href: "/admin/settings", label: "Site settings", Icon: ShieldIcon, permission: "content.read", alsoPermission: ["content.write"] },
 ];
 
@@ -80,6 +82,7 @@ export const GROUPS = [
   { label: "Website", hrefs: ["/admin/pages", "/admin/blog", "/admin/offers", "/admin/reviews", "/admin/media"] },
   { label: "Reports", hrefs: ["/admin/reports", "/admin/staff", "/admin/traffic"] },
   { label: "Settings", hrefs: ["/admin/team", "/admin/settings"] },
+  { label: "Help", hrefs: ["/admin/training"] },
 ];
 
 /** Split a list of tabs into the groups above, dropping empty groups. */

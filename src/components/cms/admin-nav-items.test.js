@@ -35,6 +35,7 @@ describe("admin menu groups", () => {
       "/admin/staff": "team.read",
       "/admin/team": "team.read",
       "/admin/settings": "content.read|content.write",
+      "/admin/training": "",
     });
   });
 

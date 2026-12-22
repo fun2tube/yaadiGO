@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChatIcon, CompassIcon, HomeIcon, ShieldIcon, UsersIcon, WalletIcon } from "@/components/icons";
+import { ChatIcon, CompassIcon, HomeIcon, ShieldIcon, SparkleIcon, UsersIcon, WalletIcon } from "@/components/icons";
 
 const TABS = [
   { href: "/partner", label: "Home", Icon: HomeIcon, exact: true },
@@ -11,6 +11,9 @@ const TABS = [
   { href: "/partner/money", label: "Money", Icon: WalletIcon },
   { href: "/partner/papers", label: "Papers", Icon: ShieldIcon },
   { href: "/partner/profile", label: "Profile", Icon: UsersIcon },
+  // The phone bar has room for six; Training sits on the wide rail and as a
+  // card on Home and Profile.
+  { href: "/partner/training", label: "Training", Icon: SparkleIcon, railOnly: true },
 ];
 
 /**
@@ -28,7 +31,7 @@ export default function PartnerTabBar({ badges = {} }) {
         className="pb-safe fixed inset-x-0 bottom-0 z-40 px-4 lg:hidden"
       >
         <div className="glass mx-auto flex max-w-md items-center justify-between rounded-[22px] border border-paper-line p-1 shadow-[0_10px_30px_-14px_rgb(6_41_15/0.35)]">
-          {TABS.map((tab) => {
+          {TABS.filter((tab) => !tab.railOnly).map((tab) => {
             const on = active(tab);
             return (
               <Link

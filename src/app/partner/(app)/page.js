@@ -136,6 +136,20 @@ export default async function PartnerHome() {
         <Stat label="Papers" value={`${kyc.verified}/${kyc.required}`} hint="checked" />
       </div>
 
+      <Link
+        href="/partner/training"
+        className="tap mt-3 flex items-center gap-3 rounded-3xl bg-mist-card p-4 ring-1 ring-haze hover:ring-haze-strong"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-lime text-night">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14.5px] font-semibold">Training videos</span>
+          <span className="block text-[13px] text-graphite-mute">How the Partner app works, and a booking video for your customers.</span>
+        </span>
+        <ChevronIcon size={16} className="text-graphite-faint" />
+      </Link>
+
       <SectionTitle
         action={
           assignments.length ? (
