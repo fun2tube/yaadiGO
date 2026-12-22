@@ -177,7 +177,7 @@ RUN_LOADTEST=0
 # How long each free Gemini model takes to start answering a short Hindi
 # question with a tool on offer, as the staff assistant asks it. Made-up data,
 # two tries each, so it costs about a dozen free requests. Off by default.
-RUN_ASSISTANTCHECK=1
+RUN_ASSISTANTCHECK=0
 assistant_check() {
   log "Staff assistant: time to first words per model"
   docker exec yaadigo-app node -e '

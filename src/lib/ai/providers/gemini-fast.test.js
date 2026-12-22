@@ -33,17 +33,17 @@ describe("a fast reply", () => {
   it("passes over a busy and a silent model, answers from the third, and remembers", async () => {
     vi.useFakeTimers();
     const provider = createGemini({ apiKey: "k", model: "gemini-3.6-flash", thinkingBudget: 0 });
-    behave = { "gemini-3.5-flash-lite": 503, "gemini-flash-lite-latest": "silent" };
+    behave = { "gemini-3-flash-preview": 503, "gemini-flash-lite-latest": "silent" };
     const reply = ask(provider);
     await vi.advanceTimersByTimeAsync(5000);
-    expect(await reply).toBe("gemini-3-flash-preview says hi. Bye.");
+    expect(await reply).toBe("gemini-3.5-flash-lite says hi. Bye.");
     expect(asked).toHaveLength(3);
     // Small models refuse a thinking setting of 0, so it is left off for them.
-    expect(asked[0][1]).toBeUndefined();
-    expect(asked[2][1]).toEqual({ thinkingBudget: 0 });
+    expect(asked[0][1]).toEqual({ thinkingBudget: 0 });
+    expect(asked[2][1]).toBeUndefined();
 
     await ask(provider);
-    expect(asked.map(([m]) => m)).toEqual(["gemini-3-flash-preview"]);
+    expect(asked.map(([m]) => m)).toEqual(["gemini-3.5-flash-lite"]);
     vi.useRealTimers();
   });
 
