@@ -219,6 +219,26 @@ export async function createTrip({ kind, title, actor }) {
   return { trip: record };
 }
 
+/** A new customized-trip draft with its content already written. */
+export async function createTripFrom(content, { source, sourceRef, actor }) {
+  const slug = await uniqueSlug(content.title);
+  const record = await createRecord(TRIPS, {
+    slug,
+    kind: "customized",
+    status: "draft",
+    live: null,
+    draft: content,
+    version: 0,
+    source,
+    sourceRef,
+    redirectTo: null,
+    createdAt: new Date().toISOString(),
+    createdByName: actor?.name ?? null,
+    ...stamp(actor),
+  });
+  return { trip: record };
+}
+
 export async function duplicateTrip(slug, { actor, current } = {}) {
   const from = (await getTripRecord(slug)) ?? seedFromCode(slug, current);
   if (!from) return { error: "No such trip." };

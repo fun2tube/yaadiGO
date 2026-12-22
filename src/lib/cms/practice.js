@@ -44,6 +44,10 @@ async function clearLeads() {
       console.error("[practice] lead kept", lead.id, error?.message);
     }
   }
+  // Trips made from practice quotations, unless someone has since published one.
+  for (const trip of (await listRecords("trips")) ?? []) {
+    if (trip.source === PRACTICE_SOURCE && !trip.live) await removeRecord("trips", trip.id);
+  }
   return kept;
 }
 

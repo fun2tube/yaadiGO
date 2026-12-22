@@ -183,7 +183,7 @@ export function estimateLeadValue(enquiry) {
   return forGroup ? Math.round(stated) : Math.round(stated) * heads;
 }
 
-export async function captureLead(enquiry) {
+export async function captureLead(enquiry, { ownerId: givenOwner = null } = {}) {
   // The website visit this enquiry came from, if any: what ties the lead (and
   // later the booking's money) to the channel that brought the customer.
   const visitId = enquiry.visitId ?? (await currentVisitId());
@@ -242,7 +242,8 @@ export async function captureLead(enquiry) {
     return updated;
   }
 
-  const ownerId = await pickOwner();
+  // Someone who brings in a lead themselves keeps it; the rest take turns.
+  const ownerId = givenOwner ?? (await pickOwner());
 
   const lead = await createRecord(LEADS, {
     ...enquiry,

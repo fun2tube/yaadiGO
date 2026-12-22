@@ -345,7 +345,7 @@ export function createGemini({ apiKey, model, thinkingBudget, adminThinkingBudge
       }
     },
 
-    async generateJson({ system, prompt, schema, maxOutputTokens, signal }) {
+    async generateJson({ system, prompt, schema, maxOutputTokens, fast = false, signal }) {
       const contents = [{ role: "user", parts: [{ text: prompt }] }];
       const config = {
         systemInstruction: system,
@@ -364,9 +364,20 @@ export function createGemini({ apiKey, model, thinkingBudget, adminThinkingBudge
       // "Drafting…" for minutes and the salesperson could not tell it had died.
       // A silent model now counts as unavailable — try the next rung — and the
       // whole call gives up by DEADLINE_MS with an error that says so.
+      //
+      // `fast` takes the models in the order measured on the server instead:
+      // the default ladder's first two answered nothing in 15 s there, and two
+      // silent attempts use up the whole deadline.
       const started = Date.now();
+      const tried = new Set();
+      const next = (from, error, rest) => {
+        if (!fast) return demote(from, error);
+        resting.set(from, Date.now() + rest);
+        tried.add(from);
+        return Boolean(fastModel(tried));
+      };
       for (;;) {
-        const attempt = activeModel();
+        const attempt = fast ? fastModel(tried) : activeModel();
         const timer = AbortSignal.timeout(ATTEMPT_MS);
         const abortSignal = signal ? AbortSignal.any([signal, timer]) : timer;
         try {
@@ -385,7 +396,7 @@ export function createGemini({ apiKey, model, thinkingBudget, adminThinkingBudge
           if (signal?.aborted) throw error;
           if (timer.aborted) {
             const timeLeft = DEADLINE_MS - (Date.now() - started) > ATTEMPT_MS / 2;
-            if (timeLeft && demote(attempt, { status: "timeout" })) continue;
+            if (timeLeft && next(attempt, { status: "timeout" }, FAST_REST_MS.busy)) continue;
             const slow = new Error(
               `The AI did not answer within ${Math.round((Date.now() - started) / 1000)} s. Try again in a minute, or fill the lines by hand.`
             );
@@ -393,7 +404,8 @@ export function createGemini({ apiKey, model, thinkingBudget, adminThinkingBudge
             slow.code = "AI_TIMEOUT";
             throw slow;
           }
-          if (isExhausted(error) && demote(attempt, error)) continue;
+          const quota = Number(error?.status) === 429;
+          if ((isExhausted(error) || (fast && Number(error?.status) === 404)) && next(attempt, error, quota ? FAST_REST_MS.quota : FAST_REST_MS.busy)) continue;
           throw error;
         }
       }

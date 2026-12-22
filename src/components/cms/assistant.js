@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { SparkleIcon, WhatsAppIcon } from "@/components/icons";
 import { whatsappTo } from "@/lib/crm/messages";
 import { createVoice, meansSave, speaksHindi } from "@/lib/assistant/voice";
+import { leaveQuoteAsk } from "@/lib/assistant/quote-ask";
 import { ASSISTANT_EVENT } from "@/components/cms/assistant-button";
 
 const LOOKING = {
@@ -17,7 +18,25 @@ const LOOKING = {
   website_traffic: "Checking website traffic",
   desk_jobs: "Checking bookings and departures",
   propose_call_update: "Filling in the entry",
+  propose_new_lead: "Filling in the lead",
+  find_quotations: "Finding the quotation",
+  draft_quotation: "Opening the quotation",
+  propose_trip_from_quotation: "Preparing the trip",
+  open_page: "Opening it",
 };
+
+const newQuote = (leadId) => `/admin/quotations/new?lead=${encodeURIComponent(leadId)}&draft=1&t=${Date.now()}`;
+
+// Above the phone's tab bar, clear of the page.
+const CORNER = "fixed bottom-[calc(env(safe-area-inset-bottom)+84px)] right-4 z-40 lg:bottom-6 lg:right-6";
+
+/** The cards: where each is saved, and what it says. */
+const CARDS = {
+  call: { url: "/api/admin/assistant/apply", button: "Save to CRM", saved: "Saved to the CRM", retry: "check the lead" },
+  lead: { url: "/api/admin/assistant/lead", button: "Add this lead", saved: "Lead added", retry: "check Leads" },
+  trip: { url: "/api/admin/trips/from-quotation", button: "Make the trip draft", saved: "Draft trip made", retry: "check Trips" },
+};
+const cardOf = (proposal) => CARDS[proposal.kind] ?? CARDS.call;
 
 const VOICES = [
   { code: "hi-IN", label: "हिं", name: "Hindi" },
@@ -69,13 +88,15 @@ async function* events(response) {
 /**
  * The staff assistant, on every admin screen.
  *
- * Tap Talk once for a spoken conversation (lib/assistant/voice.js), or type.
+ * It rests as an icon; tapping it starts a spoken conversation (lib/assistant/voice.js). Or type.
  * After a call it fills in the entry and shows it; nothing is
  * saved until the person presses Save or says "save", and a WhatsApp message is only ever
  * opened in their own WhatsApp for them to send.
  */
 export default function Assistant({ canUpdateLeads, seesTeam }) {
-  const [open, setOpen] = useState(false);
+  // "icon" at rest, "small" while talking (one button and the latest reply,
+  // the page stays usable), "full" for typing and reading back.
+  const [view, setView] = useState("icon");
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -89,6 +110,8 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
   const pathname = usePathname();
   const router = useRouter();
   const leadId = pathname?.match(/^\/admin\/leads\/([^/]+)$/)?.[1] ?? null;
+  const lastQuote = pathname?.match(/^\/admin\/quotations\/([^/]+)$/)?.[1];
+  const quotationId = lastQuote && lastQuote !== "new" ? lastQuote : null;
   const voice = useRef(null);
   const latest = useRef({});
   const request = useRef(null);
@@ -126,7 +149,7 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
         .slice(-12)
         .map((m) => ({
           role: m.role,
-          content: `${m.content || "(Showed an entry to check.)"}${m.proposal ? `\n[Entry for ${m.proposal.customer}: ${m.saved ? "saved by the person" : "not saved"}]` : ""}`.slice(0, 4000),
+          content: `${m.content || "(Showed an entry to check.)"}${m.proposal ? `\n[Entry for ${m.proposal.customer}: ${m.saved ? `saved by the person${m.saved.leadId ? `, leadId ${m.saved.leadId}` : ""}` : "not saved"}]` : ""}`.slice(0, 4000),
         }));
       while (recent[0]?.role !== "user") recent.shift();
       const response = await fetch("/api/admin/assistant", {
@@ -134,6 +157,7 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           leadId,
+          quotationId,
           messages: recent,
           aloud: sound || spoken,
           roman,
@@ -154,6 +178,10 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
           } else if (type === "tool") setLooking(LOOKING[data.name] ?? "Checking");
           else if (type === "proposal") {
             patchLast(() => ({ proposal: data }));
+            setView((v) => (v === "icon" ? "small" : v));
+          } else if (type === "open") {
+            patchLast(() => ({ opened: data }));
+            goTo(data);
           } else if (type === "done") setLeft(data.left ?? null);
           else if (type === "error") failed = data.message;
         }
@@ -170,12 +198,53 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
     if (!failed && !heardAnything) failed = "The assistant didn't answer that time. Try again.";
     if (failed) {
       voice.current?.stop();
+      setView((v) => (v === "icon" ? "small" : v));
       setError(failed);
       setMessages((list) => (list.at(-1)?.role === "assistant" && !list.at(-1).content && !list.at(-1).proposal ? list.slice(0, -2) : list));
       setDraft((current) => current || content);
       return;
     }
     speech.end();
+  }
+
+  /** Show a screen. On a phone the full panel covers it, so it shrinks; the conversation goes on. */
+  function goTo({ href, quote }) {
+    if (!href?.startsWith("/admin")) return;
+    if (quote) leaveQuoteAsk(quote.leadId, quote.ask);
+    router.push(href);
+    if (window.innerWidth < 640) setView("small");
+  }
+
+  async function save(index) {
+    const { proposal } = messages[index];
+    const card = cardOf(proposal);
+    const mark = (change) => setMessages((list) => list.map((m, i) => (i === index ? { ...m, ...change } : m)));
+    mark({ saving: true, saveError: null });
+    try {
+      const response = await fetch(card.url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(proposal.update),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const problem = data.message ?? "That didn't save. Try again.";
+        mark({ saving: false, saveError: problem });
+        if (voice.current?.talking) voice.current.reply(problem, { aloud: sound });
+        return;
+      }
+      mark({ saving: false, saved: data });
+      const quote = proposal.kind === "lead" ? proposal.update.quote : null;
+      if (quote && data.leadId) goTo({ href: newQuote(data.leadId), quote: { leadId: data.leadId, ask: quote } });
+      else router.refresh();
+      if (voice.current?.talking) {
+        const latin = !speaksHindi(window.speechSynthesis);
+        voice.current.reply(language !== "hi-IN" ? "Saved. What's next?" : latin ? "Save ho gaya. Aur bataiye?" : "सेव हो गया। और बताइए?", { aloud: sound });
+      }
+    } catch {
+      voice.current?.stop();
+      mark({ saving: false, saveError: "Couldn't reach the server. It may not have saved; " + card.retry + "." });
+    }
   }
 
   /** What was said: "save" acts on the card waiting on screen, anything else is a message. */
@@ -217,10 +286,10 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
       const prefs = readPrefs();
       if (prefs.language) setLanguage(prefs.language);
       if (prefs.sound === false) setSound(false);
-      setOpen(true);
+      setView((v) => (v === "full" ? v : "small"));
       latest.current.getVoice();
       if (event.detail?.ask) latest.current.send(event.detail.ask, { fromButton: true });
-      else if (event.detail?.listen) latest.current.talk(prefs.language);
+      else latest.current.talk(prefs.language);
     };
     window.addEventListener(ASSISTANT_EVENT, onOpen);
     return () => window.removeEventListener(ASSISTANT_EVENT, onOpen);
@@ -228,42 +297,13 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
-  }, [messages, looking, error, open]);
+  }, [messages, looking, error, view]);
 
   useEffect(() => () => { voice.current?.stop(); request.current?.abort(); }, []);
 
   function close() {
     voice.current?.stop();
-    setOpen(false);
-  }
-
-  async function save(index) {
-    const { proposal } = messages[index];
-    const mark = (change) => setMessages((list) => list.map((m, i) => (i === index ? { ...m, ...change } : m)));
-    mark({ saving: true, saveError: null });
-    try {
-      const response = await fetch("/api/admin/assistant/apply", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(proposal.update),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const problem = data.message ?? "That didn't save. Try again.";
-        mark({ saving: false, saveError: problem });
-        if (voice.current?.talking) voice.current.reply(problem, { aloud: sound });
-        return;
-      }
-      mark({ saving: false, saved: true });
-      router.refresh();
-      if (voice.current?.talking) {
-        const latin = !speaksHindi(window.speechSynthesis);
-        voice.current.reply(language !== "hi-IN" ? "Saved. What's next?" : latin ? "Save ho gaya. Aur bataiye?" : "सेव हो गया। और बताइए?", { aloud: sound });
-      }
-    } catch {
-      voice.current?.stop();
-      mark({ saving: false, saveError: "Couldn't reach the server. It may not have saved; check the lead." });
-    }
+    setView("icon");
   }
 
   const talking = voiceState !== "off";
@@ -280,15 +320,51 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
     seesTeam && "How is website traffic this week?",
   ].filter(Boolean);
 
-  if (!open) {
+  const micOn = talking && voiceState !== "speaking";
+  const tapMic = () => (micOn ? voice.current?.stop() : talk());
+
+  if (view === "icon") {
     return (
       <button
         type="button"
+        aria-label="Talk to the assistant"
         onClick={() => window.dispatchEvent(new CustomEvent(ASSISTANT_EVENT))}
-        className="fixed bottom-[calc(env(safe-area-inset-bottom)+84px)] right-4 z-30 flex h-12 items-center gap-2 rounded-full bg-accent-deep pl-4 pr-5 text-[13.5px] font-semibold text-white shadow-lg lg:bottom-6 lg:right-6"
+        className={`${CORNER} grid h-13 w-13 place-items-center rounded-full bg-accent-deep text-white shadow-lg`}
       >
-        <SparkleIcon size={17} className="text-lime" /> Assistant
+        <SparkleIcon size={21} className="text-lime" />
       </button>
+    );
+  }
+
+  if (view === "small") {
+    const latestReply = messages.findLastIndex((m) => m.role === "assistant");
+    const reply = messages[latestReply];
+    const status = busy && voiceState !== "speaking" ? `${looking ?? "Thinking"}…` : { listening: "Listening", waiting: "Thinking…", speaking: "Speaking" }[voiceState] ?? "Tap to talk";
+    return (
+      <section role="dialog" aria-label="Assistant" onKeyDown={(e) => e.key === "Escape" && close()} className={`${CORNER} flex w-[min(300px,calc(100vw-32px))] flex-col items-end gap-2`}>
+        {(reply?.content || reply?.proposal || draft || error) && (
+          <div aria-live="polite" className="max-h-[52dvh] w-full overflow-y-auto rounded-2xl rounded-br-md border border-paper-line bg-paper px-3.5 py-3 shadow-xl">
+            {draft && <p className="text-[13.5px] leading-snug text-paper-text-muted">{draft}</p>}
+            {!draft && reply?.content && !reply.saved && <p className="whitespace-pre-wrap text-[13.5px] leading-snug text-paper-text">{reply.content.trim()}</p>}
+            {reply?.proposal && <EntryCard small message={reply} onSave={() => save(latestReply)} onOpen={goTo} />}
+            {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
+          </div>
+        )}
+        <div className="flex h-13 items-center rounded-full bg-accent-deep pl-1.5 text-white shadow-lg">
+          <button type="button" onClick={close} aria-label="Close the assistant" className="h-10 w-9 text-[19px] leading-none">×</button>
+          <button type="button" onClick={() => { voice.current?.stop(); setView("full"); }} className="h-10 px-2 text-[12.5px] font-semibold">Type</button>
+          <span role="status" className="max-w-[130px] truncate px-2 text-[12.5px]">{status}</span>
+          <button
+            type="button"
+            onClick={tapMic}
+            aria-pressed={micOn}
+            aria-label={micOn ? "Stop talking" : voiceState === "speaking" ? "Interrupt and talk" : "Talk"}
+            className={`grid h-13 w-13 place-items-center rounded-full ${micOn ? "bg-danger text-white" : "bg-lime text-accent-deep"}`}
+          >
+            {micOn ? <span className="h-4 w-4 rounded-[3px] bg-current" aria-hidden="true" /> : <SparkleIcon size={21} />}
+          </button>
+        </div>
+      </section>
     );
   }
 
@@ -347,7 +423,12 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
                   {m.content.trim()}
                 </p>
               )}
-              {m.proposal && <EntryCard message={m} onSave={() => save(i)} />}
+              {m.opened && (
+                <button type="button" onClick={() => goTo({ href: m.opened.href.split("?")[0] === "/admin/quotations/new" ? "/admin/quotations" : m.opened.href })} className="mt-2 text-left text-[13px] font-semibold text-accent-deep underline">
+                  {m.opened.label}
+                </button>
+              )}
+              {m.proposal && <EntryCard message={m} onSave={() => save(i)} onOpen={goTo} />}
             </li>
           ))}
         </ol>
@@ -381,10 +462,10 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
         <div className="mt-2 flex items-center gap-2">
           <button
             type="button"
-            onClick={() => (talking && voiceState !== "speaking" ? voice.current?.stop() : talk())}
-            aria-pressed={talking && voiceState !== "speaking"}
+            onClick={tapMic}
+            aria-pressed={micOn}
             disabled={busy && !talking}
-            className={`h-11 flex-1 rounded-full text-[13.5px] font-semibold disabled:opacity-40 ${talking && voiceState !== "speaking" ? "bg-danger text-white" : "bg-lime text-accent-deep"}`}
+            className={`h-11 flex-1 rounded-full text-[13.5px] font-semibold disabled:opacity-40 ${micOn ? "bg-danger text-white" : "bg-lime text-accent-deep"}`}
           >
             {voiceState === "speaking" ? "Interrupt and talk" : talking ? "Stop talking" : "Talk"}
           </button>
@@ -412,27 +493,31 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
   );
 }
 
-function EntryCard({ message, onSave }) {
+function EntryCard({ message, onSave, onOpen, small = false }) {
   const { proposal, saving, saved, saveError } = message;
+  const card = cardOf(proposal);
   const text = proposal.update.whatsappMessage;
   const href = text && proposal.phone ? whatsappTo(proposal.phone, text) : null;
   return (
     <div className="mt-2 rounded-2xl border border-paper-line-strong bg-card px-4 py-3.5">
       <p className="text-[14px] font-bold text-paper-text">{proposal.customer}</p>
-      <dl className="mt-2 flex flex-col gap-1.5">
+      {!(small && saved) && <dl className="mt-2 flex flex-col gap-1.5">
         {proposal.rows.map((row) => (
           <div key={row.label} className="flex gap-3 text-[13px] leading-snug">
             <dt className="w-[76px] shrink-0 text-paper-text-muted">{row.label}</dt>
             <dd className="min-w-0 text-paper-text">{row.value}</dd>
           </div>
         ))}
-      </dl>
+      </dl>}
       {saveError && <p role="alert" className="mt-2 text-[12.5px] text-danger">{saveError}</p>}
       {saved ? (
-        <p role="status" className="mt-3 text-[13px] font-semibold text-good">Saved to the CRM</p>
+        <div className="mt-3 flex items-center justify-between gap-3 text-[13px] font-semibold">
+          <p role="status" className="text-good">{saved.already ? "Already in the CRM" : card.saved}</p>
+          {saved.href && <button type="button" onClick={() => onOpen(saved)} className="h-9 text-accent-deep underline">Open it</button>}
+        </div>
       ) : (
         <button type="button" onClick={onSave} disabled={saving} className="mt-3 h-10 w-full rounded-full bg-accent text-[13.5px] font-semibold text-white disabled:opacity-50">
-          {saving ? "Saving…" : "Save to CRM"}
+          {saving ? "Saving…" : card.button}
         </button>
       )}
       {text && (

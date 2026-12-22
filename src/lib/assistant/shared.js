@@ -6,6 +6,7 @@
  * schema checks it both times. Safe to import from the browser.
  */
 import { z } from "zod";
+import { MANUAL_SOURCES } from "@/lib/marketplace/leads-shared";
 import {
   CALL_OUTCOME_VALUES,
   LOST_REASONS,
@@ -51,6 +52,41 @@ export const CallUpdateSchema = z.object({
   mealPlan: z.enum(MEAL_PLAN_VALUES).optional(),
   whatsappMessage: z.string().trim().max(900).optional().describe("A short message to the customer, for the salesperson to send themselves"),
 });
+
+/** What the assistant passes to the quotation builder. */
+export const QuoteAskSchema = z.object({
+  instruction: z.string().trim().min(3).max(600).describe("Everything they asked for, in English: nights and days, hotel, meals, transport, budget. Only what they said."),
+  destination: z.string().trim().min(2).max(120).optional().describe("Where to, if they said it"),
+  travellers: z.number().int().min(1).max(60).optional(),
+});
+
+export const NewLeadSchema = z.object({
+  name: z.string().trim().min(2, "Add their name.").max(120).describe("The customer's name, in English letters"),
+  phone: z
+    .string()
+    .trim()
+    .max(30)
+    .refine((v) => { const n = v.replace(/\D/g, "").length; return n >= 10 && n <= 15; }, "The phone number should have at least 10 digits.")
+    .describe("The number exactly as they said it, digits only"),
+  destination: z.string().trim().max(120).optional(),
+  dates: z.string().trim().max(120).optional().describe("Travel dates in their words, e.g. mid January"),
+  groupSize: z.number().int().min(1).max(500).optional(),
+  note: z.string().trim().max(1500).optional().describe("Anything else said about the enquiry, in short English sentences"),
+  source: z.enum(MANUAL_SOURCES.map((s) => s.value)).default("phone").describe("How the customer reached us"),
+  quote: QuoteAskSchema.optional().describe("Only if they also asked for a quotation: it is drafted once the lead is saved"),
+});
+
+export function describeNewLead(lead) {
+  return [
+    ["Phone", lead.phone],
+    ["Going to", lead.destination],
+    ["Dates", lead.dates],
+    ["Travellers", lead.groupSize],
+    ["Came by", MANUAL_SOURCES.find((s) => s.value === lead.source)?.label],
+    ["Note", lead.note],
+    ["Then", lead.quote ? "Draft the quotation" : null],
+  ].filter(([, value]) => value).map(([label, value]) => ({ label, value: String(value) }));
+}
 
 /** "2026-12-24T16:00" on the desk's clock → an instant. */
 export const istInstant = (local) => new Date(`${local}:00+05:30`).toISOString();

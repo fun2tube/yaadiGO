@@ -3,6 +3,7 @@ import { authorise } from "@/lib/cms/auth";
 import { describeError, PlannerUnavailableError } from "@/lib/ai";
 import { draftQuotation } from "@/lib/crm/quote-ai";
 import { getLead } from "@/lib/crm/leads";
+import { seatedTravellers } from "@/lib/crm/brief";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -19,7 +20,11 @@ export async function POST(request) {
   if (denied) return denied;
 
   const parsed = z
-    .object({ leadId: z.string().min(1), instruction: z.string().max(600).optional() })
+    .object({ leadId: z.string().min(1), instruction: z.string().max(600).optional(),
+      // Said to the assistant, and not on the enquiry.
+      destination: z.string().trim().min(2).max(120).optional(),
+      travellers: z.number().int().min(1).max(60).optional(),
+    })
     .safeParse(await request.json().catch(() => ({})));
 
   if (!parsed.success) {
@@ -30,7 +35,17 @@ export async function POST(request) {
   if (!lead) return Response.json({ message: "No such lead." }, { status: 404 });
 
   try {
-    const result = await draftQuotation({ lead, instruction: parsed.data.instruction });
+    const { instruction, destination, travellers } = parsed.data;
+    const elsewhere = destination && destination.toLowerCase() !== String(lead.destination ?? "").toLowerCase();
+    const result = await draftQuotation({
+      lead: {
+        ...lead,
+        ...(travellers && travellers !== seatedTravellers(lead) ? { groupSize: travellers, adults: null, children: null, infants: null } : {}),
+        // The plan they saw was for another place.
+        ...(elsewhere ? { destination, itinerary: null } : {}),
+      },
+      instruction,
+    });
     if (result.error) return Response.json({ message: result.error }, { status: 502 });
     // `grounding` says whether the draft was anchored to real catalogue prices
     // or guessed from the model's training data. It was being computed and

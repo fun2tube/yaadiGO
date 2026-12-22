@@ -6,7 +6,9 @@ import { getLead } from "@/lib/crm/leads";
 import { userCan, QUOTE_STATUSES, TONE_CLASSES, money } from "@/lib/crm/schema";
 import QuoteBuilder from "@/components/cms/quote-builder";
 import QuoteActions from "@/components/cms/quote-actions";
+import QuoteToTrip from "@/components/cms/quote-to-trip";
 import QuotePresentation from "@/components/cms/quote-presentation";
+import { canProposeTrip, canSeeQuotation } from "@/lib/cms/trip-from-quotation";
 import { defaultContent } from "@/lib/crm/quote-content";
 
 export const metadata = { title: "Quotation" };
@@ -103,6 +105,10 @@ export default async function QuotationPage({ params }) {
             </span>
           </div>
         </div>
+      )}
+
+      {canProposeTrip(user) && canSeeQuotation(user, quotation) && (
+        <QuoteToTrip quotationId={quotation.id} canPublish={userCan(user, "catalogue.write")} />
       )}
     </>
   );

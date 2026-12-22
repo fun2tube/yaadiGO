@@ -16,7 +16,11 @@ import { PERIOD_OPTIONS, resolvePeriod } from "@/lib/crm/periods";
 import { briefGaps, briefSummary, travellerSummary } from "@/lib/crm/brief";
 import { loadDesk } from "@/lib/admin/desk-data";
 import { attentionItems, upcomingDepartures } from "@/lib/admin/attention";
-import { CallUpdateSchema, describeUpdate, updateProblem } from "@/lib/assistant/shared";
+import { listQuotations } from "@/lib/crm/quotations";
+import { matchScore } from "@/lib/admin/search-shared";
+import { canProposeTrip, canSeeQuotation, previewTrip } from "@/lib/cms/trip-from-quotation";
+import { pagesFor } from "@/lib/assistant/pages";
+import { CallUpdateSchema, NewLeadSchema, QuoteAskSchema, describeNewLead, describeUpdate, updateProblem } from "@/lib/assistant/shared";
 
 /**
  * What the assistant can look up, for one signed-in person.
@@ -60,9 +64,38 @@ async function namesFor(user) {
   return new Map((await listUsers({ includeInactive: true })).map((u) => [u.id, u.name ?? u.email]));
 }
 
-export function buildTools(user, { currentLeadId = null, onProposal } = {}) {
+export function buildTools(user, { currentLeadId = null, currentQuotationId = null, onProposal, onOpen } = {}) {
   const tools = [];
   const team = seesTeam(user);
+  if (user?.status === "suspended") return tools;
+  const sayNow = (what) => z.string().trim().min(1).max(400).describe(`What to tell the person now, in their language: ${what}`);
+
+  const pages = pagesFor(user);
+  tools.push({
+    name: "open_page",
+    description: `Take the person to a screen in the app. Use when they ask to open, show or go to something, or want to do a job by hand there. Screens: ${pages.map((p) => `${p.key} (${p.label})`).join(", ")}. For one lead or quotation, give its id as well.`,
+    inputSchema: z.object({
+      page: z.enum(pages.map((p) => p.key)),
+      id: z.string().max(80).optional().describe("A leadId with page leads, or a quotationId with page quotations"),
+      say: sayNow("the answer if they asked something, and what you have opened"),
+    }),
+    run: async ({ page, id, say }) => {
+      let { href, label } = pages.find((p) => p.key === page);
+      if (id && page === "leads") {
+        const lead = await getLead(id);
+        if (!canSeeLead(user, lead)) return { error: "No such lead, or it isn't theirs to see." };
+        href = `/admin/leads/${lead.id}`;
+        label = lead.name;
+      } else if (id && page === "quotations") {
+        const quotation = (await listQuotations()).find((q) => q.id === id);
+        if (!canSeeQuotation(user, quotation)) return { error: "No such quotation, or it isn't theirs to see." };
+        href = `/admin/quotations/${quotation.id}`;
+        label = quotation.title;
+      }
+      onOpen?.({ href, label });
+      return { shown: true, say };
+    },
+  });
 
   if (userCan(user, "leads.read")) {
     tools.push(
@@ -142,8 +175,76 @@ export function buildTools(user, { currentLeadId = null, onProposal } = {}) {
     );
   }
 
+  if (userCan(user, "quotations.read")) {
+    tools.push({
+      name: "find_quotations",
+      description: "Find quotations by customer name, destination or title, newest first. Gives the quotationId.",
+      inputSchema: z.object({ search: z.string().max(80).optional() }),
+      run: async ({ search }) => {
+        const [all, leads] = await Promise.all([listQuotations(), listRecords("leads")]);
+        const customers = new Map(leads.map((l) => [l.id, l.name]));
+        const rows = all
+          .filter((q) => canSeeQuotation(user, q))
+          .filter((q) => !search || matchScore(search, [customers.get(q.leadId), q.destination, q.title]) > 0)
+          .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        return {
+          found: rows.length,
+          quotations: rows.slice(0, 8).map((q) => ({
+            quotationId: q.id, customer: customers.get(q.leadId) ?? null, title: q.title, version: q.version, status: q.status,
+            days: q.durationDays ?? null, totalRupees: q.total, perPersonRupees: q.perPerson, made: istTime(q.createdAt),
+          })),
+        };
+      },
+    });
+  }
+
+  if (userCan(user, "quotations.write") && userCan(user, "leads.read")) {
+    tools.push({
+      name: "draft_quotation",
+      description: "Make a quotation for a lead already in the CRM. Opens the quotation builder and drafts it there with prices; the person checks and saves it. If the customer is not in the CRM yet, use propose_new_lead with quote instead.",
+      inputSchema: QuoteAskSchema.extend({
+        leadId: currentLeadId ? z.string().max(80).optional().describe("Leave out for the lead open on screen") : z.string().min(1).max(80).describe("From find_leads or work_today"),
+        say: sayNow("the draft is being made on screen, it takes up to a minute, and to check every price before saving"),
+      }),
+      run: async ({ leadId, say, ...ask }) => {
+        const lead = await getLead(leadId ?? currentLeadId ?? "");
+        if (!canSeeLead(user, lead)) return { error: "No such lead, or it isn't theirs." };
+        if (!lead.destination && !ask.destination) return { error: "Where does the customer want to go?", whatToDo: "Ask the person, then call this again." };
+        onOpen?.({ href: `/admin/quotations/new?lead=${encodeURIComponent(lead.id)}&draft=1&t=${Date.now()}`, label: `Quotation for ${lead.name}`, quote: { leadId: lead.id, ask } });
+        return { shown: true, say };
+      },
+    });
+  }
+
+  if (canProposeTrip(user) && userCan(user, "quotations.read")) {
+    tools.push({
+      name: "propose_trip_from_quotation",
+      description: "Turn a saved quotation into a draft trip others can sell, without the customer's details. Shows a card to check; it saves nothing by itself.",
+      inputSchema: z.object({
+        quotationId: currentQuotationId ? z.string().max(80).optional().describe("Leave out for the quotation open on screen") : z.string().min(1).max(80).describe("From find_quotations"),
+        say: sayNow("the trip is ready to check, and to press the button or say save. It becomes a draft, not live on the website"),
+      }),
+      run: async ({ quotationId, say }) => {
+        const preview = await previewTrip(quotationId ?? currentQuotationId, user);
+        if (preview.error) return { error: preview.error };
+        if (preview.made) return { error: "This quotation was already made into a trip.", whatToDo: "Tell them, and offer to open Trips." };
+        onProposal?.({ kind: "trip", update: { quotationId: preview.quotation.id }, customer: "New trip draft", rows: preview.rows });
+        return { shown: true, say, saved: false };
+      },
+    });
+  }
+
   if (userCan(user, "leads.write")) {
     tools.push({
+      name: "propose_new_lead",
+      description: "Add a new customer to the CRM. Shows a card to check; it saves nothing by itself. Needs a name and a phone number: ask for whichever is missing.",
+      inputSchema: NewLeadSchema.extend({ say: sayNow("the lead is ready, to check the phone number, then press the button or say save") }),
+      run: async ({ say, ...lead }) => {
+        if (!userCan(user, "quotations.write")) delete lead.quote;
+        onProposal?.({ kind: "lead", update: lead, customer: lead.name, rows: describeNewLead(lead) });
+        return { shown: true, say, saved: false };
+      },
+    }, {
       name: "propose_call_update",
       description:
         "Fill in the CRM entry after a call. Shows the person a card to check and save; it saves nothing by itself. Use when they tell you what happened on a call.",
@@ -159,7 +260,7 @@ export function buildTools(user, { currentLeadId = null, onProposal } = {}) {
         if (!canSeeLead(user, lead)) return { error: "No such lead, or it isn't theirs to change." };
         const problem = updateProblem(update);
         if (problem) return { error: problem, whatToDo: "Ask the person, then call this again." };
-        onProposal?.({ update, customer: lead.name, phone: lead.phone ?? null, rows: describeUpdate(update) });
+        onProposal?.({ kind: "call", update, customer: lead.name, phone: lead.phone ?? null, rows: describeUpdate(update) });
         return { shown: true, say, saved: false, note: "The card is on screen. It is saved only when they press Save." };
       },
     });

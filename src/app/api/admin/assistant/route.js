@@ -15,6 +15,7 @@ export const maxDuration = 120;
 const BodySchema = z.object({
   leadId: z.string().max(80).nullable().optional(),
   aloud: z.boolean().optional(),
+  quotationId: z.string().max(80).nullish(),
   roman: z.boolean().optional(),
   replyIn: z.enum(["Hindi", "English"]).optional(),
   messages: z
@@ -69,7 +70,12 @@ export async function POST(request) {
         for await (const event of provider.streamWithTools({
           system: assistantPrompt(user, { currentLeadId, aloud, roman, known, replyIn }),
           messages,
-          tools: buildTools(user, { currentLeadId, onProposal: (proposal) => send("proposal", proposal) }),
+          tools: buildTools(user, {
+            currentLeadId,
+            currentQuotationId: parsed.data.quotationId ?? null,
+            onProposal: (proposal) => send("proposal", proposal),
+            onOpen: (page) => send("open", page),
+          }),
           maxOutputTokens: 1500,
           // Someone is waiting to be spoken to. Nothing here is saved without
           // a person's Save, so there is no reason to buy accuracy with silence;
