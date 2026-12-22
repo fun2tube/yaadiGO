@@ -171,6 +171,8 @@ const TABLES = {
   partnerInbox: { table: schema.documents, money: {}, dates: [], document: true, keyField: "agentId" },
   // Staff attendance (lib/crm/attendance.js): one row per person per IST day.
   attendance: { table: schema.documents, money: {}, dates: [], document: true, keyField: "dayKey" },
+  // Assistant messages sent today, one row per person (lib/assistant/usage.js).
+  assistantUsage: { table: schema.documents, money: {}, dates: [], document: true, keyField: "userId" },
   // Working hours, office pin and the incentive rule (one row, key "rules").
   staffRules: { table: schema.documents, money: {}, dates: [], document: true, keyField: "key" },
 } as const;

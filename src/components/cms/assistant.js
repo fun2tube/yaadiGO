@@ -84,6 +84,7 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
   const [language, setLanguage] = useState("hi-IN");
   const [sound, setSound] = useState(true);
   const [error, setError] = useState(null);
+  const [left, setLeft] = useState(null);
 
   const pathname = usePathname();
   const router = useRouter();
@@ -145,7 +146,8 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
           else if (type === "proposal") {
             proposed = true;
             patchLast(() => ({ proposal: data }));
-          } else if (type === "error") failed = data.message;
+          } else if (type === "done") setLeft(data.left ?? null);
+          else if (type === "error") failed = data.message;
         }
       }
     } catch (problem) {
@@ -339,6 +341,11 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
         </ol>
         {busy && <p className="mt-3 text-[13px] text-paper-text-muted">{looking ?? "Thinking"}…</p>}
         {error && <p role="alert" className="mt-3 rounded-xl bg-warn-soft px-3.5 py-2.5 text-[13px] text-paper-text">{error}</p>}
+        {left !== null && left <= 10 && (
+          <p className="mt-3 text-[12.5px] text-paper-text-muted">
+            {left === 0 ? "That was today's last message." : `${left} message${left === 1 ? "" : "s"} left today.`}
+          </p>
+        )}
         <div ref={endRef} />
       </div>
 
