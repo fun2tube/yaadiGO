@@ -1,7 +1,8 @@
 import { getUser } from "@/lib/cms/users";
 import { CONTACT } from "@/lib/site";
 import { defaultContent } from "@/lib/crm/quote-content";
-import { listRecords } from "@/lib/cms/records";
+import { getRecord, listRecords } from "@/lib/cms/records";
+const LEADS = "leads";
 import { BOOKINGS } from "@/lib/cms/bookings";
 import { getTrip, getTrips } from "@/lib/cms/catalogue";
 import { getImage } from "@/lib/media";
@@ -75,8 +76,27 @@ async function tripFor(quotation) {
       if (tour) return tour;
     }
   }
-  const title = String(quotation?.title ?? "").trim().toLowerCase();
-  if (!title) return null;
   const trips = await getTrips();
-  return trips.find((t) => String(t.title ?? "").trim().toLowerCase() === title) ?? null;
+  // A booking request from a trip page stores the trip's own title as the
+  // lead's destination, so that is the surest name to match.
+  const lead = quotation?.leadId ? await getRecord(LEADS, quotation.leadId).catch(() => null) : null;
+  const names = [lead?.destination, quotation?.title, quotation?.destination].map(norm).filter(Boolean);
+  const exact = trips.find((t) => names.includes(norm(t.title)));
+  if (exact) return exact;
+
+  // Otherwise one trip whose place name leads the quotation's title, and only
+  // when exactly one trip fits: a wrong trip's days are worse than none.
+  const text = [quotation?.title, quotation?.destination, lead?.destination].map(norm).join(" ");
+  const fits = trips.filter((t) => {
+    const place = norm(t.title).split(" ")[0];
+    return place && place.length > 3 && text.split(" ").includes(place);
+  });
+  return fits.length === 1 ? fits[0] : null;
+}
+
+function norm(value) {
+  return String(value ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 }

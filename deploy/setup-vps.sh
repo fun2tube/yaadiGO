@@ -963,6 +963,7 @@ const t0 = Date.now();
           cookieNotice: t.includes("Can we use cookies"),
           minusBalance: /₹-|−₹/.test(t),
           images: Array.from(document.images).filter((i) => i.naturalWidth > 0).length,
+          photos: Array.from(document.images).filter((i) => i.naturalWidth > 500).length,
         };
       });
       console.log("quotation page facts", JSON.stringify(facts));
