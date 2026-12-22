@@ -956,11 +956,11 @@ const t0 = Date.now();
       const r = await p.goto(`http://127.0.0.1:3001/pdf/quotation/${encodeURIComponent(qid)}?exp=${exp}&sig=${sig}`, { waitUntil: "networkidle0", timeout: 45000 });
       await p.waitForSelector("[data-pdf-ready]", { timeout: 20000 });
       const facts = await p.evaluate(() => {
-        const t = document.body.innerText;
+        const t = document.body.innerText.toLowerCase();
         return {
-          dayByDay: t.includes("Day by day"),
+          dayByDay: t.includes("day by day"),
           days: (t.match(/\bDay \d+\b/g) || []).length,
-          cookieNotice: t.includes("Can we use cookies"),
+          cookieNotice: t.includes("can we use cookies"),
           minusBalance: /₹-|−₹/.test(t),
           images: Array.from(document.images).filter((i) => i.naturalWidth > 0).length,
           photos: Array.from(document.images).filter((i) => i.naturalWidth > 500).length,
