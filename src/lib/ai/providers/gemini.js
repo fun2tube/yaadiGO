@@ -161,12 +161,16 @@ const FALLBACK_MODELS = [
 ];
 
 /**
- * For a spoken reply: small models first, because they answer soonest, and a
- * model that hasn't started within FAST_START_MS is passed over for the next.
+ * For a spoken reply: whichever answers soonest goes first, and a model that
+ * hasn't started within FAST_START_MS is passed over for the next.
+ *
+ * MEASURED on the server, 2026-12-22 (assistant_check in deploy/setup-vps.sh),
+ * time to first words, two tries: 3-flash-preview 0.4 and 0.5 s; the two lite
+ * models 0.9 to 2.8 s; 3.5-flash and 3.6-flash nothing in 15 s.
  */
-const FAST_MODELS = (process.env.ASSISTANT_GEMINI_MODELS || "gemini-3.5-flash-lite,gemini-flash-lite-latest,gemini-3-flash-preview,gemini-3.5-flash,gemini-3.6-flash")
+const FAST_MODELS = (process.env.ASSISTANT_GEMINI_MODELS || "gemini-3-flash-preview,gemini-flash-lite-latest,gemini-3.5-flash-lite,gemini-3.5-flash,gemini-3.6-flash")
   .split(",").map((m) => m.trim()).filter(Boolean);
-const FAST_START_MS = 5000;
+const FAST_START_MS = 4000;
 const FAST_REST_MS = { quota: 60 * 60 * 1000, busy: 2 * 60 * 1000 };
 
 /**
