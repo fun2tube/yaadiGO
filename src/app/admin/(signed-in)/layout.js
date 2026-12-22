@@ -6,6 +6,8 @@ import AdminNav from "@/components/cms/admin-nav";
 import AdminTopBar from "@/components/cms/admin-topbar";
 import AdminFont from "@/components/cms/admin-font";
 import { AlertIcon } from "@/components/icons";
+import Assistant from "@/components/cms/assistant";
+import { userCan } from "@/lib/crm/schema";
 import AlertsPrompt from "@/components/cms/alerts-prompt";
 
 export const dynamic = "force-dynamic";
@@ -74,6 +76,7 @@ export default async function AdminLayout({ children }) {
         </div>
       </div>
 
+      <Assistant canUpdateLeads={userCan(user, "leads.write")} seesTeam={userCan(user, "team.read")} />
     </div>
   );
 }

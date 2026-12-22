@@ -136,6 +136,7 @@ export const SOURCE_LABELS = {
   concierge: "Yaadi assistant",
   planner: "AI planner",
   contact: "Website form",
+  practice: "Practice (not real)",
 };
 
 export function sourceLabel(source) {

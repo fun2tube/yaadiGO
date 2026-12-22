@@ -769,7 +769,7 @@ set_secrets() {
     key="${line%%=*}"; value="${line#*=}"
     [ -n "$value" ] || continue
     case "$key" in
-      SMTP_URL|ADMIN_PASSWORD|GEMINI_API_KEY|COMPANY_GSTIN|RAZORPAY_KEY_ID|RAZORPAY_KEY_SECRET|RAZORPAY_WEBHOOK_SECRET|WHATSAPP_TOKEN|WHATSAPP_PHONE_ID) ;;
+      SMTP_URL|ADMIN_PASSWORD|GEMINI_API_KEY|ANTHROPIC_API_KEY|COMPANY_GSTIN|RAZORPAY_KEY_ID|RAZORPAY_KEY_SECRET|RAZORPAY_WEBHOOK_SECRET|WHATSAPP_TOKEN|WHATSAPP_PHONE_ID) ;;
       *) echo "   ignored $key (not an accepted setting)"; continue ;;
     esac
     # Values are single-quoted in the file so Docker and Next keep them exactly

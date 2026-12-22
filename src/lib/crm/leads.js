@@ -13,6 +13,7 @@ import { currentVisitId, trackServerEvent } from "@/lib/analytics/visit";
 import { recordConversion } from "@/lib/analytics/conversions";
 import { phoneKey } from "@/lib/crm/contact-keys";
 import { customerForEnquiry } from "@/lib/crm/customers";
+import { isPractice } from "@/lib/crm/practice-shared";
 import { normaliseBrief, briefGaps, briefSummary, travellerSummary } from "@/lib/crm/brief";
 
 /**
@@ -53,7 +54,8 @@ function metaFor(lead, actor, extra = {}) {
  * returning from leave does not get buried.
  */
 async function pickOwner() {
-  const active = await listUsers();
+  // The practice account never gets a real enquiry.
+  const active = (await listUsers()).filter((u) => !isPractice(u));
 
   // Sales first. Failing that, anyone who can work a lead — on a new install
   // the only account is the admin, and an unowned lead belongs to nobody,

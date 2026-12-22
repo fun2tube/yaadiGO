@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isPractice } from "@/lib/crm/practice-shared";
 import { createRecord, listRecords, updateRecord } from "@/lib/cms/records";
 import { listUsers } from "@/lib/cms/users";
 import { NOTIFICATION_EVENTS } from "@/lib/crm/schema";
@@ -353,7 +354,7 @@ export function register() {
         const staff = await listUsers();
         const emails = new Set(
           staff
-            .filter((user) => userIds.includes(user.id) && user.email)
+            .filter((user) => userIds.includes(user.id) && user.email && !isPractice(user))
             .map((user) => String(user.email).toLowerCase())
         );
         const body = teamEmailBody(event, text);

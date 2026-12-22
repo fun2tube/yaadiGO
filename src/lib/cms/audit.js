@@ -24,6 +24,8 @@ export const AUDIT_LABELS = {
   "team.approved": "Approved a team member",
   "team.suspended": "Suspended a team member",
   "team.reactivated": "Reactivated a team member",
+  "team.practice_on": "Created or reset the practice account",
+  "team.practice_off": "Turned off the practice account",
   "team.changed": "Changed a team member's role or access",
   "partner.changed": "Changed a partner agent",
   "partner.credits": "Added lead credits",
