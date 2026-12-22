@@ -26,6 +26,9 @@ const { createAnthropic } = await import("@/lib/ai/providers/anthropic");
 const { setUpPractice, removePractice } = await import("@/lib/cms/practice");
 const { verifyPassword } = await import("@/lib/cms/users");
 const { captureLead } = await import("@/lib/crm/leads");
+const { saveNewLead } = await import("@/lib/assistant/new-lead");
+const { NewLeadSchema } = await import("@/lib/assistant/shared");
+const { tripFromQuotation } = await import("@/lib/cms/trip-from-quotation");
 
 const person = (id, role) => ({ id, name: id, email: `${id}@yaadigo.in`, role, status: "active", permissions: permissionsForRole(role) });
 const priya = person("priya", "sales");
@@ -173,5 +176,85 @@ describe("the practice salesperson", () => {
     expect(db.leads.some((l) => l.source === "practice")).toBe(false);
     expect(db.leads).toHaveLength(3);
     expect(db.users[1].status).toBe("suspended");
+  });
+});
+
+describe("opening screens", () => {
+  it("offers only screens in that person's own menu", async () => {
+    const pages = (u) => tool(u, "open_page").inputSchema.shape.page.options;
+    expect(pages(priya)).toEqual(expect.arrayContaining(["home", "leads", "quotations", "trips"]));
+    expect(pages(priya)).not.toContain("team");
+    expect(pages(priya)).not.toContain("new-blog-post");
+    expect(pages(accounts)).not.toContain("leads");
+    expect(pages(owner)).toEqual(expect.arrayContaining(["team", "new-blog-post"]));
+  });
+
+  it("opens one lead, and never a colleague's", async () => {
+    const onOpen = vi.fn();
+    await tool(priya, "open_page", { onOpen }).run({ page: "leads", id: "mine", say: "ok" });
+    expect(onOpen).toHaveBeenCalledWith({ href: "/admin/leads/mine", label: "Rahul" });
+    expect((await tool(priya, "open_page", { onOpen }).run({ page: "leads", id: "theirs", say: "ok" })).error).toBeTruthy();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("adding a lead by voice", () => {
+  const dictated = { name: "Suresh", phone: "98 7654 3210", destination: "Manali", groupSize: 4, source: "phone" };
+
+  it("saves nothing until approved, then keeps it with the person who brought it", async () => {
+    const onProposal = vi.fn();
+    await tool(priya, "propose_new_lead", { onProposal }).run({ ...dictated, say: "ok" });
+    expect(onProposal.mock.calls[0][0]).toMatchObject({ kind: "lead", customer: "Suresh" });
+    expect(db.leads).toHaveLength(2);
+    expect((await saveNewLead(NewLeadSchema.parse(dictated), { actor: priya })).ownerId).toBe("priya");
+    // The same number again joins the lead already there.
+    await saveNewLead(NewLeadSchema.parse(dictated), { actor: priya });
+    expect(db.leads).toHaveLength(3);
+  });
+
+  it("needs a whole phone number", () => {
+    expect(NewLeadSchema.safeParse({ ...dictated, phone: "98765" }).success).toBe(false);
+  });
+});
+
+describe("a quotation and its trip", () => {
+  const quotation = {
+    id: "q1", leadId: "mine", ownerId: "priya", status: "draft", version: 1, title: "Rahul's Manali escape", destination: "Manali",
+    durationDays: 5, total: 105000, perPerson: 26250, cost: 80000, lines: [{ label: "Hotel", unitCost: 9000 }],
+    summary: "Rahul and family get four easy nights. Old Manali, Solang and a slow last day.",
+    itinerary: { days: [{ day: 1, title: "Arrive", morning: "Meet Rahul at the bus stand. Drive to the hotel.", afternoon: "Rest.", evening: "Mall Road. Call 98111 00001 if late." }] },
+    inclusions: ["Breakfast", "Pickup for Mr. Rahul"], exclusions: ["Flights"],
+  };
+  beforeEach(() => { db.quotations = [structuredClone(quotation), { ...structuredClone(quotation), id: "q2", ownerId: "arjun", leadId: "theirs" }]; });
+
+  it("hands the builder what was asked, or asks where to", async () => {
+    const onOpen = vi.fn();
+    const draft = tool(priya, "draft_quotation", { onOpen });
+    expect((await draft.run({ leadId: "mine", instruction: "4 nights 5 days", say: "ok" })).error).toMatch(/Where/);
+    await draft.run({ leadId: "mine", instruction: "4 nights 5 days", destination: "Manali", say: "ok" });
+    expect(onOpen.mock.calls[0][0]).toMatchObject({ quote: { leadId: "mine", ask: { instruction: "4 nights 5 days", destination: "Manali" } } });
+    expect(onOpen.mock.calls[0][0].href).not.toContain("nights");
+  });
+
+  it("finds only their own quotations", async () => {
+    expect((await tool(priya, "find_quotations").run({ search: "manali" })).quotations.map((q) => q.quotationId)).toEqual(["q1"]);
+    expect((await tool(owner, "find_quotations").run({})).found).toBe(2);
+  });
+
+  it("makes one draft trip with no trace of the customer or our costs", async () => {
+    const { trip } = await tripFromQuotation("q1", priya);
+    expect(trip).toMatchObject({ status: "draft", live: null, kind: "customized", source: "quotation" });
+    const text = JSON.stringify(trip.draft);
+    expect(text).not.toMatch(/rahul|98111|9000|80000/i);
+    expect(trip.draft).toMatchObject({ title: "Manali, 5 days", duration: "4N / 5D", fromPrice: 26250, inclusions: ["Breakfast"] });
+    expect(trip.draft.days[0].detail).toBe("Drive to the hotel. Rest. Mall Road.");
+    expect((await tripFromQuotation("q1", priya)).already).toBe(true);
+    expect(db.trips).toHaveLength(1);
+  });
+
+  it("refuses a colleague's quotation and people who don't quote", async () => {
+    expect((await tripFromQuotation("q2", priya)).error).toBeTruthy();
+    expect((await tripFromQuotation("q1", accounts)).error).toBeTruthy();
+    expect(db.trips ?? []).toHaveLength(0);
   });
 });

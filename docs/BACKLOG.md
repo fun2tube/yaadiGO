@@ -217,7 +217,7 @@ against the quotation builder.
 | 132 | Departures on the `departures` table: computed seats, holds, waitlist, cut-off, board, manifest | S2 | DevOps | Two bookings on the last seat → exactly one succeeds |
 | 133 | Media upload + generated PDF brochure + attachments (with #33) | S2 | DevOps | New trip gets photos and a PDF with no developer |
 | 134 | Share kit with salesperson attribution; quote-from-trip; quotation library merged into Trips | S3 | DevOps | Shared link's enquiry is auto-assigned to the sharer |
-| 135 | Propose-as-trip from a quotation: strip customer data, duplicate check, review queue | S3 | PM → DevOps | Quote → reviewed published trip in < 5 min with no customer data |
+| 135 | ~~Propose-as-trip from a quotation: strip customer data, duplicate check, review queue~~ — **done 2026-12-22** (button on the quotation, and by asking the assistant; drafts wait in Trips) | S3 | PM → DevOps | Quote → reviewed published trip in < 5 min with no customer data |
 | 136 | ~~**mutateBy broken on Postgres for documents** — confirming a group booking threw~~ — **fixed 2026-10-10** (PGlite test) | **S1** | DevOps | Seat moves work on the live database |
 | 137 | Owner click-through of /admin/trips: create, save, publish, sales-only, archive with redirect, restore, delete draft, departures | S2 | You | Each action behaves as the editor says |
 | 138 | Migration: `bookings.trip_version`; record it on every booking (part of #132) | S3 | DevOps | A booking shows the version it was sold on |

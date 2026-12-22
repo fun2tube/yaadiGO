@@ -15,6 +15,7 @@ import {
 } from "@/lib/crm/brief";
 import { QUOTE_LINE_KINDS, money } from "@/lib/crm/schema";
 import { AlertIcon, CheckIcon, SparkleIcon, ChevronIcon } from "@/components/icons";
+import { takeQuoteAsk } from "@/lib/assistant/quote-ask";
 import HotelLinePicker from "@/components/cms/hotel-line-picker";
 
 /**
@@ -257,7 +258,8 @@ function BriefRecap({ lead }) {
     pax || null,
     brief.hotelCategory ? hotelCategoryLabel(brief.hotelCategory) : null,
     brief.mealPlan ? mealPlanLabel(brief.mealPlan) : null,
-    brief.rooms?.length
+    // Only rooms someone chose: the normalised brief fills in one double.
+    lead.brief?.rooms?.length
       ? brief.rooms
           .map(
             (r) =>
@@ -368,14 +370,20 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
     }));
   }
 
-  async function draftWithAI() {
+  // The day plan the AI wrote. Kept apart from the form because nothing here
+  // edits it; without it a saved quotation had prices and no days.
+  const [plan, setPlan] = useState(null);
+  const [asked, setAsked] = useState(null);
+
+  async function draftWithAI(ask = asked) {
+    setAsked(ask);
     setDrafting(true);
     setError(null);
     try {
       const response = await fetch("/api/admin/quotations/draft", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ leadId: lead.id }),
+        body: JSON.stringify({ leadId: lead.id, ...(ask ?? {}) }),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -390,7 +398,11 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
         lines: d.lines.map((l) => ({ ...l, detail: l.detail ?? "" })),
         inclusions: d.inclusions,
         exclusions: d.exclusions,
+        ...(ask?.destination ? { destination: ask.destination } : {}),
+        ...(ask?.travellers ? { travellers: ask.travellers } : {}),
       });
+      // A plan the customer already saw is on the lead, and the server keeps it.
+      setPlan(d.itinerary && d.itinerary.days !== lead.itinerary?.days && (!lead.itinerary || ask?.destination) ? d.itinerary : null);
       setAssumptions(d.assumptions ?? []);
       setGrounding(data.grounding ?? null);
       setQuestion(d.clarifyingQuestion ?? null);
@@ -414,7 +426,7 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
   useEffect(() => {
     if (!autoDraft || existing || autoDrafted.current) return;
     autoDrafted.current = true;
-    draftWithAI();
+    draftWithAI(takeQuoteAsk(lead.id));
     // draftWithAI is stable for the life of this component and re-running on
     // its identity would fire a second paid call.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -432,6 +444,7 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
       discount: Number(form.discount) || 0,
       taxPercent: Number(form.taxPercent) || 0,
       terms: form.terms || null,
+      ...(plan ? { itinerary: plan } : {}),
     };
 
     try {
@@ -507,13 +520,17 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
           </div>
           <button
             type="button"
-            onClick={draftWithAI}
+            onClick={() => draftWithAI()}
             disabled={drafting || sent}
             className="shrink-0 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-bold text-white disabled:opacity-40"
           >
             {drafting ? "Drafting…" : "Draft with AI"}
           </button>
         </div>
+
+        {asked?.instruction && (
+          <p className="mt-2.5 text-[12.5px] leading-relaxed text-paper-text">You asked for: {asked.instruction}</p>
+        )}
 
         {grounding && (
           <p className="mt-2.5 font-mono text-[10.5px] text-paper-text-muted">

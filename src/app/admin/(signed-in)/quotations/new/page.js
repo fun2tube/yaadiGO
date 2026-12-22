@@ -56,7 +56,8 @@ export default async function NewQuotationPage({ searchParams }) {
         </p>
       </header>
 
-      <QuoteBuilder lead={lead} autoDraft={autoDraft} />
+      {/* `t` changes each time the assistant is asked, so a second ask starts afresh. */}
+      <QuoteBuilder key={params?.t ?? "new"} lead={lead} autoDraft={autoDraft} />
     </>
   );
 }

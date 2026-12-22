@@ -226,7 +226,9 @@ function describeBrief(lead) {
     lines.push(`Meal plan: ${mealPlanLabel(brief.mealPlan)} - decided. Price exactly this plan.`);
   }
 
-  if (brief.rooms?.length) {
+  // From what was saved, not the normalised brief: that fills in one double
+  // room when nothing was, and this line says the customer agreed to it.
+  if (lead.brief?.rooms?.length && brief.rooms?.length) {
     lines.push(
       `Rooms: ${brief.rooms
         .map(
@@ -460,6 +462,8 @@ export async function draftQuotation({ lead, itinerary, instruction }) {
     // Raised from 8000: the draft now carries a day-by-day as well as the
     // pricing, and a 10-day trip truncated mid-JSON at the old ceiling.
     maxOutputTokens: 16000,
+    // The salesperson is watching "Drafting…".
+    fast: true,
   });
 
   let parsed;
