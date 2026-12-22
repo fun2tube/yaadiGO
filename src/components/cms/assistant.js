@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { SparkleIcon, WhatsAppIcon } from "@/components/icons";
 import { whatsappTo } from "@/lib/crm/messages";
+import { createVoice, meansSave } from "@/lib/assistant/voice";
 import { ASSISTANT_EVENT } from "@/components/cms/assistant-button";
 
 const LOOKING = {
@@ -22,6 +23,28 @@ const VOICES = [
   { code: "hi-IN", label: "हिं", name: "Hindi" },
   { code: "en-IN", label: "EN", name: "English" },
 ];
+
+const PROBLEMS = {
+  unsupported: "This browser can't take voice here. Use Chrome, or the mic on your keyboard.",
+  "not-allowed": "Allow the microphone for this site, then try again.",
+  "service-not-allowed": "Allow the microphone for this site, then try again.",
+  "audio-capture": "No microphone was found.",
+};
+
+const PLACEHOLDER = {
+  off: "Talk or type",
+  listening: "Listening. It sends by itself when you pause.",
+  waiting: "Talk or type",
+  speaking: "Speaking…",
+};
+
+const PREFS = "yaadigo-assistant";
+function readPrefs() {
+  try { return JSON.parse(localStorage.getItem(PREFS)) ?? {}; } catch { return {}; }
+}
+function writePrefs(change) {
+  try { localStorage.setItem(PREFS, JSON.stringify({ ...readPrefs(), ...change })); } catch { /* private mode */ }
+}
 
 /** Read the server's event stream. */
 async function* events(response) {
@@ -46,8 +69,9 @@ async function* events(response) {
 /**
  * The staff assistant, on every admin screen.
  *
- * Speak or type. After a call it fills in the entry and shows it; nothing is
- * saved until the person presses Save, and a WhatsApp message is only ever
+ * Tap Talk once for a spoken conversation (lib/assistant/voice.js), or type.
+ * After a call it fills in the entry and shows it; nothing is
+ * saved until the person presses Save or says "save", and a WhatsApp message is only ever
  * opened in their own WhatsApp for them to send.
  */
 export default function Assistant({ canUpdateLeads, seesTeam }) {
@@ -56,14 +80,16 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [looking, setLooking] = useState(null);
-  const [listening, setListening] = useState(false);
-  const [voice, setVoice] = useState("hi-IN");
+  const [voiceState, setVoiceState] = useState("off");
+  const [language, setLanguage] = useState("hi-IN");
+  const [sound, setSound] = useState(true);
   const [error, setError] = useState(null);
 
   const pathname = usePathname();
   const router = useRouter();
   const leadId = pathname?.match(/^\/admin\/leads\/([^/]+)$/)?.[1] ?? null;
-  const recognition = useRef(null);
+  const voice = useRef(null);
+  const latest = useRef({});
   const request = useRef(null);
   const inputRef = useRef(null);
   const endRef = useRef(null);
@@ -71,108 +97,132 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
   const patchLast = (change) =>
     setMessages((list) => list.map((m, i) => (i === list.length - 1 ? { ...m, ...change(m) } : m)));
 
-  const send = useCallback(
-    async (text) => {
-      const content = text.trim();
-      if (!content || request.current) return;
-      recognition.current?.abort();
-      const history = [...messages, { role: "user", content }];
-      setMessages([...history, { role: "assistant", content: "" }]);
-      setDraft("");
-      setError(null);
-      setBusy(true);
-      const controller = new AbortController();
-      request.current = controller;
-      let failed = null;
-      try {
-        // Recent turns only, starting on the person's own words.
-        const recent = history
-          .filter((m) => m.content || m.proposal)
-          .slice(-12)
-          .map((m) => ({
-            role: m.role,
-            content: `${m.content || "(Showed an entry to check.)"}${m.proposal ? `\n[Entry for ${m.proposal.customer}: ${m.saved ? "saved by the person" : "not saved"}]` : ""}`.slice(0, 4000),
-          }));
-        while (recent[0]?.role !== "user") recent.shift();
-        const response = await fetch("/api/admin/assistant", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ leadId, messages: recent }),
-          signal: controller.signal,
-        });
-        if (!response.ok) {
-          failed = (await response.json().catch(() => ({}))).message ?? "The assistant isn't reachable.";
-        } else {
-          for await (const { type, data } of events(response)) {
-            if (type === "text") {
-              setLooking(null);
-              patchLast((m) => ({ content: m.content + data.text }));
-            } else if (type === "tool") setLooking(LOOKING[data.name] ?? "Checking");
-            else if (type === "proposal") patchLast(() => ({ proposal: data }));
-            else if (type === "error") failed = data.message;
-          }
-        }
-      } catch (problem) {
-        if (problem.name !== "AbortError") failed = "The connection dropped. Try again.";
-      } finally {
-        request.current = null;
-        setBusy(false);
-        setLooking(null);
-        if (failed) {
-          setError(failed);
-          setMessages((list) => (list.at(-1)?.role === "assistant" && !list.at(-1).content && !list.at(-1).proposal ? list.slice(0, -2) : list));
-          setDraft((current) => current || content);
+  async function send(text, { fromButton = false } = {}) {
+    const content = text.trim();
+    if (!content || request.current) return;
+    const spoken = voiceState !== "off" || Boolean(voice.current?.talking);
+    const history = [...messages, { role: "user", content }];
+    setMessages([...history, { role: "assistant", content: "" }]);
+    setDraft("");
+    setError(null);
+    setBusy(true);
+    const controller = new AbortController();
+    request.current = controller;
+    let failed = null;
+    let answer = "";
+    let proposed = false;
+    try {
+      // Recent turns only, starting on the person's own words.
+      const recent = history
+        .filter((m) => m.content || m.proposal)
+        .slice(-12)
+        .map((m) => ({
+          role: m.role,
+          content: `${m.content || "(Showed an entry to check.)"}${m.proposal ? `\n[Entry for ${m.proposal.customer}: ${m.saved ? "saved by the person" : "not saved"}]` : ""}`.slice(0, 4000),
+        }));
+      while (recent[0]?.role !== "user") recent.shift();
+      const response = await fetch("/api/admin/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          leadId,
+          messages: recent,
+          aloud: sound || spoken,
+          // The app's own buttons are written in English; the person may not be.
+          replyIn: fromButton ? (language === "hi-IN" ? "Hindi" : "English") : undefined,
+        }),
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        failed = (await response.json().catch(() => ({}))).message ?? "The assistant isn't reachable.";
+      } else {
+        for await (const { type, data } of events(response)) {
+          if (type === "text") {
+            answer += data.text;
+            setLooking(null);
+            patchLast((m) => ({ content: m.content + data.text }));
+          } else if (type === "tool") setLooking(LOOKING[data.name] ?? "Checking");
+          else if (type === "proposal") {
+            proposed = true;
+            patchLast(() => ({ proposal: data }));
+          } else if (type === "error") failed = data.message;
         }
       }
-    },
-    [messages, leadId]
-  );
-
-  const listen = useCallback(() => {
-    const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
-    if (!Recognition) {
-      setError("This browser can't take voice here. Use Chrome, or the mic on your keyboard.");
-      inputRef.current?.focus();
+    } catch (problem) {
+      if (problem.name === "AbortError") return;
+      failed = "The connection dropped. Try again.";
+    } finally {
+      request.current = null;
+      setBusy(false);
+      setLooking(null);
+    }
+    if (failed) {
+      voice.current?.stop();
+      setError(failed);
+      setMessages((list) => (list.at(-1)?.role === "assistant" && !list.at(-1).content && !list.at(-1).proposal ? list.slice(0, -2) : list));
+      setDraft((current) => current || content);
       return;
     }
-    const session = new Recognition();
-    session.lang = voice;
-    session.interimResults = true;
-    session.continuous = true;
-    session.onresult = (event) => setDraft([...event.results].map((r) => r[0].transcript.trim()).join(" "));
-    session.onerror = (event) => {
-      if (event.error === "not-allowed") setError("Allow the microphone for this site, then try again.");
-      else if (event.error === "no-speech") setError("I didn't hear anything. Try again.");
-      else if (event.error !== "aborted") setError("Voice didn't work just now. You can type instead.");
-    };
-    session.onend = () => {
-      setListening(false);
-      recognition.current = null;
-    };
-    recognition.current = session;
+    const hindi = language === "hi-IN";
+    const fallback = proposed ? (hindi ? "एंट्री तैयार है। देखकर सेव बोलिए।" : "The entry is ready. Check it and say save.") : "";
+    voice.current?.reply(answer.trim() || fallback, { aloud: sound });
+  }
+
+  /** What was said: "save" acts on the card waiting on screen, anything else is a message. */
+  function heardAll(text) {
+    const waiting = messages.findLastIndex((m) => m.proposal);
+    if (waiting !== -1 && !messages[waiting].saved && meansSave(text)) {
+      setDraft("");
+      save(waiting);
+    } else send(text);
+  }
+
+  function getVoice() {
+    voice.current ??= createVoice({
+      Recognition: window.SpeechRecognition ?? window.webkitSpeechRecognition,
+      synth: window.speechSynthesis,
+      Utterance: window.SpeechSynthesisUtterance,
+      onState: setVoiceState,
+      onHeard: setDraft,
+      onSend: (text) => latest.current.heardAll(text),
+      onProblem: (code) => setError(PROBLEMS[code] ?? "Voice didn't work just now. You can type instead."),
+    });
+    return voice.current;
+  }
+
+  function talk(code = language) {
     setError(null);
-    setListening(true);
-    session.start();
-  }, [voice]);
+    getVoice().start(code);
+  }
+
+  // The voice and the page's own events outlive one render; this keeps them
+  // calling the current one.
+  useEffect(() => {
+    latest.current = { heardAll, send, talk, getVoice };
+  });
 
   useEffect(() => {
     const onOpen = (event) => {
+      const prefs = readPrefs();
+      if (prefs.language) setLanguage(prefs.language);
+      if (prefs.sound === false) setSound(false);
       setOpen(true);
-      if (event.detail?.ask) send(event.detail.ask);
-      else if (event.detail?.listen && !recognition.current) listen();
+      latest.current.getVoice();
+      if (event.detail?.ask) latest.current.send(event.detail.ask, { fromButton: true });
+      else if (event.detail?.listen) latest.current.talk(prefs.language);
     };
     window.addEventListener(ASSISTANT_EVENT, onOpen);
     return () => window.removeEventListener(ASSISTANT_EVENT, onOpen);
-  }, [send, listen]);
+  }, []);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [messages, looking, error, open]);
 
-  useEffect(() => () => { recognition.current?.abort(); request.current?.abort(); }, []);
+  useEffect(() => () => { voice.current?.stop(); request.current?.abort(); }, []);
 
   function close() {
-    recognition.current?.abort();
+    voice.current?.stop();
     setOpen(false);
   }
 
@@ -187,12 +237,26 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
         body: JSON.stringify(proposal.update),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) return mark({ saving: false, saveError: data.message ?? "That didn't save. Try again." });
+      if (!response.ok) {
+        const problem = data.message ?? "That didn't save. Try again.";
+        mark({ saving: false, saveError: problem });
+        if (voice.current?.talking) voice.current.reply(problem, { aloud: sound });
+        return;
+      }
       mark({ saving: false, saved: true });
       router.refresh();
+      if (voice.current?.talking) voice.current.reply(language === "hi-IN" ? "सेव हो गया। और बताइए?" : "Saved. What's next?", { aloud: sound });
     } catch {
+      voice.current?.stop();
       mark({ saving: false, saveError: "Couldn't reach the server. It may not have saved; check the lead." });
     }
+  }
+
+  const talking = voiceState !== "off";
+  function submit() {
+    // Mid-sentence, Send means "that's all": it goes the same way speech does.
+    if (voiceState === "listening") voice.current?.sendNow();
+    else send(draft);
   }
 
   const suggestions = [
@@ -206,7 +270,7 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
     return (
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => window.dispatchEvent(new CustomEvent(ASSISTANT_EVENT))}
         className="fixed bottom-[calc(env(safe-area-inset-bottom)+84px)] right-4 z-30 flex h-12 items-center gap-2 rounded-full bg-accent-deep pl-4 pr-5 text-[13.5px] font-semibold text-white shadow-lg lg:bottom-6 lg:right-6"
       >
         <SparkleIcon size={17} className="text-lime" /> Assistant
@@ -225,7 +289,22 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
         <h2 className="flex items-center gap-2 text-[14.5px] font-bold text-paper-text">
           <SparkleIcon size={16} className="text-accent" /> Assistant
         </h2>
-        <button type="button" onClick={close} className="-mr-2 h-9 px-3 text-[13px] font-semibold text-paper-text-muted">Close</button>
+        <div className="-mr-2 flex items-center">
+          <button
+            type="button"
+            aria-pressed={sound}
+            onClick={() => {
+              const next = !sound;
+              setSound(next);
+              writePrefs({ sound: next });
+              if (!next && voiceState === "speaking") voice.current?.reply("", { aloud: false });
+            }}
+            className="h-9 px-3 text-[13px] font-semibold text-paper-text-muted"
+          >
+            {sound ? "Sound on" : "Sound off"}
+          </button>
+          <button type="button" onClick={close} className="h-9 px-3 text-[13px] font-semibold text-paper-text-muted">Close</button>
+        </div>
       </header>
 
       <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
@@ -233,12 +312,12 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
           <div>
             <p className="text-[14px] leading-relaxed text-paper-text">
               {canUpdateLeads
-                ? "Finished a call? Tell me what was said and I'll fill in the entry. Or ask about your work."
+                ? "Finished a call? Tap Talk and tell me what was said. I'll fill in the entry and answer aloud. Or ask about your work."
                 : "Ask me anything about the work you can see here."}
             </p>
             <div className="mt-3 flex flex-col items-start gap-2">
               {suggestions.map((s) => (
-                <button key={s} type="button" onClick={() => send(s)} className="rounded-full border border-paper-line-strong bg-card px-3.5 py-2 text-left text-[13px] font-medium text-paper-text">
+                <button key={s} type="button" onClick={() => send(s, { fromButton: true })} className="rounded-full border border-paper-line-strong bg-card px-3.5 py-2 text-left text-[13px] font-medium text-paper-text">
                   {s}
                 </button>
               ))}
@@ -264,7 +343,7 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
       </div>
 
       <form
-        onSubmit={(e) => { e.preventDefault(); send(draft); }}
+        onSubmit={(e) => { e.preventDefault(); submit(); }}
         className="border-t border-paper-line px-3 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3"
       >
         <textarea
@@ -272,22 +351,23 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(draft); }
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); }
           }}
           rows={2}
           maxLength={3500}
-          placeholder={listening ? "Listening. Speak, then press Send." : "Speak or type"}
+          placeholder={PLACEHOLDER[voiceState]}
           aria-label="Message the assistant"
           className="w-full resize-none rounded-xl border border-paper-line-strong bg-card px-3 py-2.5 text-[16px] leading-snug text-paper-text outline-none focus:border-accent sm:text-[14px]"
         />
         <div className="mt-2 flex items-center gap-2">
           <button
             type="button"
-            onClick={() => (listening ? recognition.current?.stop() : listen())}
-            aria-pressed={listening}
-            className={`h-11 flex-1 rounded-full text-[13.5px] font-semibold ${listening ? "bg-danger text-white" : "bg-lime text-accent-deep"}`}
+            onClick={() => (talking && voiceState !== "speaking" ? voice.current?.stop() : talk())}
+            aria-pressed={talking && voiceState !== "speaking"}
+            disabled={busy && !talking}
+            className={`h-11 flex-1 rounded-full text-[13.5px] font-semibold disabled:opacity-40 ${talking && voiceState !== "speaking" ? "bg-danger text-white" : "bg-lime text-accent-deep"}`}
           >
-            {listening ? "Stop" : "Speak"}
+            {voiceState === "speaking" ? "Interrupt and talk" : talking ? "Stop talking" : "Talk"}
           </button>
           <div role="group" aria-label="Voice language" className="flex h-11 items-center rounded-full border border-paper-line-strong p-1">
             {VOICES.map((v) => (
@@ -295,10 +375,10 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
                 key={v.code}
                 type="button"
                 aria-label={v.name}
-                aria-pressed={voice === v.code}
-                disabled={listening}
-                onClick={() => setVoice(v.code)}
-                className={`h-full min-w-10 rounded-full px-2 text-[12.5px] font-semibold ${voice === v.code ? "bg-accent-soft text-accent-deep" : "text-paper-text-muted"}`}
+                aria-pressed={language === v.code}
+                disabled={talking}
+                onClick={() => { setLanguage(v.code); writePrefs({ language: v.code }); }}
+                className={`h-full min-w-10 rounded-full px-2 text-[12.5px] font-semibold ${language === v.code ? "bg-accent-soft text-accent-deep" : "text-paper-text-muted"}`}
               >
                 {v.label}
               </button>
