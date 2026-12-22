@@ -375,7 +375,7 @@ export function register() {
 
       const p = event.payload ?? {};
       if (spec.audience.includes("agent") && p.agentId) await tellAgent(type, spec, event);
-      if (!spec.audience.includes("customer")) return;
+      if (!spec.audience.includes("customer") || p.quietForCustomer) return;
 
       if (p.customerEmail) {
         await queueForCustomer({

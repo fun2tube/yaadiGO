@@ -959,7 +959,7 @@ const t0 = Date.now();
         const t = document.body.innerText.toLowerCase();
         return {
           dayByDay: t.includes("day by day"),
-          days: (t.match(/\bDay \d+\b/g) || []).length,
+          days: (t.match(/\bday \d+\b/g) || []).length,
           cookieNotice: t.includes("can we use cookies"),
           minusBalance: /₹-|−₹/.test(t),
           images: Array.from(document.images).filter((i) => i.naturalWidth > 0).length,

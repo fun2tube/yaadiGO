@@ -136,6 +136,11 @@ export async function recordPayment({
       kind,
       method,
       reference: payment.reference,
+      bookingReference: booking.reference,
+      // A YaadiGo coupon is recorded as a payment so the booking adds up, but
+      // the customer paid nothing, so they get no receipt for it.
+      quietForCustomer: method === "YaadiGo offer",
+      tripTitle: booking.tripTitle ?? null,
       collected,
       outstanding: Math.max(0, total - collected),
       summary: `${kind === "refund" ? "Refund" : "Payment"} ₹${Math.abs(signed).toLocaleString(

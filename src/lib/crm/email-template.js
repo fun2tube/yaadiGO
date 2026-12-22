@@ -56,6 +56,11 @@ function firstName(name) {
   return first ? first.charAt(0).toUpperCase() + first.slice(1) : null;
 }
 
+function methodName(method) {
+  const names = { upi: "UPI", card: "Card", netbanking: "Net banking", bank: "Bank transfer", cash: "Cash", razorpay: "Online (Razorpay)", link: "Payment link", qr: "UPI QR" };
+  return names[String(method ?? "").toLowerCase()] ?? (method || null);
+}
+
 function inr(amount) {
   const n = Number(amount);
   return Number.isFinite(n) && n > 0 ? `₹${n.toLocaleString("en-IN")}` : null;
@@ -115,6 +120,32 @@ const COPY = {
     lead: () => "No money has been taken for this attempt. You can try again, or message us and we'll help.",
     rows: (p, e) => [["Booking", p.reference], ["Amount", inr(e.amount)]],
     button: (p) => (p.url ? { label: "Try again", url: absolute(p.url) } : { label: "Chat with us on WhatsApp", url: WHATSAPP }),
+  },
+  "payment.received": {
+    subject: (p, e) =>
+      p.kind === "refund"
+        ? `Your refund of ${inr(Math.abs(e.amount)) ?? "your payment"} is on its way`
+        : `Payment received${p.bookingReference ? ` for ${p.bookingReference}` : ""}, thank you`,
+    heading: (p) => (p.kind === "refund" ? "Your refund is on its way" : "Payment received, thank you"),
+    lead: (p) =>
+      p.kind === "refund"
+        ? "We've processed your refund. Banks usually take 5 to 7 working days to show it."
+        : Number(p.outstanding) > 0
+          ? "Here's your receipt. Keep it for your records."
+          : "Here's your receipt. Your booking is now paid in full.",
+    skipMessage: true,
+    rows: (p, e) => [
+      [p.kind === "refund" ? "Refunded" : "Received", inr(Math.abs(e.amount))],
+      ["Booking", p.bookingReference],
+      ["Trip", p.tripTitle],
+      ["Paid by", p.kind === "refund" ? null : methodName(p.method)],
+      ["Payment ref", p.reference],
+      [
+        "Balance",
+        p.kind === "refund" ? null : Number(p.outstanding) > 0 ? inr(p.outstanding) : "Paid in full",
+      ],
+    ],
+    button: () => ({ label: "Questions? WhatsApp us", url: WHATSAPP }),
   },
   "trip.upcoming": {
     subject: () => "Your trip is almost here",

@@ -593,7 +593,8 @@ export const NOTIFICATION_EVENTS = {
   // desk can call with another date if the traveller still wants to go.
   "booking.refunded_batch_full": { audience: ["admin", "sales"], title: "Paid late for a full batch, refunded" },
   "booking.handover": { audience: ["ops"], title: "Booking handed to operations" },
-  "payment.received": { audience: ["owner", "admin"], title: "Payment received" },
+  // The customer gets a branded receipt too (Pankaj, Dec 22).
+  "payment.received": { audience: ["owner", "admin", "customer"], title: "Payment received", customerTitle: "Payment received" },
   // The customer is the only audience that matters here — the link is for them,
   // and the salesperson just asked for it, so telling them is noise.
   "payment.link.sent": {

@@ -38,6 +38,33 @@ describe("branded customer emails", () => {
     expect(quote.rows).toContainEqual(["Total", "₹42,000"]);
   });
 
+  it("payment receipt: amount, booking, balance", () => {
+    const d = customerEmailFor({
+      type: "payment.received",
+      amount: 3000,
+      payload: { customerName: "Riya", kind: "advance", method: "UPI", reference: "pay_123", bookingReference: "YG-1042", tripTitle: "Kedarkantha Trek", outstanding: 9000 },
+    });
+    expect(d.subject).toBe("Payment received for YG-1042, thank you");
+    expect(d.rows).toEqual([
+      ["Received", "₹3,000"],
+      ["Booking", "YG-1042"],
+      ["Trip", "Kedarkantha Trek"],
+      ["Paid by", "UPI"],
+      ["Payment ref", "pay_123"],
+      ["Balance", "₹9,000"],
+    ]);
+    const full = customerEmailFor({ type: "payment.received", amount: 9000, payload: { kind: "balance", outstanding: 0, bookingReference: "YG-1042" } });
+    expect(full.rows).toContainEqual(["Balance", "Paid in full"]);
+    expect(full.paragraphs[0]).toContain("paid in full");
+  });
+
+  it("refund receipt reads as a refund", () => {
+    const d = customerEmailFor({ type: "payment.received", amount: -2000, payload: { kind: "refund", bookingReference: "YG-1042" } });
+    expect(d.heading).toBe("Your refund is on its way");
+    expect(d.rows[0]).toEqual(["Refunded", "₹2,000"]);
+    expect(d.rows.find(([l]) => l === "Balance")).toBeUndefined();
+  });
+
   it("greets by first name, or says hi there", () => {
     expect(customerEmailFor(events[0]).greeting).toBe("Hi Riya,");
     expect(customerEmailFor(events[8]).greeting).toBe("Hi there,");
