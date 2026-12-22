@@ -154,6 +154,7 @@ inspect() {
   payments_check
   if [ "${RUN_AICHECK:-0}" = 1 ]; then ai_check; fi
   if [ "${RUN_DISK:-0}" = 1 ]; then disk_report; fi
+  quote_data_check
   pdf_check
   if [ -n "$DOCKER_CLEANUP_ONCE" ] && [ ! -e "/root/docker-cleanup-$DOCKER_CLEANUP_ONCE" ]; then
     docker_cleanup_once
@@ -963,6 +964,20 @@ const t0 = Date.now();
 })();
 JS
   docker exec yaadigo-app sh -c 'df -h /dev/shm | tail -1; free -m | sed -n 2p' 2>&1
+}
+
+# What the quotations carry for the PDF (counts and yes/no only).
+quote_data_check() {
+  log "Quotations: itinerary days, template, photos (no names)"
+  db_sql -At -F ' | ' -c "
+    select left(q.id, 8), q.status, coalesce(jsonb_array_length(q.itinerary->'days'), 0) as days,
+      coalesce(q.content->>'template', '-') as template,
+      (q.content ? 'heroImageId' or q.content ? 'heroImageUrl') as hero,
+      coalesce(jsonb_array_length(q.content->'galleryImageIds'), 0) as gallery,
+      (l.trip_slug is not null) as lead_trip, (l.itinerary is not null) as lead_plan,
+      q.duration_days, left(coalesce(q.destination, '-'), 30)
+    from quotations q left join leads l on l.id = q.lead_id order by q.created_at desc limit 10" 2>&1 || true
+  db_sql -At -c "select string_agg(distinct k, ' ') from quotations, jsonb_object_keys(coalesce(content, '{}'::jsonb)) k" 2>&1 || true
 }
 
 DOCKER_CLEANUP_ONCE="2026-12-18-old-rentals-images"
