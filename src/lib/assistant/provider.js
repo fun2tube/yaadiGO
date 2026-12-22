@@ -10,7 +10,9 @@ import { createAnthropic } from "@/lib/ai/providers/anthropic";
  * website's planner. Separate from AI_PROVIDER so turning Claude on for staff
  * does not also move the public site, which has far more traffic, onto it.
  */
-const DEFAULT_MODEL = "claude-sonnet-5-6";
+// The cheapest current Claude: enough for entries and lookups, and at 50 messages
+// a day each the larger one costs about twenty times as much.
+const DEFAULT_MODEL = "claude-haiku-5-5";
 
 export function getAssistantProvider() {
   const apiKey = process.env.ANTHROPIC_API_KEY;

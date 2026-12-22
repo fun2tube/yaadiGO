@@ -6,6 +6,7 @@ import { enforceRateLimit, ADMIN_THINKING_BUDGET } from "@/lib/ai";
 import { getAssistantProvider, assistantError } from "@/lib/assistant/provider";
 import { assistantPrompt } from "@/lib/assistant/prompt";
 import { buildTools, canSeeLead } from "@/lib/assistant/tools";
+import { giveBack, takeMessage } from "@/lib/assistant/usage";
 import { getLead } from "@/lib/crm/leads";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +41,14 @@ export async function POST(request) {
     return Response.json({ message: assistantError(error, provider) }, { status: 429 });
   }
 
+  const usage = await takeMessage(user.id);
+  if (!usage.ok) {
+    return Response.json(
+      { message: `You've used all ${usage.limit} of today's messages. They start again at midnight. You can still save entries and fill in leads by hand.` },
+      { status: 429 }
+    );
+  }
+
   const { messages, aloud, replyIn } = parsed.data;
   const currentLeadId =
     parsed.data.leadId && canSeeLead(user, await getLead(parsed.data.leadId)) ? parsed.data.leadId : null;
@@ -60,8 +69,9 @@ export async function POST(request) {
           if (event.type === "text") send("text", { text: event.text });
           else if (event.type === "tool") send("tool", { name: event.name });
         }
-        send("done", {});
+        send("done", { left: usage.left });
       } catch (error) {
+        await giveBack(user.id).catch(() => {});
         if (!request.signal.aborted) send("error", { message: assistantError(error, provider) });
       } finally {
         try { controller.close(); } catch { /* the browser already left */ }
