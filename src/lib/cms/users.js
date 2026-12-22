@@ -105,6 +105,16 @@ export async function getUser(id) {
   return publicUser(await getRecord(USERS, id));
 }
 
+/**
+ * The person behind a session, and a mark that changes with their password,
+ * so changing it signs out every other device.
+ */
+export async function getSessionUser(id) {
+  const record = await getRecord(USERS, id);
+  if (!record) return null;
+  return { user: publicUser(record), stamp: crypto.createHash("sha256").update(record.passwordHash ?? "").digest("base64url").slice(0, 16) };
+}
+
 /** By email, WITH secrets — only for sign-in and token flows. */
 async function findRaw(email) {
   const rows = await listRecords(USERS);

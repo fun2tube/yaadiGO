@@ -20,6 +20,18 @@ async function registration() {
 export const pushSupported = () =>
   typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
+/** Already allowed on this phone: signing up again needs no question. */
+export const alertsAllowed = () => pushSupported() && Notification.permission === "granted";
+
+/** Made with a key this server no longer uses, so its alerts would never arrive. */
+function outdated(sub, publicKey) {
+  const used = sub?.options?.applicationServerKey;
+  if (!used) return false;
+  const now = keyBytes(publicKey);
+  const then = new Uint8Array(used);
+  return then.length !== now.length || then.some((b, i) => b !== now[i]);
+}
+
 export const isIos = () => typeof navigator !== "undefined" && /iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 /** unsupported | blocked | off | on, for the person signed in to this app. */
@@ -44,8 +56,13 @@ export async function enableAlerts(api) {
   if (!response.ok) throw new Error(data.message || "Phone alerts aren't available yet.");
   const reg = await registration();
   await navigator.serviceWorker.ready;
+  let current = await reg.pushManager.getSubscription();
+  if (current && outdated(current, data.publicKey)) {
+    await current.unsubscribe();
+    current = null;
+  }
   const sub =
-    (await reg.pushManager.getSubscription()) ??
+    current ??
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(data.publicKey) }));
   const saved = await fetch(api, {
     method: "POST",

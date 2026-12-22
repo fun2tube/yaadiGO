@@ -1,17 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { alertState, enableAlerts, isIos, sendTestAlert } from "@/components/cms/push-client";
+import { alertState, alertsAllowed, enableAlerts, isIos, sendTestAlert } from "@/components/cms/push-client";
 
 /**
  * Full-screen "Allow notifications" screen, like a phone app's first open
  * (Pankaj, Dec 18: "it should ask the permission as other mobile apps does").
  * Shown after sign-in until this phone gets alerts for the person signed in.
  * Allow brings up the phone's own Allow / Don't allow popup at once (browsers
- * only show it after a tap), then a test alert arrives. "Not now" hides it
- * until the app is next opened; blocked alerts get the steps to undo that.
+ * only show it after a tap), then a test alert arrives.
+ *
+ * Asked ONCE per phone, whatever the answer (Pankaj, Dec 22: it came back on
+ * every open and refresh). After that the bell's Phone alerts row is the place
+ * to turn them on. A phone that already allows notifications is never asked:
+ * whoever signs in on it is signed up quietly.
  */
-const SKIP = "yg-alerts-skip";
+const ASKED = "yg-alerts-asked";
+function answered() {
+  try { return Boolean(localStorage.getItem(ASKED)); } catch { return false; }
+}
+function remember() {
+  try { localStorage.setItem(ASKED, "1"); } catch { /* private mode: asked again next time */ }
+}
 export default function AlertsPrompt({ api, what, app }) {
   // hidden | off | blocked | ios | working | done
   const [state, setState] = useState("hidden");
@@ -22,7 +32,11 @@ export default function AlertsPrompt({ api, what, app }) {
     alertState(api)
       .then((s) => {
         if (!live) return;
-        if (sessionStorage.getItem(SKIP)) return;
+        if (s === "off" && alertsAllowed()) {
+          remember();
+          return enableAlerts(api);
+        }
+        if (answered()) return;
         if (s === "off" || s === "blocked") setState(s);
         else if (s === "unsupported" && isIos()) setState("ios");
       })
@@ -37,6 +51,7 @@ export default function AlertsPrompt({ api, what, app }) {
   async function turnOn() {
     setError("");
     setState("working");
+    remember();
     try {
       const next = await enableAlerts(api);
       if (next === "on") {
@@ -50,7 +65,7 @@ export default function AlertsPrompt({ api, what, app }) {
   }
 
   const later = () => {
-    sessionStorage.setItem(SKIP, "1");
+    remember();
     setState("hidden");
   };
 

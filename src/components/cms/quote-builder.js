@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   seatedTravellers,
   normaliseBrief,
@@ -16,6 +17,7 @@ import {
 import { QUOTE_LINE_KINDS, money } from "@/lib/crm/schema";
 import { AlertIcon, CheckIcon, SparkleIcon, ChevronIcon } from "@/components/icons";
 import { takeQuoteAsk } from "@/lib/assistant/quote-ask";
+import PdfDownloadButton from "@/components/pdf-download-button";
 import HotelLinePicker from "@/components/cms/hotel-line-picker";
 
 /**
@@ -314,8 +316,10 @@ function BriefRecap({ lead }) {
       {gaps.length > 0 && (
         <p className="mt-2.5 flex items-start gap-1.5 text-[12.5px] text-paper-text-muted">
           <AlertIcon size={13} className="mt-0.5 shrink-0" />
-          Not confirmed yet: <span className="text-paper-text">{gaps.join(", ")}</span>. The price
-          below assumes them.
+          <span>
+            Not confirmed yet: <span className="text-paper-text">{gaps.join(", ")}</span>. The price
+            below assumes them.
+          </span>
         </p>
       )}
     </div>
@@ -355,6 +359,7 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
   const [saved, setSaved] = useState(null);
   const [pickingHotel, setPickingHotel] = useState(false);
   const totalsRef = useRef(null);
+  const router = useRouter();
 
   const totals = useMemo(
     () => price(form.lines, form.travellers, form.discount, form.taxPercent),
@@ -463,7 +468,7 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
       const data = await response.json();
       if (!response.ok) {
         setError(data.message);
-        return;
+        return null;
       }
 
       // The address bar follows the record. It stayed on /quotations/new after
@@ -480,8 +485,12 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
           ? "Sent. The customer has the link."
           : `Saved as version ${data.quotation.version}.`
       );
+      // The buttons and total above the form are the server's; keep them in step.
+      if (existing) router.refresh();
+      return data.quotation;
     } catch {
       setError("Couldn't reach the server.");
+      return null;
     } finally {
       setBusy(false);
     }
@@ -782,6 +791,22 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
         </div>
         )}
 
+        {/* Saves what is on screen first, so the file is never an older price. */}
+        {!sent && (
+          <div className="mt-2">
+            <PdfDownloadButton
+              before={async () => {
+                const quotation = await save("save");
+                return quotation ? `/api/admin/quotations/${quotation.id}/pdf` : null;
+              }}
+              label="Save and download PDF"
+              disabled={busy}
+              fullWidth
+              className="w-full rounded-xl border border-paper-line-strong px-4 py-3 text-[13.5px] font-bold text-paper-text"
+            />
+          </div>
+        )}
+
         {quotationId && (
           <Link
             href={`/admin/quotations/${quotationId}`}
@@ -789,7 +814,7 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
               sent ? "mt-3 rounded-xl border border-accent/40 px-4 py-3" : "mt-2"
             }`}
           >
-            {sent ? "Open this quotation — revise it or follow up" : "Open this quotation"}{" "}
+            {sent ? "Open this quotation — revise it or follow up" : "Add photos, preview or send on WhatsApp"}{" "}
             <ChevronIcon size={11} />
           </Link>
         )}

@@ -14,8 +14,37 @@ import { useState } from "react";
  * browser's own print as a fallback — never a button that silently does
  * nothing.
  */
+/** Fetch a PDF and hand it to the browser's downloads. Throws a sentence to show. */
+async function savePdf(href, { body = null, filename }) {
+  const response = await fetch(href, {
+    method: body ? "POST" : "GET",
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.message ?? "The PDF couldn't be made just now.");
+  }
+
+  const blob = await response.blob();
+  const named = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1];
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = named ?? filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Revoked after the click has been handled, not synchronously — Safari
+  // cancels a download whose object URL disappears in the same tick.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** `before` runs first and returns the address to fetch, or null to stop (it has said why). */
 export default function PdfDownloadButton({
   href,
+  before = null,
   body = null,
   filename = "YaadiGo.pdf",
   label = "Download PDF",
@@ -30,29 +59,8 @@ export default function PdfDownloadButton({
     setState("busy");
     setMessage("");
     try {
-      const response = await fetch(href, {
-        method: body ? "POST" : "GET",
-        headers: body ? { "Content-Type": "application/json" } : undefined,
-        body: body ? JSON.stringify(body) : undefined,
-      });
-
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.message ?? "The PDF couldn't be made just now.");
-      }
-
-      const blob = await response.blob();
-      const named = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1];
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = named ?? filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      // Revoked after the click has been handled, not synchronously — Safari
-      // cancels a download whose object URL disappears in the same tick.
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      const from = before ? await before() : href;
+      if (from) await savePdf(from, { body, filename });
       setState("idle");
     } catch (error) {
       setMessage(error?.message || "The PDF couldn't be made just now.");
