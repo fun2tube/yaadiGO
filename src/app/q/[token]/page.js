@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getByToken } from "@/lib/crm/quotations";
-import { customerContent } from "@/lib/crm/quote-view";
+import { customerContent, withTripDetails } from "@/lib/crm/quote-view";
 import QuotationDocument from "@/components/quote/templates";
 import QuoteDecision from "@/components/cms/quote-decision";
 import PdfDownloadButton from "@/components/pdf-download-button";
@@ -22,7 +22,8 @@ export default async function CustomerQuotationPage({ params }) {
   if (!q) notFound();
 
   // Content and the named owner — shared with the PDF (lib/crm/quote-view.js).
-  const content = await customerContent(q);
+  const shown = await withTripDetails(q, await customerContent(q));
+  const content = shown.content;
   const decided = q.status === "approved" || q.status === "rejected";
 
   return (
@@ -37,7 +38,7 @@ export default async function CustomerQuotationPage({ params }) {
         />
       </div>
 
-      <QuotationDocument quotation={q} content={content}>
+      <QuotationDocument quotation={shown.quotation} content={content}>
         {!decided && <QuoteDecision token={token} total={q.total} />}
 
         {decided && (

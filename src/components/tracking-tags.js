@@ -110,7 +110,7 @@ export default function TrackingTags({ gtmId, ga4Id, metaPixelId, clarityId }) {
     listeners.forEach((fn) => fn());
   }
 
-  if (!any || choice || /^\/(admin|partner)(\/|$)/.test(pathname)) return null;
+  if (!any || choice || /^\/(admin|partner|pdf)(\/|$)/.test(pathname)) return null;
 
   return (
     <div

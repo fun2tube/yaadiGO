@@ -108,9 +108,28 @@ export function paymentSchedule(total, schedule = DEFAULT_PAYMENT_SCHEDULE, trav
   // its last row; it keeps working, because the last row absorbs the drift
   // either way. Its LABEL is fixed in the renderer (the last row never prints
   // a percentage).
-  const drift = (Number(total) || 0) - rows.reduce((sum, r) => sum + r.amount, 0);
-  if (rows.length > 0) rows[rows.length - 1].amount += drift;
-  return rows;
+  //
+  // No row may ask for more than is still owed. On a short trip the flat
+  // advance can be most of the total (₹10,000 of ₹12,074 for two people), and
+  // the 50% row on top of it pushed the balance to −₹3,963 on a real PDF
+  // (Dec 22). Now the advance is capped at the total, a middle row that no
+  // longer fits is skipped, the last row takes the rest, and rows that come
+  // to nothing are left out (never the first).
+  const owed = Math.max(0, Number(total) || 0);
+  let left = owed;
+  rows.forEach((row, i) => {
+    if (i === rows.length - 1) {
+      row.amount = left;
+    } else if (i === 0) {
+      row.amount = Math.min(Math.max(0, row.amount), left);
+    } else {
+      // A middle instalment that no longer fits is skipped whole, so a row
+      // labelled "50% of the package" never shows some other amount.
+      row.amount = row.amount <= left ? Math.max(0, row.amount) : 0;
+    }
+    left -= row.amount;
+  });
+  return rows.filter((row, i) => i === 0 || row.amount > 0);
 }
 
 export const DEFAULT_HOW_TO_BOOK = [

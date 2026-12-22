@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getQuotation } from "@/lib/crm/quotations";
-import { customerContent } from "@/lib/crm/quote-view";
+import { customerContent, withTripDetails } from "@/lib/crm/quote-view";
 import { verifySignature } from "@/lib/pdf/sign";
 import { SITE_URL } from "@/lib/site";
 import QuotationDocument from "@/components/quote/templates";
@@ -28,7 +28,8 @@ export default async function QuotationPdfPage({ params, searchParams }) {
   const quotation = await getQuotation(id);
   if (!quotation) notFound();
 
-  const content = await customerContent(quotation);
+  const shown = await withTripDetails(quotation, await customerContent(quotation));
+  const content = shown.content;
 
   return (
     <main data-pdf-ready className="bg-white">
@@ -38,7 +39,7 @@ export default async function QuotationPdfPage({ params, searchParams }) {
         </p>
       )}
 
-      <QuotationDocument quotation={quotation} content={content}>
+      <QuotationDocument quotation={shown.quotation} content={content}>
         {quotation.status === "sent" && quotation.token && (
           <div className="print-block mt-7 rounded-2xl border border-paper-line bg-paper-dim p-5">
             <p className="text-[14px] font-bold text-paper-text">Approve it, or ask for changes, online</p>

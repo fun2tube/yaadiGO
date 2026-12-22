@@ -64,6 +64,13 @@ describe("the balance row and the advance (review 2026-10-14, F7)", () => {
     expect(advanceFromSchedule(64155, DEFAULT_PAYMENT_SCHEDULE, 2)).toBe(10000);
   });
 
+  it("never prints a negative balance on a short trip (Dec 22 Chakrata quote)", () => {
+    const rows = paymentSchedule(12074, DEFAULT_PAYMENT_SCHEDULE, 2);
+    expect(rows.map((r) => r.amount)).toEqual([10000, 2074]);
+    expect(rows.every((r) => r.amount > 0)).toBe(true);
+    expect(rows.map((r) => r.label)).toEqual(["Advance to confirm your booking", "Balance"]);
+  });
+
   it("never asks an advance larger than the trip", async () => {
     const { advanceFromSchedule } = await import("@/lib/crm/quote-content");
     expect(advanceFromSchedule(4000, DEFAULT_PAYMENT_SCHEDULE, 2)).toBe(4000);

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/cms/auth";
 import { getQuotation } from "@/lib/crm/quotations";
-import { customerContent } from "@/lib/crm/quote-view";
+import { customerContent, withTripDetails } from "@/lib/crm/quote-view";
 import { userCan } from "@/lib/crm/schema";
 import QuotationDocument from "@/components/quote/templates";
 
@@ -26,7 +26,8 @@ export default async function QuotationPreviewPage({ params }) {
   const quotation = await getQuotation(id);
   if (!quotation) notFound();
 
-  const content = await customerContent(quotation);
+  const shown = await withTripDetails(quotation, await customerContent(quotation));
+  const content = shown.content;
   const draft = quotation.status === "draft";
 
   return (
@@ -61,7 +62,7 @@ export default async function QuotationPreviewPage({ params }) {
       </p>
 
       <div className="rounded-2xl border border-paper-line bg-paper px-4 py-6 sm:px-8">
-        <QuotationDocument quotation={quotation} content={content} />
+        <QuotationDocument quotation={shown.quotation} content={content} />
       </div>
     </>
   );
