@@ -2,7 +2,7 @@ import "server-only";
 import { listRecords } from "@/lib/cms/records";
 import { getTrips } from "@/lib/cms/catalogue";
 import { listBookings } from "@/lib/cms/bookings";
-import { userCan } from "@/lib/crm/schema";
+import { userCan, visibleBookings } from "@/lib/crm/schema";
 import { listAgents, assignmentBoard } from "@/lib/partners/agents";
 import { pendingReviewCount } from "@/lib/partners/offers";
 
@@ -42,7 +42,8 @@ export async function loadDesk(user) {
     can,
     seesTrips,
     leads: ownOnly ? leads.filter((l) => !l.ownerId || l.ownerId === user.id) : leads,
-    bookings,
+    // The same scope as the Bookings screen: a salesperson sees their own.
+    bookings: visibleBookings(user, bookings),
     holds,
     trips,
     agents,

@@ -23,6 +23,7 @@
 #   YAADIGO_SMTP_PASS      Zoho app password of info@yaadigo.com (site email)
 #   YAADIGO_ADMIN_PASSWORD first staff sign-in (info@yaadigo.com); no ' or $
 #   YAADIGO_GEMINI_API_KEY trip planner and Yaadi chat
+#   YAADIGO_ANTHROPIC_API_KEY  staff assistant on Claude (else it uses Gemini)
 #   YAADIGO_GSTIN          company GSTIN on invoices and quotations
 #   YAADIGO_RAZORPAY_KEY_ID / YAADIGO_RAZORPAY_KEY_SECRET /
 #   YAADIGO_RAZORPAY_WEBHOOK_SECRET   online payments
@@ -95,6 +96,7 @@ jobs:
           SMTP_HOST: ${{ vars.YAADIGO_SMTP_HOST || 'smtp.zoho.in' }}
           SMTP_USER: ${{ vars.YAADIGO_SMTP_USER || 'info@yaadigo.com' }}
           ADMIN_PASSWORD: ${{ secrets.YAADIGO_ADMIN_PASSWORD }}
+          ANTHROPIC_API_KEY: ${{ secrets.YAADIGO_ANTHROPIC_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.YAADIGO_GEMINI_API_KEY }}
           COMPANY_GSTIN: ${{ secrets.YAADIGO_GSTIN }}
           RAZORPAY_KEY_ID: ${{ secrets.YAADIGO_RAZORPAY_KEY_ID }}
@@ -109,7 +111,7 @@ jobs:
               # Percent-encode user and password for the connection URL.
               printf 'SMTP_URL=%s\n' "$(python3 -c 'import os, urllib.parse as u; q = lambda v: u.quote(v, safe=""); print("smtps://%s:%s@%s:465" % (q(os.environ["SMTP_USER"]), q(os.environ["SMTP_PASS"]), os.environ["SMTP_HOST"]))')"
             fi
-            for k in ADMIN_PASSWORD GEMINI_API_KEY COMPANY_GSTIN RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET; do
+            for k in ADMIN_PASSWORD GEMINI_API_KEY ANTHROPIC_API_KEY COMPANY_GSTIN RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET; do
               if [ -n "${!k}" ]; then printf '%s=%s\n' "$k" "${!k}"; fi
             done
           } | ssh -i ~/.ssh/id_deploy -p "$PORT" -o BatchMode=yes "$USER_NAME@$HOST" \

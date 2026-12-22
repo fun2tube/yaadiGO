@@ -14,6 +14,7 @@ import {
   BOOKING_STAGES,
   TONE_CLASSES,
 } from "@/lib/crm/schema";
+import AssistantButton from "@/components/cms/assistant-button";
 import LeadActions from "@/components/cms/lead-actions";
 import TripBrief from "@/components/cms/trip-brief";
 import SellLead from "@/components/partner/admin/sell-lead";
@@ -163,6 +164,11 @@ export default async function LeadPage({ params }) {
           >
             Email
           </a>
+        )}
+        {canWrite && (
+          <AssistantButton listen className="rounded-lg bg-lime px-3.5 py-2 text-[12.5px] font-bold text-accent-deep">
+            Tell what happened on the call
+          </AssistantButton>
         )}
       </div>
 

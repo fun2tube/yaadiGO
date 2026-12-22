@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import TeamBoard from "@/components/cms/team-board";
+import PracticePanel from "@/components/cms/practice-panel";
+import { isPractice } from "@/lib/crm/practice-shared";
 import { currentUser } from "@/lib/cms/auth";
 import { listUsers, ensureBootstrapAdmin } from "@/lib/cms/users";
 import { userCan } from "@/lib/crm/schema";
@@ -41,6 +43,8 @@ export default async function TeamPage() {
           </p>
         </div>
       )}
+
+      {userCan(user, "team.write") && <PracticePanel active={users.some((u) => isPractice(u) && u.status === "active")} />}
 
       <TeamBoard initialUsers={users} />
     </>

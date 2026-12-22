@@ -6,6 +6,9 @@ import { rankLeads, followUpDraft } from "@/lib/admin/lead-score";
 import { buildBriefing } from "@/lib/admin/briefing";
 import { SUGGESTIONS } from "@/lib/admin/ask";
 import AskBox from "@/components/cms/ask-box";
+import WorkToday from "@/components/cms/work-today";
+import { buildMyDay } from "@/lib/crm/workspace";
+import { userCan } from "@/lib/crm/schema";
 import CheckInCard from "@/components/cms/check-in-card";
 import { ChevronIcon, CheckIcon } from "@/components/icons";
 
@@ -81,6 +84,9 @@ export default async function AdminOverview() {
   const desk = await loadDesk(user);
   const { can, seesTrips, leads, bookings } = desk;
 
+  const seesTeam = userCan(user, "team.read");
+  const day = can.leads ? await buildMyDay({ ownerId: seesTeam ? null : user.id }) : null;
+
   const now = renderedAt();
   const { items } = attentionItems(desk, { now });
   const departures = upcomingDepartures(desk.trips, { now, days: 14 });
@@ -108,6 +114,20 @@ export default async function AdminOverview() {
 
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-8 lg:gap-10">
+      {/* The day's work first, bright until it is opened that day */}
+      {day && (
+        <WorkToday
+          today={today}
+          team={seesTeam}
+          counts={[
+            { label: "Overdue calls", value: day.counts.overdue, href: "/admin/leads?due=overdue" },
+            { label: "Calls due today", value: day.counts.today, href: "/admin/leads?due=today" },
+            { label: "Not called yet", value: day.counts.untouched, href: "/admin/leads?stage=new" },
+            { label: "Quotes to chase", value: day.counts.chase, href: "/admin/quotations" },
+          ]}
+        />
+      )}
+
       {/* 0. Check in and out for the day: office or work from home */}
       <CheckInCard />
 
