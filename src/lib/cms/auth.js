@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 
 import { userCan } from "@/lib/crm/schema";
-import { findForSignIn, getUser, recordSignIn, verifyPassword } from "@/lib/cms/users";
+import { findForSignIn, getSessionUser, recordSignIn, verifyPassword } from "@/lib/cms/users";
 import { mfaRequired } from "@/lib/cms/totp-shared";
 
 /**
@@ -26,7 +26,10 @@ import { mfaRequired } from "@/lib/cms/totp-shared";
  */
 
 export const SESSION_COOKIE = "yaadigo_admin";
-const MAX_AGE_SECONDS = 60 * 60 * 12;
+// A month, so the installed app stays signed in (Pankaj, Dec 22: "login bhi
+// save rehna chahiye"). It is tied to the password: changing that, or
+// suspending the person, ends it on every device at once.
+const MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 function secret() {
   const value = process.env.ADMIN_SESSION_SECRET;
@@ -64,20 +67,21 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(left, right);
 }
 
-export function createSessionValue(userId) {
+function createSessionValue(userId, stamp) {
   const expires = Date.now() + MAX_AGE_SECONDS * 1000;
   const payload = `${userId}.${expires}`;
-  return `${payload}.${sign(payload)}`;
+  return `${payload}.${sign(`${payload}.${stamp}`)}`;
 }
 
-function readSessionValue(value) {
+async function readSession(value) {
   if (!value || !secret()) return null;
   const parts = String(value).split(".");
   if (parts.length !== 3) return null;
   const [userId, expires, signature] = parts;
-  if (!safeEqual(signature, sign(`${userId}.${expires}`))) return null;
-  if (Number(expires) < Date.now()) return null;
-  return { userId };
+  if (!(Number(expires) > Date.now())) return null;
+  const found = await getSessionUser(userId);
+  if (!found || !safeEqual(signature, sign(`${userId}.${expires}.${found.stamp}`))) return null;
+  return found.user;
 }
 
 export const SESSION_OPTIONS = {
@@ -92,15 +96,12 @@ export const SESSION_OPTIONS = {
  * Who is making this request, or null.
  *
  * Permissions come from the stored record, never the cookie. A cookie lasts
- * twelve hours; if someone is suspended or loses a module in that window the
+ * a month; if someone is suspended or loses a module in that window the
  * change has to bite now.
  */
 export async function currentUser() {
   const jar = await cookies();
-  const session = readSessionValue(jar.get(SESSION_COOKIE)?.value);
-  if (!session) return null;
-
-  const user = await getUser(session.userId);
+  const user = await readSession(jar.get(SESSION_COOKIE)?.value);
   if (!user || user.status !== "active") return null;
   return user;
 }
@@ -176,8 +177,10 @@ export function mustSetUpMfa(user) {
 }
 
 export async function startSession(userId) {
+  const found = await getSessionUser(userId);
+  if (!found) return;
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, createSessionValue(userId), SESSION_OPTIONS);
+  jar.set(SESSION_COOKIE, createSessionValue(userId, found.stamp), SESSION_OPTIONS);
 }
 
 export async function endSession() {

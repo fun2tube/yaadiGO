@@ -28,7 +28,10 @@ const LOOKING = {
 const newQuote = (leadId) => `/admin/quotations/new?lead=${encodeURIComponent(leadId)}&draft=1&t=${Date.now()}`;
 
 // Above the phone's tab bar, clear of the page.
-const CORNER = "fixed bottom-[calc(env(safe-area-inset-bottom)+84px)] right-4 z-40 lg:bottom-6 lg:right-6";
+const CORNER = "fixed right-4 z-40 lg:right-6";
+const LOW = "bottom-[calc(env(safe-area-inset-bottom)+84px)] lg:bottom-6";
+// The quotation builder keeps its own bar there, with Save and Send in it.
+const ABOVE_BAR = "bottom-[calc(env(safe-area-inset-bottom)+148px)] lg:bottom-24";
 
 /** The cards: where each is saved, and what it says. */
 const CARDS = {
@@ -320,6 +323,7 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
     seesTeam && "How is website traffic this week?",
   ].filter(Boolean);
 
+  const corner = pathname?.startsWith("/admin/quotations/") ? ABOVE_BAR : LOW;
   const micOn = talking && voiceState !== "speaking";
   const tapMic = () => (micOn ? voice.current?.stop() : talk());
 
@@ -329,7 +333,7 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
         type="button"
         aria-label="Talk to the assistant"
         onClick={() => window.dispatchEvent(new CustomEvent(ASSISTANT_EVENT))}
-        className={`${CORNER} grid h-13 w-13 place-items-center rounded-full bg-accent-deep text-white shadow-lg`}
+        className={`${CORNER} ${corner} grid h-13 w-13 place-items-center rounded-full bg-accent-deep text-white shadow-lg`}
       >
         <SparkleIcon size={21} className="text-lime" />
       </button>
@@ -341,7 +345,7 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
     const reply = messages[latestReply];
     const status = busy && voiceState !== "speaking" ? `${looking ?? "Thinking"}…` : { listening: "Listening", waiting: "Thinking…", speaking: "Speaking" }[voiceState] ?? "Tap to talk";
     return (
-      <section role="dialog" aria-label="Assistant" onKeyDown={(e) => e.key === "Escape" && close()} className={`${CORNER} flex w-[min(300px,calc(100vw-32px))] flex-col items-end gap-2`}>
+      <section role="dialog" aria-label="Assistant" onKeyDown={(e) => e.key === "Escape" && close()} className={`${CORNER} ${corner} flex w-[min(300px,calc(100vw-32px))] flex-col items-end gap-2`}>
         {(reply?.content || reply?.proposal || draft || error) && (
           <div aria-live="polite" className="max-h-[52dvh] w-full overflow-y-auto rounded-2xl rounded-br-md border border-paper-line bg-paper px-3.5 py-3 shadow-xl">
             {draft && <p className="text-[13.5px] leading-snug text-paper-text-muted">{draft}</p>}

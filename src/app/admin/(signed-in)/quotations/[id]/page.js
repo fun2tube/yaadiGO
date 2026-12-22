@@ -64,12 +64,17 @@ export default async function QuotationPage({ params }) {
       />
 
       {userCan(user, "quotations.write") && (
-        <div className="mt-4">
-          <QuotePresentation
-            quotation={quotation}
-            initialContent={{ ...defaultContent(quotation), ...(quotation.content ?? {}) }}
-          />
-        </div>
+        <details className="group mt-4">
+          <summary className="flex cursor-pointer list-none items-center justify-between rounded-2xl border border-paper-line bg-card px-4 py-3.5 text-[14px] font-bold text-paper-text">
+            Photos, hotels and layout <span aria-hidden="true" className="text-paper-text-faint group-open:rotate-45">+</span>
+          </summary>
+          <div className="mt-2">
+            <QuotePresentation
+              quotation={quotation}
+              initialContent={{ ...defaultContent(quotation), ...(quotation.content ?? {}) }}
+            />
+          </div>
+        </details>
       )}
 
       {editable && lead ? (

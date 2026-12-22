@@ -1,7 +1,7 @@
 import { clientIp } from "@/lib/client-ip";
 import { z } from "zod";
 import { beginPasswordReset, changePassword, completePasswordReset } from "@/lib/cms/users";
-import { authorise } from "@/lib/cms/auth";
+import { authorise, startSession } from "@/lib/cms/auth";
 import { sendPasswordReset } from "@/lib/crm/staff-mail";
 
 export const dynamic = "force-dynamic";
@@ -97,5 +97,7 @@ export async function PATCH(request) {
   const result = await changePassword(user.id, parsed.data);
   if (result.error) return Response.json({ message: result.error }, { status: 400 });
 
-  return Response.json({ ok: true, message: "Password changed." });
+  // Every session ends with the old password; the person who changed it stays.
+  await startSession(user.id);
+  return Response.json({ ok: true, message: "Password changed. Other devices are signed out." });
 }

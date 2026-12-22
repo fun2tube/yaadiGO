@@ -144,10 +144,17 @@ export function renderOrigin(request) {
  */
 export async function renderPdf({ origin, path, inject = null, title = "YaadiGo" }) {
   const instance = await browser();
-  const page = await instance.newPage();
+  // Its own profile each time, and no service worker. The site registers one
+  // (public/sw.js), it stayed behind in the shared browser after the first
+  // render, and from then on it answered the navigation itself: Chromium
+  // reported no response and every PDF but the first since a restart failed
+  // (found Dec 22).
+  const context = await instance.createBrowserContext();
   const allowedOrigin = new URL(origin).origin;
 
   try {
+    const page = await context.newPage();
+    await page.setBypassServiceWorker(true);
     // A4 at 96dpi, so responsive layouts pick their print-width variant.
     await page.setViewport({ width: 794, height: 1123, deviceScaleFactor: 1 });
     await page.emulateMediaType("print");
@@ -227,7 +234,7 @@ export async function renderPdf({ origin, path, inject = null, title = "YaadiGo"
       margin: { top: "14mm", bottom: "16mm", left: "12mm", right: "12mm" },
     });
   } finally {
-    await page.close().catch(() => {});
+    await context.close().catch(() => {});
   }
 }
 
