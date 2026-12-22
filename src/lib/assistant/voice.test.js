@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createVoice, meansSave, speechLang, speechParts, GIVE_UP_MS, QUIET_MS } from "@/lib/assistant/voice";
+import { createVoice, meansSave, speakable, speaksHindi, speechLang, takeSentences, GIVE_UP_MS, QUIET_MS } from "@/lib/assistant/voice";
 
 let mic, spoken, calls, voice;
 class Recognition {
@@ -36,6 +36,7 @@ describe("a spoken conversation", () => {
     expect(spoken.map((u) => [u.text, u.lang])).toEqual([["ठीक है।", "hi-IN"]]);
     expect(mic.on).toBe(false); // it must not hear itself
     spoken[0].onend();
+    expect(spoken[1].text).toBe("सेव बोलिए।");
     spoken[1].onend();
     expect(mic.on).toBe(true);
     expect(calls.states).toEqual(["listening", "waiting", "speaking", "listening"]);
@@ -76,6 +77,47 @@ describe("a spoken conversation", () => {
     expect(calls.states.at(-1)).toBe("listening");
   });
 
+  it("starts speaking on the first sentence, before the reply is finished", () => {
+    voice.start("hi-IN");
+    const r = voice.beginReply({ aloud: true });
+    r.say("पहले नेहा को ");
+    expect(spoken).toHaveLength(0);
+    r.say("कॉल कीजिए। फिर");
+    expect(spoken.map((u) => u.text)).toEqual(["पहले नेहा को कॉल कीजिए।"]);
+    spoken[0].onend();
+    expect(mic.on).toBe(false); // more is coming; not our turn to listen yet
+    r.say(" राहुल को।");
+    r.end();
+    expect(spoken[1].text).toBe("फिर राहुल को।");
+    spoken[1].onend();
+    expect(mic.on).toBe(true);
+  });
+
+  it("fills a silence once, and only before the answer starts", () => {
+    const r = voice.beginReply({ aloud: true });
+    r.filler("एक सेकंड।");
+    r.filler("एक सेकंड।");
+    expect(spoken).toHaveLength(1);
+    const s = voice.beginReply({ aloud: true });
+    s.say("हाँ");
+    s.filler("एक सेकंड।");
+    expect(spoken).toHaveLength(1);
+  });
+
+  it("does not hang when the phone never says it finished speaking", () => {
+    voice.start("hi-IN");
+    voice.reply("ठीक है।", { aloud: true });
+    vi.advanceTimersByTime(10000);
+    expect(mic.on).toBe(true);
+  });
+
+  it("knows a device that has no Hindi voice", () => {
+    const has = (...langs) => speaksHindi({ getVoices: () => langs.map((lang) => ({ lang })) });
+    expect(has("en-US", "hi_IN")).toBe(true);
+    expect(has("en-US", "en-GB")).toBe(false);
+    expect(has()).toBe(true); // not loaded yet
+  });
+
   it("does not start listening after a typed question", () => {
     voice.reply("Two calls are due.", { aloud: true });
     spoken[0].onend();
@@ -99,6 +141,9 @@ describe("speech helpers", () => {
   it("picks the language and speaks clean text", () => {
     expect(speechLang("पहले Neha को कॉल")).toBe("hi-IN");
     expect(speechLang("Call Neha")).toBe("en-IN");
-    expect(speechParts("**Neha Kapoor (Practice)** first.\n- Budget 2.5 lakh")).toEqual(["Neha Kapoor  first.", "Budget 2.5 lakh"]);
+expect(speakable("**Neha Kapoor (Practice)** - Kerala, 2-3 दिन — ₹2.5 lakh")).toBe("Neha Kapoor, Kerala, 2 से 3 दिन, ₹2.5 lakh");
+    expect(takeSentences("- पहली बात\n- दूसरी। Budget 2.5 la")).toEqual({ sentences: ["पहली बात", "दूसरी।"], rest: " Budget 2.5 la" });
+    // Never just a dash, which a voice reads as "minus".
+    expect(takeSentences(" - ", { last: true }).sentences).toEqual([]);
   });
 });

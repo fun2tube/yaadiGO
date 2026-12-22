@@ -161,6 +161,15 @@ const FALLBACK_MODELS = [
 ];
 
 /**
+ * For a spoken reply: small models first, because they answer soonest, and a
+ * model that hasn't started within FAST_START_MS is passed over for the next.
+ */
+const FAST_MODELS = (process.env.ASSISTANT_GEMINI_MODELS || "gemini-3.5-flash-lite,gemini-flash-lite-latest,gemini-3-flash-preview,gemini-3.5-flash,gemini-3.6-flash")
+  .split(",").map((m) => m.trim()).filter(Boolean);
+const FAST_START_MS = 5000;
+const FAST_REST_MS = { quota: 60 * 60 * 1000, busy: 2 * 60 * 1000 };
+
+/**
  * generateJson limits (the quotation builder). The draft route allows 120 s
  * (maxDuration), so the whole ladder must give up comfortably inside it.
  */
@@ -185,6 +194,13 @@ export function createGemini({ apiKey, model, thinkingBudget, adminThinkingBudge
   // delays the visitor for nothing.
   let rung = 0;
   let demotedAt = 0;
+
+  // Models skipped for spoken replies, and until when.
+  const resting = new Map();
+  const fastModel = (tried) => {
+    const open = FAST_MODELS.filter((m) => !tried.has(m));
+    return open.find((m) => (resting.get(m) ?? 0) < Date.now()) ?? open[0] ?? null;
+  };
 
   function activeModel() {
     // Daily quotas reset and per-minute limits clear, so drop back to the
@@ -386,6 +402,7 @@ export function createGemini({ apiKey, model, thinkingBudget, adminThinkingBudge
       maxOutputTokens,
       maxTurns = 6,
       thinkingBudget: override,
+      fast = false,
       signal,
     }) {
       const byName = new Map(tools.map((tool) => [tool.name, tool]));
@@ -403,7 +420,8 @@ export function createGemini({ apiKey, model, thinkingBudget, adminThinkingBudge
       // echoed back to the model that issued it, and a mid-conversation switch
       // would send one model's signatures to another and break the history.
       // A conversation that starts on a working model finishes on it.
-      let conversationModel = activeModel();
+      const tried = new Set();
+      let conversationModel = fast ? fastModel(tried) : activeModel();
 
       /**
        * Open the first turn, retrying down the ladder.
@@ -422,8 +440,10 @@ export function createGemini({ apiKey, model, thinkingBudget, adminThinkingBudge
        */
       async function openStream(contents, isFirstTurn) {
         for (;;) {
+          const slow = fast && isFirstTurn ? new AbortController() : null;
+          const timer = slow && setTimeout(() => slow.abort(), FAST_START_MS);
           try {
-            return await client.models.generateContentStream({
+            const stream = await client.models.generateContentStream({
               model: conversationModel,
               contents,
               config: {
@@ -433,11 +453,30 @@ export function createGemini({ apiKey, model, thinkingBudget, adminThinkingBudge
                   tools: [{ functionDeclarations }],
                   ...thinking(override),
                 }),
-                abortSignal: signal,
+                abortSignal: slow ? (signal ? AbortSignal.any([signal, slow.signal]) : slow.signal) : signal,
               },
             });
+            if (!slow) return stream;
+            // Opened is not answering: wait for the first piece before trusting it.
+            const chunks = stream[Symbol.asyncIterator]();
+            const first = await chunks.next();
+            clearTimeout(timer);
+            return (async function* () {
+              if (!first.done) yield first.value;
+              yield* { [Symbol.asyncIterator]: () => chunks };
+            })();
           } catch (error) {
-            if (signal?.aborted || !isFirstTurn || !isExhausted(error)) throw error;
+            clearTimeout(timer);
+            if (fast && isFirstTurn && !signal?.aborted && (slow.signal.aborted || isExhausted(error) || Number(error?.status) === 404)) {
+              const quota = Number(error?.status) === 429;
+              console.warn(`[ai] ${conversationModel} skipped for a spoken reply (${slow.signal.aborted ? "slow" : error?.status})`);
+              resting.set(conversationModel, Date.now() + (quota ? FAST_REST_MS.quota : FAST_REST_MS.busy));
+              tried.add(conversationModel);
+              conversationModel = fastModel(tried);
+              if (conversationModel) continue;
+              if (slow.signal.aborted) throw Object.assign(new Error("No model answered in time."), { code: "AI_TIMEOUT" });
+            }
+            if (signal?.aborted || !isFirstTurn || !isExhausted(error) || fast) throw error;
             if (!demote(conversationModel, error)) throw error;
             conversationModel = activeModel();
           }

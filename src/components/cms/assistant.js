@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { SparkleIcon, WhatsAppIcon } from "@/components/icons";
 import { whatsappTo } from "@/lib/crm/messages";
-import { createVoice, meansSave } from "@/lib/assistant/voice";
+import { createVoice, meansSave, speaksHindi } from "@/lib/assistant/voice";
 import { ASSISTANT_EVENT } from "@/components/cms/assistant-button";
 
 const LOOKING = {
@@ -110,8 +110,15 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
     const controller = new AbortController();
     request.current = controller;
     let failed = null;
-    let answer = "";
-    let proposed = false;
+    let heardAnything = false;
+    const hindi = language === "hi-IN";
+    // No Hindi voice on this device: ask for Hindi in English letters, which
+    // its English voice can at least pronounce.
+    const roman = hindi && !speaksHindi(window.speechSynthesis);
+    const line = (devanagari, latin, english) => (!hindi ? english : roman ? latin : devanagari);
+    const speech = getVoice().beginReply({ aloud: sound });
+    // A person says "one second" rather than going silent.
+    const waiting = setTimeout(() => speech.filler(line("एक सेकंड, देखता हूँ।", "Ek second, dekhta hoon.", "One second, let me check.")), 1200);
     try {
       // Recent turns only, starting on the person's own words.
       const recent = history
@@ -129,6 +136,7 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
           leadId,
           messages: recent,
           aloud: sound || spoken,
+          roman,
           // The app's own buttons are written in English; the person may not be.
           replyIn: fromButton ? (language === "hi-IN" ? "Hindi" : "English") : undefined,
         }),
@@ -139,12 +147,12 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
       } else {
         for await (const { type, data } of events(response)) {
           if (type === "text") {
-            answer += data.text;
+            heardAnything = true;
+            speech.say(data.text);
             setLooking(null);
             patchLast((m) => ({ content: m.content + data.text }));
           } else if (type === "tool") setLooking(LOOKING[data.name] ?? "Checking");
           else if (type === "proposal") {
-            proposed = true;
             patchLast(() => ({ proposal: data }));
           } else if (type === "done") setLeft(data.left ?? null);
           else if (type === "error") failed = data.message;
@@ -154,10 +162,12 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
       if (problem.name === "AbortError") return;
       failed = "The connection dropped. Try again.";
     } finally {
+      clearTimeout(waiting);
       request.current = null;
       setBusy(false);
       setLooking(null);
     }
+    if (!failed && !heardAnything) failed = "The assistant didn't answer that time. Try again.";
     if (failed) {
       voice.current?.stop();
       setError(failed);
@@ -165,9 +175,7 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
       setDraft((current) => current || content);
       return;
     }
-    const hindi = language === "hi-IN";
-    const fallback = proposed ? (hindi ? "एंट्री तैयार है। देखकर सेव बोलिए।" : "The entry is ready. Check it and say save.") : "";
-    voice.current?.reply(answer.trim() || fallback, { aloud: sound });
+    speech.end();
   }
 
   /** What was said: "save" acts on the card waiting on screen, anything else is a message. */
@@ -194,6 +202,7 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
 
   function talk(code = language) {
     setError(null);
+    request.current?.abort(); // talking over an answer drops the rest of it
     getVoice().start(code);
   }
 
@@ -247,7 +256,10 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
       }
       mark({ saving: false, saved: true });
       router.refresh();
-      if (voice.current?.talking) voice.current.reply(language === "hi-IN" ? "सेव हो गया। और बताइए?" : "Saved. What's next?", { aloud: sound });
+      if (voice.current?.talking) {
+        const latin = !speaksHindi(window.speechSynthesis);
+        voice.current.reply(language !== "hi-IN" ? "Saved. What's next?" : latin ? "Save ho gaya. Aur bataiye?" : "सेव हो गया। और बताइए?", { aloud: sound });
+      }
     } catch {
       voice.current?.stop();
       mark({ saving: false, saveError: "Couldn't reach the server. It may not have saved; check the lead." });

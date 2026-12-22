@@ -153,6 +153,7 @@ inspect() {
   trip_save_check
   payments_check
   if [ "${RUN_AICHECK:-0}" = 1 ]; then ai_check; fi
+  if [ "${RUN_ASSISTANTCHECK:-0}" = 1 ]; then assistant_check; fi
   if [ "${RUN_DISK:-0}" = 1 ]; then disk_report; fi
   quote_data_check
   pdf_check
@@ -172,6 +173,39 @@ inspect() {
 # the site does for visitors arriving from outside. Stops a page early when
 # errors pass 1% or p97.5 passes 5 s. Writes nothing.
 RUN_LOADTEST=0
+
+# How long each free Gemini model takes to start answering a short Hindi
+# question with a tool on offer, as the staff assistant asks it. Made-up data,
+# two tries each, so it costs about a dozen free requests. Off by default.
+RUN_ASSISTANTCHECK=1
+assistant_check() {
+  log "Staff assistant: time to first words per model"
+  docker exec yaadigo-app node -e '
+    const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+    const models = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3-flash-preview", "gemini-3.5-flash", "gemini-3.6-flash"];
+    const body = (m) => JSON.stringify({
+      systemInstruction: { parts: [{ text: "You help a salesperson in a travel CRM. Reply in Hindi, Devanagari, two short spoken sentences. Known: overdue call Neha (Kerala, due 20 Dec); due today Rahul (Manali, new enquiry)." }] },
+      contents: [{ role: "user", parts: [{ text: "मुझे सबसे पहले किसको कॉल करना है?" }] }],
+      tools: [{ functionDeclarations: [{ name: "find_leads", description: "Search leads by name", parameters: { type: "object", properties: { search: { type: "string" } } } }] }],
+      generationConfig: { maxOutputTokens: 1500, ...(/lite/.test(m) ? {} : { thinkingConfig: { thinkingBudget: 0 } }) },
+    });
+    (async () => {
+      for (let n = 1; n <= 2; n++) for (const m of models) {
+        const t = Date.now(); let first = null, text = "";
+        try {
+          const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":streamGenerateContent?alt=sse", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: body(m), signal: AbortSignal.timeout(15000) });
+          if (!r.ok) { const e = await r.json().catch(() => ({})); console.log(n, m, "HTTP", r.status, String(e.error?.status), Date.now() - t + "ms"); continue; }
+          const d = new TextDecoder(); let buf = "";
+          for await (const c of r.body) { buf += d.decode(c, { stream: true }); first ??= Date.now() - t; }
+          for (const l of buf.split("\n")) if (l.startsWith("data: ")) for (const p of JSON.parse(l.slice(6)).candidates?.[0]?.content?.parts ?? []) text += p.text ?? (p.functionCall ? "[tool]" : "");
+          console.log(n, m, "first", first + "ms", "done", Date.now() - t + "ms", JSON.stringify(text.slice(0, 160)));
+        } catch (e) { console.log(n, m, "failed", e.name, Date.now() - t + "ms"); }
+      }
+    })();
+  ' || true
+  log "Staff assistant: recent reply times"
+  docker logs --since 24h yaadigo-app 2>&1 | grep -E "\[assistant\]|skipped for a spoken" | tail -20 || true
+}
 ai_check() {
   log "AI settings (names only)"
   docker exec yaadigo-app node -e '
