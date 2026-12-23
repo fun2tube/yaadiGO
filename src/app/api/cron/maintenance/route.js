@@ -1,4 +1,4 @@
-import { importCodeTrips, importCustomisedVendorTrips, importVendorTrips } from "@/lib/cms/trip-import";
+import { importCodeTrips, importCustomisedVendorTrips, importPaymentTestTrip, importVendorTrips } from "@/lib/cms/trip-import";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -11,6 +11,7 @@ export const maxDuration = 120;
  *   trips   move the trips still defined in code into the `trips` table
  *   vendor  publish partner trips (Kisse Kahani) and keep their Friday batches
  *   custom  add Holidays Planners' customised trips that are not on the site yet
+ *   test    the hidden ₹1 trip for checking real payments
  *
  * Gated by CRON_SECRET like /api/cron/follow-ups: closed, not open, when the
  * secret is missing.
@@ -30,6 +31,8 @@ export async function GET(request) {
     console.info("[maintenance] vendor", JSON.stringify(vendor));
     const custom = await importCustomisedVendorTrips();
     console.info("[maintenance] custom", JSON.stringify(custom));
+    const test = await importPaymentTestTrip();
+    console.info("[maintenance] payment test trip", JSON.stringify(test));
     const ok = trips.failed.length === 0 && vendor.failed.length === 0 && custom.failed.length === 0;
     return Response.json({ ok, trips, vendor, custom }, { status: ok ? 200 : 500 });
   } catch (error) {

@@ -30,6 +30,7 @@ export async function generateMetadata({ params }) {
   const description = `${tour.heroNote} Fixed departure ${tour.nextDeparture}, starting at ₹${tour.price.toLocaleString("en-IN")} per person.`;
   return {
     title: `${tour.title} — ${tour.duration}`,
+    ...(tour.unlisted ? { robots: { index: false, follow: false } } : {}),
     description,
     alternates: { canonical: `/group-tours/${tour.slug}` },
     // The trip's own photo, so a link pasted into WhatsApp or Instagram shows

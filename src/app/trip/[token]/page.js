@@ -181,7 +181,7 @@ export default async function TicketPage({ params, searchParams }) {
         </dl>
         <dl className="flex flex-col gap-2 border-t border-paper-line bg-paper-dim/60 px-5 py-4 text-[13px]">
           <div className="flex justify-between">
-            <dt className="text-paper-text-muted">Trip total</dt>
+            <dt className="text-paper-text-muted">Trip total{hold.agentId ? "" : ", GST included"}</dt>
             <dd className="font-semibold text-paper-text">
               {formatRupees(booking.total)}
             </dd>

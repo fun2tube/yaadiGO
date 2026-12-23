@@ -28,7 +28,8 @@ export default function NavMegaMenu({ trips = [], onNavigate, onAskYaadi }) {
   const leavingNext = trips
     .flatMap((tour) =>
       tour.departures
-        .filter((d) => d.status !== "soldout")
+        // Past, closed, cancelled and full batches stay in the list for the admin.
+        .filter((d) => d.bookable)
         .map((departure) => ({ tour, departure }))
     )
     .sort((a, b) => a.departure.start.localeCompare(b.departure.start))
