@@ -11,6 +11,7 @@ vi.mock("@/lib/cms/seats", () => ({ SEAT_HOLDS: "seatHolds" }));
 vi.mock("@/lib/crm/payments", () => ({ PAYMENTS: "payments" }));
 const fetchPaymentLink = vi.fn();
 vi.mock("@/lib/crm/razorpay", () => ({ fetchPaymentLink, fetchQrPayments: vi.fn(async () => ({ items: [] })) }));
+vi.mock("@/lib/marketplace/checkout", () => ({ closeUnpaidCheckout: vi.fn(async () => false) }));
 const handled = [];
 vi.mock("@/lib/crm/razorpay-webhook", () => ({
   handleRazorpayEvent: vi.fn(async (event) => {

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTicket, testPaymentsOn } from "@/lib/marketplace/checkout";
-import { CHECKOUT_MINUTES } from "@/lib/marketplace/checkout-shared";
+import { CHECKOUT_MINUTES, policyFor, todayInIndia } from "@/lib/marketplace/checkout-shared";
 import { getAgent } from "@/lib/partners/agents";
 import {
   balanceDueOn,
@@ -83,8 +83,10 @@ export default async function TicketPage({ params, searchParams }) {
   const agent = hold.agentId
     ? await getAgent(hold.agentId).catch(() => null)
     : null;
-  const policy = policyById(departure?.policy);
-  const dueOn = balanceDueOn(booking.departureStart, departure?.policy);
+  const policy = policyById(policyFor(departure));
+  const due = balanceDueOn(booking.departureStart, policyFor(departure));
+  // Booked close to the trip: the usual date has gone by already.
+  const dueOn = due && due >= todayInIndia() ? due : null;
   const head = HEADLINES[state];
   const paid = (booking.collected ?? 0) > 0;
   const whatsapp =
@@ -201,7 +203,7 @@ export default async function TicketPage({ params, searchParams }) {
           <div className="flex justify-between">
             <dt className="text-paper-text-muted">
               Balance{agent ? `, to ${agent.businessName}` : ""}
-              {dueOn ? `, by ${dayMonth(dueOn)}` : ""}
+              {dueOn ? `, by ${dayMonth(dueOn)}` : ", before the trip"}
             </dt>
             <dd className="font-semibold text-paper-text">
               {formatRupees(

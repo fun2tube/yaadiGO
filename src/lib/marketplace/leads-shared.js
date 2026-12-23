@@ -127,6 +127,7 @@ export const SOURCE_LABELS = {
   "corporate-mice": "Corporate MICE",
   "corporate-desk": "Corporate travel desk",
   "trip-chat": "Yaadi chat",
+  "unpaid-checkout": "Started booking, didn't pay",
   "meta-ads": "Meta ads",
   phone: "Phone call",
   whatsapp: "WhatsApp",

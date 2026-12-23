@@ -64,7 +64,7 @@ export default async function CustomerPage({ params }) {
           ) : null}
         </div>
         <p className="mt-0.5 font-mono text-[11.5px] text-paper-text-faint">
-          {[c.company, c.city, `first came via ${c.firstSource ?? "unknown"} on ${day(c.firstSeenAt)}`].filter(Boolean).join(" · ")}
+          {[c.company, c.city, `first came via ${c.firstSource === "checkout" ? "online booking" : (c.firstSource ?? "unknown")} on ${day(c.firstSeenAt)}`].filter(Boolean).join(" · ")}
         </p>
       </header>
 

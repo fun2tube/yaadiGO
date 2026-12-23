@@ -21,7 +21,7 @@ const sections = [
   {
     heading: "Which policy applies to your trip",
     paragraphs: [
-      "Every partner trip on YaadiGo follows one of the three policies below. The one for your date is shown before you pay and again on your ticket. The share that comes back is worked out on the trip price, and never more than what you have paid.",
+      "Every partner trip on YaadiGo follows one of the three policies below. Group trips that YaadiGo runs itself follow the Standard policy. The one for your date is shown before you pay and again on your ticket. The share that comes back is worked out on the trip price, and never more than what you have paid.",
     ],
   },
   ...POLICY_TEMPLATES.map((policy) => ({

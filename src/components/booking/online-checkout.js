@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CHECKOUT_MINUTES } from "@/lib/marketplace/checkout-shared";
+import { CHECKOUT_MINUTES, policyFor } from "@/lib/marketplace/checkout-shared";
+
+import { policyById, policyLines } from "@/lib/partners/offers-shared";
 
 const money = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
 
 /**
- * Book and pay in one go, for a partner's batch.
+ * Book and pay in one go.
  *
  * Posts the choices, never the money: the server prices everything again
  * from the live batch (lib/marketplace/checkout.js). On success the browser
@@ -25,6 +27,8 @@ export default function OnlineCheckout({
   // Pay just the booking amount now and the rest to the trip's operator, or
   // the whole trip now. Either way the seats are confirmed the same.
   const [payInFull, setPayInFull] = useState(false);
+  const own = !departure.agentId;
+  const policy = policyById(policyFor(departure));
   const [problems, setProblems] = useState({});
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -135,7 +139,7 @@ export default function OnlineCheckout({
         <div className="flex gap-2" role="radiogroup" aria-label="How much to pay now">
           <button type="button" role="radio" aria-checked={!payInFull} onClick={() => setPayInFull(false)} className={option(false)}>
             <span className="text-[13px] font-bold text-paper-text">{money(advance)} now</span>
-            <span className="text-[11.5px] text-paper-text-muted">Rest to the trip team</span>
+            <span className="text-[11.5px] text-paper-text-muted">{own ? "Rest before the trip" : "Rest to the trip team"}</span>
           </button>
           <button type="button" role="radio" aria-checked={payInFull} onClick={() => setPayInFull(true)} className={option(true)}>
             <span className="text-[13px] font-bold text-paper-text">{money(total)} now</span>
@@ -184,7 +188,7 @@ export default function OnlineCheckout({
           {autoDeal.label}: {money(autoDeal.discount)} off, already applied
         </p>
       )}
-      {codeOpen ? (
+      {own ? null : codeOpen ? (
         <div className="flex flex-col gap-1">
           <div className="flex gap-2">
             <input
@@ -205,6 +209,16 @@ export default function OnlineCheckout({
         <button type="button" onClick={() => setCodeOpen(true)} className="self-start text-[12.5px] font-semibold text-accent-deep">
           Have an offer code?
         </button>
+      )}
+      {policy && (
+        <details className="rounded-xl bg-paper-dim px-3.5 py-2.5 text-[12.5px] text-paper-text-muted">
+          <summary className="cursor-pointer font-semibold text-paper-text">If you cancel: {policy.label} policy</summary>
+          <ul className="mt-1.5 flex flex-col gap-1">
+            {policyLines(policy).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </details>
       )}
       {message && (
         <p

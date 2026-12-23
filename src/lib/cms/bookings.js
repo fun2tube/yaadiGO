@@ -77,6 +77,7 @@ export async function createBookingRequest({
   leadId = null,
   contact = {},
   salesOwnerId = null,
+  source = "website",
   // Converting a salesperson's hold: those seats are already the customer's,
   // so a batch the hold itself filled (or that closed since) is not a reason
   // to refuse. A cancelled or finished batch still is.
@@ -106,7 +107,7 @@ export async function createBookingRequest({
 
   return createRecord(
     BOOKINGS,
-    buildBookingRequest({ tour, departure, quote, travellers: people, leadId, contact, salesOwnerId })
+    buildBookingRequest({ tour, departure, quote, travellers: people, leadId, contact, salesOwnerId, source })
   );
 }
 

@@ -4,7 +4,9 @@ import {
   checkoutState,
   minutesLeft,
   normalisePhone,
+  policyFor,
   sellsOnline,
+  UNPAID,
 } from "./checkout-shared";
 
 const NOW = new Date("2026-12-15T10:00:00Z").getTime();
@@ -15,7 +17,7 @@ const hold = (over = {}) => ({
 });
 
 describe("which batches sell online", () => {
-  it("only a partner's batch with its own prices and booking amount", () => {
+  it("a partner's batch needs its own prices and booking amount", () => {
     expect(
       sellsOnline({
         agentId: "a1",
@@ -23,10 +25,27 @@ describe("which batches sell online", () => {
         bookingAmount: 2000,
       }),
     ).toBe(true);
-    expect(sellsOnline({ prices: { quad: 7499 }, bookingAmount: 2000 })).toBe(
-      false,
-    );
     expect(sellsOnline({ agentId: "a1", price: 7499 })).toBe(false);
+  });
+
+  it("YaadiGo's own batch sells once it has a price", () => {
+    expect(sellsOnline({ price: 7499 })).toBe(true);
+    expect(sellsOnline({ price: 0 })).toBe(false);
+    expect(sellsOnline(null)).toBe(false);
+  });
+
+  it("uses the partner's policy, or YaadiGo's own", () => {
+    expect(policyFor({ agentId: "a1", policy: "firm" })).toBe("firm");
+    expect(policyFor({ price: 7499 })).toBe("standard");
+  });
+});
+
+describe("a checkout closed because nobody paid", () => {
+  it("reads as a closed window, not a cancelled booking", () => {
+    const released = hold({ status: "released", releasedByName: UNPAID });
+    expect(checkoutState({ hold: released, booking: { status: "cancelled", collected: 0 }, now: NOW })).toBe("expired");
+    expect(checkoutState({ hold: released, booking: { status: "cancelled", collected: 2000 }, now: NOW })).toBe("cancelled");
+    expect(checkoutState({ hold: hold(), booking: { status: "cancelled", collected: 0 }, now: NOW })).toBe("cancelled");
   });
 });
 

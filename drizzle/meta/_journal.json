@@ -225,6 +225,13 @@
       "when": 1798017978983,
       "tag": "0031_booking_payment_links",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798020903615,
+      "tag": "0032_booking_customer",
+      "breakpoints": true
     }
   ]
 }
