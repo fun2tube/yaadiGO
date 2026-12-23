@@ -58,8 +58,6 @@ export const TABS = [
   // Visible to anyone who can read a booking, so sales can answer "has the
   // invoice gone out?" without asking accounts. Only ISSUING is restricted.
   { href: "/admin/invoices", label: "Invoices", Icon: ReceiptIcon, permission: "bookings.read" },
-  // Every payment, refund, failed try and link sent, with a download.
-  { href: "/admin/payments", label: "Payments", Icon: ReceiptIcon, permission: "bookings.read" },
   { href: "/admin/reports", label: "Reports", Icon: PulseIcon, permission: "reports.read" },
   { href: "/admin/traffic", label: "Traffic", Icon: LinkIcon, permission: "reports.read" },
   // Each team member's sales, follow-ups, attendance and incentive.
@@ -78,7 +76,7 @@ export const TABS = [
  */
 export const GROUPS = [
   { label: null, hrefs: ["/admin"] },
-  { label: "Sales", hrefs: ["/admin/leads", "/admin/customers", "/admin/quotations", "/admin/bookings", "/admin/payments"] },
+  { label: "Sales", hrefs: ["/admin/leads", "/admin/customers", "/admin/quotations", "/admin/bookings"] },
   {
     label: "Trips & operations",
     hrefs: ["/admin/trips", "/admin/departures", "/admin/partners", "/admin/partners/money", "/admin/hotels", "/admin/operations", "/admin/invoices"],

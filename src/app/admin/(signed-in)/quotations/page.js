@@ -4,7 +4,8 @@ import { currentUser } from "@/lib/cms/auth";
 import { listQuotations } from "@/lib/crm/quotations";
 import { listLeads } from "@/lib/crm/leads";
 import { listUsers } from "@/lib/cms/users";
-import { userCan, bookingScope, QUOTE_STATUSES, TONE_CLASSES, money } from "@/lib/crm/schema";
+import { listRecords } from "@/lib/cms/records";
+import { userCan, bookingScope, BOOKING_STAGES, QUOTE_STATUSES, TONE_CLASSES, money } from "@/lib/crm/schema";
 import { PERIOD_OPTIONS, granularityFor, resolvePeriod } from "@/lib/crm/periods";
 import { REGISTER_STATUSES, buildRegister } from "@/lib/crm/register";
 import BarChart from "@/components/cms/bar-chart";
@@ -53,7 +54,15 @@ export default async function QuotationsPage({ searchParams }) {
   const seesMargin = userCan(user, "team.read");
   const canWrite = userCan(user, "quotations.write");
 
-  const [quotations, leads, users] = await Promise.all([listQuotations(), listLeads(), listUsers({ includeInactive: true })]);
+  const [quotations, leads, users, bookings] = await Promise.all([listQuotations(), listLeads(), listUsers({ includeInactive: true }), listRecords("bookings")]);
+  // What became of an approved quotation: its booking, and whether that stands.
+  const bookingByQuote = new Map(bookings.filter((b) => b.quotationId).map((b) => [b.quotationId, b]));
+  const outcome = (r) => {
+    const b = bookingByQuote.get(r.id);
+    if (!b) return null;
+    const stage = BOOKING_STAGES.find((s) => s.value === b.status) ?? BOOKING_STAGES[0];
+    return { id: b.id, text: b.status === "cancelled" ? "Booking cancelled" : `Booked · ${stage.label}`, tone: TONE_CLASSES[stage.tone] };
+  };
   const { rows, kpis, series } = buildRegister({
     quotations,
     leads,
@@ -273,6 +282,7 @@ export default async function QuotationsPage({ searchParams }) {
                         </td>
                         <td className="px-3 py-2.5">
                           <span className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-bold ${TONE_CLASSES[meta.tone]}`}>{meta.label}</span>
+                          {outcome(r) && <Link href={`/admin/bookings/${outcome(r).id}`} className={`mt-1 block w-fit rounded-md px-2 py-0.5 text-[11px] font-bold ${outcome(r).tone}`}>{outcome(r).text}</Link>}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold text-paper-text">{money(r.total)}</td>
                         {seesMargin && (
@@ -299,6 +309,7 @@ export default async function QuotationsPage({ searchParams }) {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-[14px] font-bold text-paper-text">{r.customerName}</span>
                         <span className={`rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-bold ${TONE_CLASSES[meta.tone]}`}>{meta.label}</span>
+                        {outcome(r) && <span className={`rounded-md px-1.5 py-0.5 text-[10.5px] font-bold ${outcome(r).tone}`}>{outcome(r).text}</span>}
                       </div>
                       <p className="mt-0.5 truncate text-[12.5px] text-paper-text-muted">
                         {r.title} · v{r.version}

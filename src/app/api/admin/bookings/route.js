@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
+import { syncLeadWithBookings } from "@/lib/crm/lead-sync";
 import { removeRecord } from "@/lib/cms/records";
 import {
   BOOKINGS,
@@ -55,9 +56,9 @@ export async function PATCH(request) {
   }
 
   if (status) {
-    // Money on it: cancelling has to settle what goes back.
-    if (status === "cancelled" && (await getBookingFor(user, id)).collected > 0) {
-      return Response.json({ message: "They have paid. Open the booking and use Cancel there, so the refund is settled." }, { status: 409 });
+    // Cancelling needs a note and settles what goes back (bookings/cancel).
+    if (status === "cancelled") {
+      return Response.json({ message: "Open the booking and use Cancel and refund there. It needs a note." }, { status: 409 });
     }
     const result = await setBookingStatus(id, status, { note: note?.trim() || undefined });
     if (!result.ok) {
@@ -65,6 +66,8 @@ export async function PATCH(request) {
       // and the message is written to be read aloud to a customer.
       return Response.json({ message: result.message }, { status: 409 });
     }
+
+    await syncLeadWithBookings(result.booking?.leadId, { actor: user });
 
     // Seats changed, so every page that quotes availability is now stale.
     if (holdsSeats(status) || holdsSeats(result.booking?.status)) {

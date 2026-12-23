@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/cms/auth";
 import { getQuotation } from "@/lib/crm/quotations";
+import { bookingForQuotation } from "@/lib/crm/convert";
 import { getLead } from "@/lib/crm/leads";
-import { userCan, QUOTE_STATUSES, TONE_CLASSES, money } from "@/lib/crm/schema";
+import { userCan, BOOKING_STAGES, QUOTE_STATUSES, TONE_CLASSES, money } from "@/lib/crm/schema";
 import QuoteBuilder from "@/components/cms/quote-builder";
 import QuoteActions from "@/components/cms/quote-actions";
 import QuoteToTrip from "@/components/cms/quote-to-trip";
@@ -24,6 +25,8 @@ export default async function QuotationPage({ params }) {
   if (!canSeeQuotation(user, quotation)) notFound();
 
   const lead = await getLead(quotation.leadId);
+  const booking = userCan(user, "bookings.read") ? await bookingForQuotation(id) : null;
+  const stage = booking ? BOOKING_STAGES.find((x) => x.value === booking.status) ?? BOOKING_STAGES[0] : null;
   const meta = QUOTE_STATUSES.find((s) => s.value === quotation.status) ?? QUOTE_STATUSES[0];
 
   // A sent quotation is read-only. The price the customer approves has to be
@@ -56,6 +59,11 @@ export default async function QuotationPage({ params }) {
         <p className="mt-0.5 font-mono text-[11.5px] text-paper-text-faint">
           {lead?.name ?? "—"} · {quotation.travellers} travellers · {money(quotation.total)}
         </p>
+        {booking && (
+          <Link href={`/admin/bookings/${booking.id}`} className={`mt-2 inline-flex min-h-9 items-center rounded-lg px-3 text-[13px] font-bold ${TONE_CLASSES[stage.tone]}`}>
+            {booking.status === "cancelled" ? `Booking ${booking.reference} cancelled` : `Booked: ${booking.reference} · ${stage.label}`} →
+          </Link>
+        )}
       </header>
 
       <QuoteActions

@@ -31,7 +31,6 @@ describe("admin menu groups", () => {
       "/admin/partners/money": "invoices.write",
       "/admin/media": "quotations.read|catalogue.read|content.write",
       "/admin/invoices": "bookings.read",
-      "/admin/payments": "bookings.read",
       "/admin/reports": "reports.read",
       "/admin/traffic": "reports.read",
       "/admin/staff": "team.read",

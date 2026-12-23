@@ -251,6 +251,13 @@ export async function fetchPaymentLink(id) {
   return call(creds, `/payment_links/${encodeURIComponent(id)}`, { method: "GET" });
 }
 
+/** One payment as Razorpay has it, with `fee`: what they kept, GST included, in paise. Read only. */
+export async function fetchPayment(id) {
+  const creds = await credentials();
+  if (!creds) throw new Error("Razorpay is not set up.");
+  return call(creds, `/payments/${encodeURIComponent(id)}`, { method: "GET" });
+}
+
 /** The payments made on a QR code. Read only. */
 export async function fetchQrPayments(id) {
   const creds = await credentials();

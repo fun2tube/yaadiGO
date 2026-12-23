@@ -13,9 +13,12 @@ import ServiceList from "@/components/cms/service-list";
 import HandoverButton from "@/components/cms/handover-button";
 import PaymentLinkButton from "@/components/cms/payment-link-button";
 import ConfirmBookingButton from "@/components/cms/confirm-booking-button";
+import RefundButton from "@/components/cms/refund-button";
+import { getRecord } from "@/lib/cms/records";
 import CancelBooking from "@/components/cms/cancel-booking";
 import { cancelQuote } from "@/lib/crm/cancel";
-import { refundOwed } from "@/lib/crm/cancel-shared";
+import { refundable } from "@/lib/crm/payment-register";
+import { openCancelRequest, refundOwed } from "@/lib/crm/cancel-shared";
 import RecordPayment from "@/components/cms/record-payment";
 import { WhatsAppIcon } from "@/components/icons";
 
@@ -51,12 +54,31 @@ export default async function BookingPage({ params }) {
   const cancelled = booking.status === "cancelled";
   const outstanding = cancelled ? 0 : Math.max(0, (booking.total ?? 0) - (booking.collected ?? 0));
   const owed = refundOwed(booking, payments);
+  const online = payments.find((p) => refundable(p, payments) > 0) ?? null;
+  const lead = booking.leadId ? await getRecord("leads", booking.leadId) : null;
+  const customerId = booking.customerId ?? lead?.customerId ?? null;
 
   const canOperate = userCan(user, "services.write");
   const canSell = userCan(user, "bookings.write");
   const canTakeMoney = canRecordMoney(user);
   const canCancel = canSell && !["cancelled", "completed"].includes(booking.status);
   const quote = canCancel ? await cancelQuote(booking) : null;
+  const asked = openCancelRequest(booking);
+  const cancelForm = canCancel && (
+    <div id="cancel" className="mt-4 scroll-mt-20">
+      <CancelBooking
+        bookingId={booking.id}
+        paid={quote.paid}
+        policyRefund={quote.refund}
+        days={quote.days}
+        share={quote.share}
+        charge={quote.charge}
+        online={payments.reduce((sum, p) => sum + refundable(p, payments), 0)}
+        canSend={userCan(user, "invoices.write")}
+        asked={asked ? { reason: asked.requestReason, when: new Date(asked.requestedAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) } : null}
+      />
+    </div>
+  );
   // A website seat request nobody has confirmed: confirming is what holds the
   // seats, so money waits for it (lib/crm/payments.js).
   const needsConfirmation =
@@ -67,10 +89,10 @@ export default async function BookingPage({ params }) {
     <>
       <header className="mb-4">
         <Link
-          href={canOperate ? "/admin/operations" : "/admin/bookings"}
+          href="/admin/bookings"
           className="font-mono text-[11px] text-paper-text-faint hover:text-paper-text"
         >
-          ← {canOperate ? "Operations" : "Bookings"}
+          ← Bookings
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <h1 className="font-display text-[24px] font-bold tracking-tight text-paper-text">
@@ -119,6 +141,9 @@ export default async function BookingPage({ params }) {
         )}
       </div>
 
+      {/* Asked to cancel: that comes before everything else on the page. */}
+      {asked && cancelForm}
+
       {/* Money */}
       <section className="mt-5 rounded-2xl border border-paper-line bg-card p-4">
         <dl className="flex flex-col gap-1.5 text-[13px]">
@@ -148,24 +173,27 @@ export default async function BookingPage({ params }) {
             ? ` · Ops: ${byId.get(booking.opsOwnerId)?.name ?? "unassigned"}`
             : " · not yet with operations"}
         </p>
-        {booking.leadId && runsTripFor(user, [booking]) && (
-          <Link href={`/admin/leads/${booking.leadId}`} className="mt-1.5 inline-flex text-[12.5px] font-semibold text-accent-deep">
-            What the customer asked for →
-          </Link>
-        )}
+        <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-semibold text-accent-deep">
+          {customerId && userCan(user, "leads.read") && <Link href={`/admin/customers/${customerId}`} className="py-1">Customer →</Link>}
+          {booking.leadId && (userCan(user, "leads.read") || runsTripFor(user, [booking])) && <Link href={`/admin/leads/${booking.leadId}`} className="py-1">Lead →</Link>}
+          {booking.quotationId && userCan(user, "quotations.read") && <Link href={`/admin/quotations/${booking.quotationId}`} className="py-1">Quotation →</Link>}
+        </p>
       </section>
 
       {cancelled && booking.cancellation && (
-        <section className="mt-4 rounded-2xl border border-danger/40 bg-card p-4 text-[13.5px] leading-relaxed text-paper-text">
+        <section id="cancel" className="mt-4 scroll-mt-20 rounded-2xl border border-danger/40 bg-card p-4 text-[13.5px] leading-relaxed text-paper-text">
           <p className="font-bold">
             Cancelled by {booking.cancellation.by === "customer" ? "the customer" : "YaadiGo"} on{" "}
             {new Date(booking.cancellation.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}
           </p>
           {booking.cancellation.reason && <p className="text-paper-text-muted">{booking.cancellation.reason}</p>}
           {canTakeMoney && (owed > 0 ? (
-            <Link href="/admin/payments" className="mt-2 flex min-h-11 items-center justify-center rounded-xl bg-accent px-4 text-[13.5px] font-bold text-white">
-              {money(owed)} to refund. Send it from Payments
-            </Link>
+            <div className="mt-2">
+              <p className="text-[15px] font-bold text-danger">{money(owed)} to refund</p>
+              {userCan(user, "invoices.write") && (online
+                ? <RefundButton paymentId={online.id} left={refundable(online, payments)} owed={owed} cancelled name={booking.name} />
+                : <p className="text-[12.5px] text-paper-text-muted">Not paid online. Send it by hand, then record the refund below.</p>)}
+            </div>
           ) : (
             <p className="mt-1 font-semibold text-good">Nothing left to refund.</p>
           ))}
@@ -209,11 +237,7 @@ export default async function BookingPage({ params }) {
         <ServiceList bookingId={id} initialServices={services} canEdit={canOperate} />
       </div>
 
-      {canCancel && (
-        <div id="cancel" className="mt-6 scroll-mt-20">
-          <CancelBooking bookingId={booking.id} paid={quote.paid} policyRefund={quote.refund} days={quote.days} />
-        </div>
-      )}
+      {!asked && cancelForm}
 
       {/* History */}
       {timeline.length > 0 && (

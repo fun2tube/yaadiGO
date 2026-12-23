@@ -267,6 +267,7 @@ const TEAM_EMAIL_EVENTS = new Set([
   "lead.repeat",
   "lead.sla.escalated",
   "quotation.approved",
+  "booking.cancel_requested",
 ]);
 
 function teamEmailBody(event, text) {

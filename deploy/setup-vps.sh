@@ -359,6 +359,8 @@ trip_save_check() {
            live->>'advanceAmount' as live_advance, draft->>'advanceAmount' as draft_advance
     from trips where slug like 'kedarkantha%'" || true
   db_sql -At -F ' ' -c "select key, status, published_at from trip_versions where trip_slug like 'kedarkantha%' order by version" || true
+  log "Phone alerts sent, last 6 hours"
+  docker logs --since 6h yaadigo-app 2>&1 | grep -F "[push]" | cut -c1-160 | tail -30 || true
   log "App errors, last 6 hours (masked, first 160 characters)"
   docker logs --since 6h yaadigo-app 2>&1 \
     | grep -E -A4 '⨯|Error|error|Unhandled|FATAL|413|Payload' \

@@ -3,6 +3,7 @@ import "server-only";
 import { createRecord, getRecord, listRecords, updateRecord } from "@/lib/cms/records";
 import { BOOKINGS } from "@/lib/cms/bookings";
 import { PAYMENT_METHODS, bookingHoldsSeats } from "@/lib/crm/schema";
+import { syncLeadWithBookings } from "@/lib/crm/lead-sync";
 import { emit } from "@/lib/crm/events";
 
 /**
@@ -48,6 +49,8 @@ export async function recordPayment({
   actor,
   allowOverpayment = false,
   fromGateway = false,
+  // The customer hears about it in another message, not a receipt too.
+  quiet = false,
 }) {
   const booking = await getRecord(BOOKINGS, bookingId);
   if (!booking) return { error: "No such booking." };
@@ -130,6 +133,8 @@ export async function recordPayment({
     status: nextStage,
   });
 
+  if (nextStage !== booking.status) await syncLeadWithBookings(booking.leadId, { actor });
+
   await emit(
     "payment.received",
     {
@@ -142,7 +147,7 @@ export async function recordPayment({
       bookingReference: booking.reference,
       // A YaadiGo coupon is recorded as a payment so the booking adds up, but
       // the customer paid nothing, so they get no receipt for it.
-      quietForCustomer: method === "YaadiGo offer",
+      quietForCustomer: quiet || method === "YaadiGo offer",
       tripTitle: booking.tripTitle ?? null,
       collected,
       outstanding: nextStage === "cancelled" ? 0 : Math.max(0, total - collected),

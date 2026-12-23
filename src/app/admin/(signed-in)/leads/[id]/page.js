@@ -348,7 +348,7 @@ export default async function LeadPage({ params }) {
           <div className="mt-2 flex flex-col gap-2">
             {bookings.map((b) => {
               const meta = BOOKING_STAGES.find((s) => s.value === b.status) ?? BOOKING_STAGES[0];
-              const owed = Math.max(0, (b.total ?? 0) - (b.collected ?? 0));
+              const owed = b.status === "cancelled" ? 0 : Math.max(0, (b.total ?? 0) - (b.collected ?? 0));
               return (
                 <Link
                   key={b.id}

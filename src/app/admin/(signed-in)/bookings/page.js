@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import BookingBoard from "@/components/cms/booking-board";
+import { BOOKING_TABS } from "@/components/cms/booking-tabs";
 import { currentUser } from "@/lib/cms/auth";
 import { listBookingsFor } from "@/lib/cms/bookings";
 import { userCan } from "@/lib/crm/schema";
@@ -7,13 +8,15 @@ import { userCan } from "@/lib/crm/schema";
 export const metadata = { title: "Bookings" };
 export const dynamic = "force-dynamic";
 
-export default async function BookingsPage() {
+export default async function BookingsPage({ searchParams }) {
   // This page had no permission check of its own and listed every booking to
   // anyone signed in. Now: bookings.read, and a salesperson sees their own.
   const user = await currentUser();
   if (!userCan(user, "bookings.read")) redirect("/admin");
 
   const bookings = await listBookingsFor(user);
+  const tab = (await searchParams)?.tab;
+  const active = BOOKING_TABS.some((t) => t.value === tab && !t.href) ? tab : "open";
 
   return (
     <>
@@ -22,11 +25,10 @@ export default async function BookingsPage() {
           Bookings
         </h1>
         <p className="mt-1 text-[13.5px] leading-relaxed text-paper-text-muted">
-          Paid online, seat requests and approved quotations, soonest departure first. Confirming a seat request
-          takes those seats off the batch on the website; cancelling puts them back.
+          Every booking, cancellation and payment, in one place.
         </p>
       </header>
-      <BookingBoard bookings={bookings} />
+      <BookingBoard key={active} bookings={bookings} initialTab={active} />
     </>
   );
 }

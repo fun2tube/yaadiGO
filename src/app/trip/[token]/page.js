@@ -20,7 +20,7 @@ import "@/lib/crm";
 import { checkCheckout } from "@/lib/crm/razorpay-check";
 import CancelTrip from "@/components/booking/cancel-trip";
 import { cancelQuote } from "@/lib/crm/cancel";
-import { refundOwed } from "@/lib/crm/cancel-shared";
+import { openCancelRequest, refundOwed } from "@/lib/crm/cancel-shared";
 import { paymentsFor } from "@/lib/crm/payments";
 import WhatsAppConfirm from "@/components/whatsapp-confirm";
 import { getSiteSettings } from "@/lib/cms/site-settings";
@@ -92,6 +92,8 @@ export default async function TicketPage({ params, searchParams }) {
   // Booked close to the trip: the usual date has gone by already.
   const dueOn = due && due >= todayInIndia() ? due : null;
   const quote = state === "confirmed" ? await cancelQuote(booking) : null;
+  const asked = state === "confirmed" ? openCancelRequest(booking) : null;
+  const declined = state === "confirmed" && !asked ? booking.cancellation?.declineNote : null;
   const cancellation = state === "cancelled" ? booking.cancellation ?? null : null;
   const owed = cancellation ? refundOwed(booking, await paymentsFor(booking.id)) : 0;
   const head = HEADLINES[state];
@@ -245,6 +247,16 @@ export default async function TicketPage({ params, searchParams }) {
             point and kit list.
           </p>
         )}
+        {asked && (
+          <p className="mt-3 rounded-2xl bg-sun-soft px-4 py-3 text-[13.5px] leading-relaxed text-paper-text">
+            You asked to cancel. We will check it and reply. Your booking stays until then.
+          </p>
+        )}
+        {declined && (
+          <p className="mt-3 rounded-2xl bg-paper-dim px-4 py-3 text-[13.5px] leading-relaxed text-paper-text">
+            About your request to cancel: {declined} Your booking stays as it is.
+          </p>
+        )}
         <WhatsAppConfirm href={whatsapp} label="Confirm on WhatsApp" className="mt-3" />
         {canReview && (
           <div className="mt-3">
@@ -308,8 +320,8 @@ export default async function TicketPage({ params, searchParams }) {
               </li>
             ))}
           </ul>
-          {quote && quote.refund !== null && quote.days >= 1 && (
-            <CancelTrip token={token} paid={quote.paid} refund={quote.refund} agentName={agent?.businessName ?? null} />
+          {!asked && quote && quote.refund !== null && quote.days >= 1 && (
+            <CancelTrip token={token} paid={quote.paid} refund={quote.refund} share={quote.share} before={quote.before} charge={quote.charge} agentName={agent?.businessName ?? null} />
           )}
         </section>
       )}
