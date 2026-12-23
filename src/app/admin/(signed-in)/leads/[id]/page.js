@@ -1,3 +1,4 @@
+import { canSeeLead, runsTripFor } from "@/lib/crm/scope";
 import EventTimeline from "@/components/cms/event-timeline";
 import { whatsappTo } from "@/lib/crm/messages";
 import Link from "next/link";
@@ -8,6 +9,7 @@ import { listUsers } from "@/lib/cms/users";
 import { paymentsFor } from "@/lib/crm/payments";
 import {
   userCan,
+  seesSaleMoney,
   money,
   LEAD_STAGES,
   QUOTE_STATUSES,
@@ -65,8 +67,8 @@ export default async function LeadPage({ params }) {
   // The `lead.ownerId &&` in the first version made the null-owner case pass
   // by accident rather than by decision. It is now deliberate and matches what
   // the list shows.
-  const mineOrUnowned = !lead.ownerId || lead.ownerId === user.id;
-  if (!userCan(user, "team.read") && !mineOrUnowned) {
+  // Marketing reads every lead; operations, the ones behind their own trips.
+  if (!canSeeLead(user, lead) && !runsTripFor(user, bookings)) {
     redirect("/admin/leads");
   }
 
@@ -85,6 +87,8 @@ export default async function LeadPage({ params }) {
   const outstanding = Math.max(0, totalBooked - collected);
 
   const canWrite = userCan(user, "leads.write");
+  // Marketing reads where a lead came from, not what it was quoted or paid.
+  const seesMoney = seesSaleMoney(user);
 
   // Selling the enquiry to agents: only with the database (the lead market
   // lives there) and for staff who manage partners.
@@ -127,7 +131,7 @@ export default async function LeadPage({ params }) {
         <p className="mt-0.5 font-mono text-[10.5px] text-paper-text-faint">
           {sourceLabel(lead.source)} · owner {byId.get(lead.ownerId)?.name ?? "unassigned"}
         </p>
-        {lead.customerId ? (
+        {lead.customerId && canWrite ? (
           <Link
             href={`/admin/customers/${lead.customerId}`}
             className="mt-1 inline-flex text-[12.5px] font-semibold text-accent-deep"
@@ -228,7 +232,7 @@ export default async function LeadPage({ params }) {
       )}
 
       {/* Money, when there is any */}
-      {totalBooked > 0 && (
+      {seesMoney && totalBooked > 0 && (
         <section className="mt-5 rounded-2xl border border-paper-line bg-card p-4">
           <dl className="flex flex-wrap gap-x-6 gap-y-1.5 text-[13px]">
             <div>
@@ -256,7 +260,7 @@ export default async function LeadPage({ params }) {
       )}
 
       {/* Quotations */}
-      <section className="mt-6">
+      {seesMoney && <section className="mt-6">
         <div className="flex items-center justify-between">
           <h2 className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-paper-text-faint">
             Quotations
@@ -317,10 +321,10 @@ export default async function LeadPage({ params }) {
             })}
           </div>
         )}
-      </section>
+      </section>}
 
       {/* Taking money is done on the booking: send the salesperson there. */}
-      {(() => {
+      {(canWrite || userCan(user, "bookings.write")) && (() => {
         const open = bookings.find(
           (b) => b.status !== "cancelled" && Math.max(0, (b.total ?? 0) - (b.collected ?? 0)) > 0
         );
@@ -336,7 +340,7 @@ export default async function LeadPage({ params }) {
       })()}
 
       {/* Bookings */}
-      {bookings.length > 0 && (
+      {seesMoney && bookings.length > 0 && (
         <section className="mt-6">
           <h2 className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-paper-text-faint">
             Bookings
@@ -382,7 +386,7 @@ export default async function LeadPage({ params }) {
       )}
 
       {/* Payments */}
-      {payments.length > 0 && (
+      {seesMoney && payments.length > 0 && (
         <section className="mt-6">
           <h2 className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-paper-text-faint">
             Payments
@@ -447,7 +451,7 @@ export default async function LeadPage({ params }) {
         </section>
       )}
 
-      <EventTimeline events={[...timeline].reverse()} />
+      <EventTimeline events={timeline.filter((e) => seesMoney || String(e.type).startsWith("lead.")).reverse()} />
     </>
   );
 }

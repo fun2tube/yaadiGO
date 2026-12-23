@@ -3,6 +3,7 @@ import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import { PartnerError } from "@/lib/partners/agents";
 import { readJson, respond } from "@/lib/partners/http";
+import { canRecordPayouts } from "@/lib/crm/schema";
 import { recordPayout } from "@/lib/marketplace/ledger";
 
 export const dynamic = "force-dynamic";
@@ -24,8 +25,9 @@ const Body = z.object({
  */
 export async function POST(request) {
   return respond(async () => {
-    const { user, denied } = await authorise("partners.write");
+    const { user, denied } = await authorise();
     if (denied) return denied;
+    if (!canRecordPayouts(user)) return Response.json({ message: "Your account does not have access to that." }, { status: 403 });
     const parsed = Body.safeParse(await readJson(request));
     if (!parsed.success) throw new PartnerError("Fill in the amount, the bank reference and the date.");
     const payout = await recordPayout(parsed.data, { by: user.name ?? user.email });

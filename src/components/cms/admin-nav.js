@@ -5,10 +5,9 @@ import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { ChevronIcon, GridIcon } from "@/components/icons";
 import BrandLogo from "@/components/brand-logo";
-import { userCan } from "@/lib/crm/schema";
 import NotificationBell from "@/components/cms/notification-bell";
 import InstallApp from "@/components/install-app";
-import { TABS, groupTabs, groupForPath } from "@/components/cms/admin-nav-items";
+import { TABS, canOpenTab, groupTabs, groupForPath } from "@/components/cms/admin-nav-items";
 
 /**
  * Bottom tab bar on phones, sidebar on desktop — the same links, rendered
@@ -36,12 +35,7 @@ export default function AdminNav({ user }) {
   const isActive = (tab) =>
     tab.exact ? pathname === tab.href : pathname.startsWith(tab.href);
 
-  const visible = TABS.filter(
-    (tab) =>
-      !tab.permission ||
-      userCan(user, tab.permission) ||
-      (tab.alsoPermission ?? []).some((p) => userCan(user, p))
-  );
+  const visible = TABS.filter((tab) => canOpenTab(user, tab));
 
   // A phone bottom bar holds five. Everything else goes behind "More" —
   // promised by the comment above since the panel was written and never

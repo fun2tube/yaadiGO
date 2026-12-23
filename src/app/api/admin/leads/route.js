@@ -10,7 +10,8 @@ import {
   CALL_OUTCOME_VALUES,
   LEAD_STAGE_VALUES,
   LOST_REASONS,
-  userCan,
+  seesEveryLead,
+  seesSaleMoney,
 } from "@/lib/crm/schema";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +48,7 @@ export async function GET(request) {
 
   // Scope is enforced HERE, not in the UI. Without team.read a salesperson
   // sees only their own pipeline however they edit the query string.
-  const scopeToOwner = userCan(user, "team.read") ? null : user.id;
+  const scopeToOwner = seesEveryLead(user) ? null : user.id;
 
   const result = await filterLeads({
     scopeToOwner,
@@ -59,6 +60,9 @@ export async function GET(request) {
     search: params.get("q"),
   });
 
+  if (!seesSaleMoney(user)) {
+    return Response.json({ ...result, leads: result.leads.map((lead) => ({ ...lead, outstanding: 0 })) });
+  }
   return Response.json(result);
 }
 

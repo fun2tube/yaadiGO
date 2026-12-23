@@ -3,7 +3,7 @@ import Link from "next/link";
 import { currentUser } from "@/lib/cms/auth";
 import { filterLeads } from "@/lib/crm/workspace";
 import { listUsers } from "@/lib/cms/users";
-import { userCan } from "@/lib/crm/schema";
+import { seesEveryLead, seesSaleMoney, userCan } from "@/lib/crm/schema";
 import LeadFilters from "@/components/cms/lead-filters";
 import LeadList from "@/components/cms/lead-list";
 import LeadBoard from "@/components/cms/lead-board";
@@ -18,11 +18,11 @@ export default async function LeadsPage({ searchParams }) {
   if (!userCan(user, "leads.read")) redirect("/admin");
 
   const params = await searchParams;
-  const canSeeEveryone = userCan(user, "team.read");
+  const canSeeEveryone = seesEveryLead(user);
 
   // Scope enforced on the server. Without team.read a salesperson sees only
   // their own pipeline, whatever they put in the query string.
-  const { leads, total, shown } = await filterLeads({
+  const { leads: found, total, shown } = await filterLeads({
     scopeToOwner: canSeeEveryone ? null : user.id,
     ownerId: params?.owner && params.owner !== "any" ? params.owner : null,
     stages: params?.stage && params.stage !== "any" ? [params.stage] : null,
@@ -31,6 +31,8 @@ export default async function LeadsPage({ searchParams }) {
     source: params?.source,
     search: params?.q,
   });
+
+  const leads = seesSaleMoney(user) ? found : found.map((lead) => ({ ...lead, outstanding: 0 }));
 
   const staff = canSeeEveryone ? await listUsers() : [];
   const board = params?.view === "board";

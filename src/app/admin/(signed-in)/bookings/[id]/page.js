@@ -1,4 +1,4 @@
-import { canRecordMoney } from "@/lib/crm/scope";
+import { canRecordMoney, runsTripFor } from "@/lib/crm/scope";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/cms/auth";
@@ -141,6 +141,11 @@ export default async function BookingPage({ params }) {
             ? ` · Ops: ${byId.get(booking.opsOwnerId)?.name ?? "unassigned"}`
             : " · not yet with operations"}
         </p>
+        {booking.leadId && runsTripFor(user, [booking]) && (
+          <Link href={`/admin/leads/${booking.leadId}`} className="mt-1.5 inline-flex text-[12.5px] font-semibold text-accent-deep">
+            What the customer asked for →
+          </Link>
+        )}
       </section>
 
       {/* Collecting comes BEFORE the handover in the page order, because it

@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { userCan } from "@/lib/crm/schema";
-import { TABS } from "@/components/cms/admin-nav-items";
+import { TABS, canOpenTab } from "@/components/cms/admin-nav-items";
 import { rankMatches } from "@/lib/admin/search-shared";
 
 /**
@@ -25,13 +24,7 @@ const CREATE = [
   { label: "New leads", href: "/admin/leads?stage=new", permission: "leads.read" },
 ];
 
-function allowed(user, entry) {
-  return (
-    !entry.permission ||
-    userCan(user, entry.permission) ||
-    (entry.alsoPermission ?? []).some((p) => userCan(user, p))
-  );
-}
+const allowed = canOpenTab;
 
 export function useCommandPalette() {
   const [open, setOpen] = useState(false);

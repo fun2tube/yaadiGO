@@ -1,5 +1,5 @@
 import "server-only";
-import { userCan } from "@/lib/crm/schema";
+import { seesEveryLead, userCan } from "@/lib/crm/schema";
 import { filterLeads } from "@/lib/crm/workspace";
 import { listBookingsFor } from "@/lib/cms/bookings";
 import { getTrips } from "@/lib/cms/catalogue";
@@ -23,7 +23,7 @@ export async function searchAdmin(user, query) {
 
   if (userCan(user, "leads.read")) {
     jobs.push(
-      filterLeads({ scopeToOwner: userCan(user, "team.read") ? null : user.id, search: q }).then(({ leads }) =>
+      filterLeads({ scopeToOwner: seesEveryLead(user) ? null : user.id, search: q }).then(({ leads }) =>
         leads.slice(0, PER_KIND).map((lead) => ({
           kind: "Lead",
           id: lead.id,
