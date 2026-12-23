@@ -71,6 +71,10 @@ const STATUSES = [
 // Still being worked by sales: part-paid counts — the balance is still owed.
 const OPEN = new Set(["requested", "confirmed", "part-paid"]);
 
+// On the payment page right now. It becomes a booking when they pay, or a
+// lead when they don't, so there is nothing for the desk to confirm.
+const paying = (b) => b.status === "requested" && b.source === "checkout";
+
 const FILTERS = [
   { value: "open", label: "Open" },
   { value: "requested", label: "To confirm" },
@@ -409,10 +413,10 @@ export default function BookingBoard({ bookings: initial }) {
   );
 
   const counts = useMemo(() => {
-    const open = bookings.filter((b) => OPEN.has(b.status));
+    const open = bookings.filter((b) => OPEN.has(b.status) && !paying(b));
     return {
       open: open.length,
-      requested: bookings.filter((b) => b.status === "requested").length,
+      requested: bookings.filter((b) => b.status === "requested" && !paying(b)).length,
       confirmed: bookings.filter((b) => b.status === "confirmed").length,
       all: bookings.length,
     };
@@ -420,8 +424,8 @@ export default function BookingBoard({ bookings: initial }) {
 
   const visible = bookings.filter((b) => {
     if (filter === "all") return true;
-    if (filter === "open") return OPEN.has(b.status);
-    return b.status === filter;
+    if (filter === "open") return OPEN.has(b.status) && !paying(b);
+    return b.status === filter && !paying(b);
   });
 
   /**

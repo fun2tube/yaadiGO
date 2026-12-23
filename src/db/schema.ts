@@ -549,6 +549,9 @@ export const bookings = pgTable(
     exclusions: jsonb("exclusions").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     notes: jsonb("notes").$type<unknown[]>().notNull().default(sql`'[]'::jsonb`),
 
+    // Set when someone books and pays on the website: a customer, no lead.
+    customerId: text("customer_id").references((): AnyPgColumn => customers.id, { onDelete: "set null" }),
+
     // Razorpay links and QRs sent for this booking, and payments that failed:
     // so the desk resends one instead of making a second.
     paymentLinks: jsonb("payment_links").$type<unknown[]>().notNull().default(sql`'[]'::jsonb`),

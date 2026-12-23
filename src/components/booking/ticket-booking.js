@@ -21,9 +21,9 @@ const slotsWord = (n) => (n === 1 ? "1 slot" : `${n} slots`);
  * pay and what comes next.
  *
  * The money rules are the old panel's, unchanged: the browser posts the
- * choices, the server prices them again. YaadiGo's own batches stay a seat
- * request the desk confirms (no card now); a partner's batch books and pays
- * online through OnlineCheckout.
+ * choices, the server prices them again. The last step gives two ways to go:
+ * book and pay now through OnlineCheckout, which makes the booking by itself,
+ * or send a seat request the desk confirms and follows with a payment link.
  */
 
 const rupees = (n) => `₹${Math.round(n).toLocaleString("en-IN")}`;
@@ -91,6 +91,7 @@ function Flow({ tour, shown }) {
   const [count, setCount] = useState(2);
   const [sharingId, setSharingId] = useState(tour.sharing[0].id);
   const [pickupId, setPickupId] = useState(tour.pickups[0].id);
+  const [wantsRequest, setWantsRequest] = useState(false);
   const [shareNote, setShareNote] = useState("");
   const [state, formAction, pending] = useEnquiryAction(submitEnquiry);
 
@@ -106,7 +107,8 @@ function Flow({ tour, shown }) {
 
   const departure = shown.find((d) => d.id === departureId) ?? cheapest;
   const soldOut = !(departure.bookable ?? departure.status !== "soldout");
-  const online = sellsOnline(departure);
+  const canPay = sellsOnline(departure);
+  const online = canPay && !wantsRequest;
   // At most 10 in one go, and never more than the batch has left.
   const maxGroup = Math.max(1, Math.min(10, departure.seatsLeft));
   const travellers = Math.min(Math.max(1, count), maxGroup);
@@ -165,7 +167,7 @@ function Flow({ tour, shown }) {
 
   const errors = state.errors ?? {};
   const cta =
-    soldOut ? null : step === 0 ? "Next" : step === 1 ? `Book ${slotsWord(travellers)}` : online ? null : pending ? "Locking…" : `Lock ${slotsWord(travellers)}`;
+    soldOut ? null : step === 0 ? "Next" : step === 1 ? `Book ${slotsWord(travellers)}` : online ? null : pending ? "Sending…" : "Send request";
   const onCta = () => {
     if (step === 0) go(1);
     else if (step === 1) go(2);
@@ -336,9 +338,32 @@ function Flow({ tour, shown }) {
                 <div><dt className="text-[#8a5800]">To confirm</dt><dd className="font-display text-[18px] font-extrabold text-[#0b6b25]">{rupees(quote.advance)}</dd></div>
               </dl>
               <p className="mt-2 border-t border-dashed border-[#8a5800]/30 pt-2 text-[12px] text-[#4d5a51]">
-                {online ? "The rest is paid to the trip team." : "The rest is due before departure."} {rupees(quote.balance)} balance.
+                {departure.agentId ? "The rest is paid to the trip team." : "The rest is due before departure."} {rupees(quote.balance)} balance.
               </p>
             </div>
+
+            {canPay && (
+              <div className="mt-4 grid grid-cols-2 gap-2" role="radiogroup" aria-label="How do you want to book?">
+                {[
+                  [false, "Book now", "Pay here, slots are yours at once"],
+                  [true, "Only request", "Pay nothing now, we call you"],
+                ].map(([value, title, sub]) => (
+                  <button
+                    key={title}
+                    type="button"
+                    role="radio"
+                    aria-checked={wantsRequest === value}
+                    onClick={() => setWantsRequest(value)}
+                    className={`min-h-[72px] rounded-2xl px-3.5 py-3 text-left ring-1 ${
+                      wantsRequest === value ? "bg-[#e3f3e6] ring-2 ring-[#0b6b25]" : "bg-[#f7f5ef] ring-[#00390a]/10"
+                    }`}
+                  >
+                    <span className="block text-[14.5px] font-extrabold text-[#00390a]">{title}</span>
+                    <span className="mt-0.5 block text-[12px] leading-snug text-[#4d5a51]">{sub}</span>
+                  </button>
+                ))}
+              </div>
+            )}
 
             {online ? (
               <div className="mt-4">
@@ -411,7 +436,7 @@ function Flow({ tour, shown }) {
             </p>
             <p className="font-display text-[19px] font-extrabold text-[#13221a]">
               {rupees(quote.total)}
-              <span className="ml-1.5 text-[11.5px] font-semibold text-[#0b6b25]">{rupees(quote.advance)} now</span>
+              <span className="ml-1.5 text-[11.5px] font-semibold text-[#0b6b25]">{rupees(quote.advance)} {step === 2 && !online ? "to confirm" : "now"}</span>
             </p>
           </div>
           <button

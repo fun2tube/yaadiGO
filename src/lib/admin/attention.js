@@ -77,7 +77,8 @@ export function attentionItems(data, { now = Date.now() } = {}) {
   if (can.bookings) {
     const bookings = data.bookings ?? [];
     const requested = oldestFirst(
-      bookings.filter((b) => b.status === "requested"),
+      // Someone on the payment page right now is not a request to confirm.
+      bookings.filter((b) => b.status === "requested" && b.source !== "checkout"),
       "createdAt"
     );
     const oldest = requested[0];

@@ -13,10 +13,13 @@ import {
   createBookingRequest,
   setBookingStatus,
 } from "@/lib/cms/bookings";
+import { sharingFor } from "@/lib/tours";
+import { customerForEnquiry } from "@/lib/crm/customers";
 import { SEAT_HOLDS, ensureDepartureRows, withTripLock } from "@/lib/cms/seats";
 import { assignmentsForTrip, getAgent, logActivity } from "@/lib/partners/agents";
 import { requireDb } from "@/db";
 import { refusal } from "@/lib/inventory";
+import { captureLead } from "@/lib/crm/leads";
 import { emit } from "@/lib/crm/events";
 import { createPaymentLink, razorpayConfigured, razorpayEnvConfigured, refundPayment } from "@/lib/crm/razorpay";
 import { recordPayment } from "@/lib/crm/payments";
@@ -27,6 +30,7 @@ import { ensureReferralCode, priceWithCoupon } from "@/lib/offers";
 import { DEAL_LABELS } from "@/lib/offers/shared";
 import {
   CHECKOUT_MINUTES,
+  UNPAID,
   checkContact,
   checkoutState,
   sellsOnline,
@@ -85,9 +89,11 @@ export async function startCheckout(input = {}) {
     return {
       error: "This date is booked by request. Send a seat request instead.",
     };
+  const own = !departure.agentId;
   if (
-    !(input.sharingId in (departure.prices ?? {})) ||
-    !departure.prices[input.sharingId]
+    own
+      ? !sharingFor(tour, departure).some((s) => s.id === input.sharingId)
+      : !(input.sharingId in (departure.prices ?? {})) || !departure.prices[input.sharingId]
   ) {
     return { error: "Pick a room sharing this date offers." };
   }
@@ -119,10 +125,13 @@ export async function startCheckout(input = {}) {
 
   // The commission this seat is sold at, kept on the hold so a later change
   // to the agent's rate never rewrites what was agreed for this booking.
-  const assignment = (await assignmentsForTrip(tour.slug)).find(
-    (a) => a.agentId === departure.agentId && !a.endedAt,
-  );
-  if (!assignment)
+  // YaadiGo's own batch has no agent and no fee.
+  const assignment = own
+    ? null
+    : (await assignmentsForTrip(tour.slug)).find(
+        (a) => a.agentId === departure.agentId && !a.endedAt,
+      );
+  if (!own && !assignment)
     return { error: "That date isn't taking online bookings right now." };
 
   // The discount (a typed code or an automatic deal) is worked out again
@@ -159,6 +168,7 @@ export async function startCheckout(input = {}) {
       pickupId: input.pickupId,
       travellers,
       contact: checked.contact,
+      source: "checkout",
       // Already inside the lock and already checked above.
       fromHold: true,
     });
@@ -170,9 +180,9 @@ export async function startCheckout(input = {}) {
       token: token(),
       tripSlug: tour.slug,
       departureId: departure.id,
-      agentId: departure.agentId,
-      commissionBps: assignment.commissionBps,
-      commissionFixed: assignment.commissionFixed ?? null,
+      agentId: departure.agentId ?? null,
+      commissionBps: assignment?.commissionBps ?? null,
+      commissionFixed: assignment?.commissionFixed ?? null,
       payInFull,
       seats: travellers,
       name: checked.contact.name,
@@ -377,6 +387,14 @@ export async function settleCheckout(bookingId, { paymentId = null, amountPaise 
     }
   }
 
+  // A person who booked is a customer, not a lead to chase: no lead is made.
+  try {
+    const customer = await customerForEnquiry({ name: booking.name, phone: booking.phone, email: booking.email, source: "checkout" });
+    if (customer) await updateRecord(BOOKINGS, bookingId, { customerId: customer.id });
+  } catch (error) {
+    console.error(`[checkout] ${bookingId} not linked to a customer: ${error?.message ?? error}`);
+  }
+
   // The traveller's own invite code, when "Invite a friend" is switched on.
   await ensureReferralCode({ bookingId, phone: booking.phone }).catch((e) => console.error(`[checkout] invite code for ${bookingId}: ${e.message}`));
 
@@ -421,7 +439,9 @@ export async function settleCheckout(bookingId, { paymentId = null, amountPaise 
         `Your seats are booked: ${booking.tripTitle}, ${when}. Booking ${booking.reference}.`,
         agent ? `${agent.businessName} runs this trip and will call you before it leaves.` : null,
         balance > 0
-          ? `Balance ₹${balance.toLocaleString("en-IN")}, paid to ${agent ? agent.businessName : "the trip team"} before the trip.`
+          ? agent
+            ? `Balance ₹${balance.toLocaleString("en-IN")}, paid to ${agent.businessName} before the trip.`
+            : `Balance ₹${balance.toLocaleString("en-IN")}, due before the trip. We will send you a payment link.`
           : `Paid in full.`,
         `Your ticket: ${SITE_URL}/trip/${hold.token}`,
       ]
@@ -528,4 +548,57 @@ export async function refundLatePayment(booking, { paymentId, amountPaise, why }
     tripTitle: booking.tripTitle,
   }).catch((error) => console.error("[checkout] refund not announced", error));
   return { ok: true };
+}
+
+/** Long enough for the payment link to have run out and Razorpay to have been asked again. */
+const ABANDONED_AFTER_MS = 20 * 60_000;
+
+/**
+ * Checkouts nobody paid. The person picked a trip and typed their number, so
+ * they become a lead to call; the unfinished booking is closed, so the board
+ * shows only real ones. Called after Razorpay was asked, never before.
+ */
+export async function closeUnpaidCheckout(hold, { now = Date.now() } = {}) {
+  if (hold?.kind !== "checkout" || hold.status !== "active") return false;
+  if (now - new Date(hold.expiresAt).getTime() < ABANDONED_AFTER_MS) return false;
+  // Under the trip's lock and read again there: only one check closes it, and
+  // never a booking that was paid a moment ago.
+  let booking = null;
+  const closed = await withTripLock(hold.tripSlug, async () => {
+    const [fresh, current] = await Promise.all([getRecord(SEAT_HOLDS, hold.id), getRecord(BOOKINGS, hold.bookingId)]);
+    if (fresh?.status !== "active" || current?.status !== "requested" || (current.collected ?? 0) > 0) return {};
+    await updateRecord(SEAT_HOLDS, hold.id, { status: "released", releasedAt: new Date(now).toISOString(), releasedByName: UNPAID });
+    await updateRecord(BOOKINGS, current.id, {
+      status: "cancelled",
+      seatsHeld: 0,
+      notes: [...(current.notes ?? []), { body: "Not paid online within the time. Closed automatically.", at: new Date(now).toISOString() }],
+    });
+    booking = current;
+    return {};
+  });
+  if (!closed.ok || !booking) return false;
+
+  // They tried again and paid: a customer already, not a lead.
+  const samePerson = ((await listRecords(BOOKINGS)) ?? []).some(
+    (b) => b.id !== booking.id && b.phone === booking.phone && b.tripSlug === booking.tripSlug && (b.collected ?? 0) > 0 && String(b.createdAt) >= String(booking.createdAt)
+  );
+  let lead = null;
+  if (!samePerson) {
+    lead = await captureLead(
+      {
+        name: booking.name,
+        phone: booking.phone,
+        email: booking.email,
+        source: "unpaid-checkout",
+        destination: booking.tripTitle,
+        dates: booking.departureLabel,
+        groupSize: booking.travellers,
+        message: `Started booking online and did not pay ₹${Number((hold.payInFull ? booking.total : booking.advance) ?? 0).toLocaleString("en-IN")}. Call and help them finish.`,
+        receivedAt: new Date(now).toISOString(),
+      },
+      { quietForCustomer: true }
+    );
+  }
+  if (lead) await updateRecord(BOOKINGS, booking.id, { leadId: lead.id });
+  return true;
 }

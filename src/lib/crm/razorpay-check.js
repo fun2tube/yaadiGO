@@ -6,6 +6,7 @@ import { SEAT_HOLDS } from "@/lib/cms/seats";
 import { PAYMENTS } from "@/lib/crm/payments";
 import { requestStatus } from "@/lib/crm/payment-register";
 import { fetchPaymentLink, fetchQrPayments } from "@/lib/crm/razorpay";
+import { closeUnpaidCheckout } from "@/lib/marketplace/checkout";
 import { handleRazorpayEvent } from "@/lib/crm/razorpay-webhook";
 
 /**
@@ -96,12 +97,16 @@ export async function checkCheckout(hold, { now = Date.now(), everyMs = 9_000 } 
   if (now - (lastAsked.get(hold.id) ?? 0) < everyMs) return { recorded: 0 };
   if (lastAsked.size > 500) lastAsked.clear();
   lastAsked.set(hold.id, now);
-  return { recorded: await recordLink(await fetchPaymentLink(hold.paymentLinkId), hold.bookingId) };
+  const link = await fetchPaymentLink(hold.paymentLinkId);
+  // `unpaid` only when Razorpay answered and shows no money at all, taken or
+  // on its way: another check may be writing a payment down this very second.
+  const unpaid = Boolean(link) && link.status !== "paid" && !(link.payments ?? []).length;
+  return { recorded: await recordLink(link, hold.bookingId), unpaid };
 }
 
 /** The scheduled sweep: recent bookings with something open, and recent checkouts. */
 export async function runPaymentCheck({ now = Date.now(), limit = 40 } = {}) {
-  const out = { bookings: 0, checkouts: 0, recorded: 0, failed: 0 };
+  const out = { bookings: 0, checkouts: 0, unpaid: 0, recorded: 0, failed: 0 };
   const bookings = (await listRecords(BOOKINGS)).filter((b) =>
     [...(b.paymentLinks ?? []), ...(b.paymentQrs ?? [])].some((i) => i.status !== "paid" && now - new Date(i.sentAt ?? 0).getTime() < 33 * DAY)
   );
@@ -117,7 +122,9 @@ export async function runPaymentCheck({ now = Date.now(), limit = 40 } = {}) {
   for (const hold of holds.slice(-limit)) {
     out.checkouts += 1;
     try {
-      out.recorded += (await checkCheckout(hold, { now, everyMs: 0 })).recorded;
+      const found = await checkCheckout(hold, { now, everyMs: 0 });
+      out.recorded += found.recorded;
+      if (found.unpaid && (await closeUnpaidCheckout(hold, { now }))) out.unpaid += 1;
     } catch (error) {
       out.failed += 1;
       console.error(`[razorpay] could not check checkout ${hold.id}: ${error?.message ?? error}`);

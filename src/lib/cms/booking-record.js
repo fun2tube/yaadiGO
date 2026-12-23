@@ -16,12 +16,13 @@ export function bookingReference() {
   return `YG${year}-${random}`;
 }
 
-export function buildBookingRequest({ tour, departure, quote, travellers, leadId = null, contact = {}, salesOwnerId = null }) {
+export function buildBookingRequest({ tour, departure, quote, travellers, leadId = null, contact = {}, salesOwnerId = null, source = "website" }) {
   return {
     reference: bookingReference(),
     // The two doors into bookings: "website" (a fixed departure reserved on a
     // trip page) and "quotation" (a customised quote the customer approved).
-    source: "website",
+    // "checkout" is the website door when they pay there and then.
+    source,
     status: "requested",
     leadId,
     tripSlug: tour.slug,

@@ -160,6 +160,8 @@ export async function listCustomersWithStats({ search = "", ownerId = null } = {
 
   const leadsBy = groupBy(leads.filter((l) => l.customerId), (l) => l.customerId);
   const bookingsByLead = groupBy(bookings.filter((b) => b.leadId), (b) => b.leadId);
+  // Booked and paid on the website, so there was never a lead.
+  const bookingsDirect = groupBy(bookings.filter((b) => b.customerId), (b) => b.customerId);
   const paidByBooking = groupBy(payments, (p) => p.bookingId);
 
   const query = search.trim().toLowerCase();
@@ -168,8 +170,13 @@ export async function listCustomersWithStats({ search = "", ownerId = null } = {
   return customers
     .map((customer) => {
       const theirLeads = leadsBy.get(customer.id) ?? [];
-      const theirBookings = theirLeads.flatMap((l) => bookingsByLead.get(l.id) ?? []).filter(LIVE);
-      const lastLead = theirLeads.map((l) => l.receivedAt ?? l.createdAt).sort().at(-1) ?? null;
+      const theirBookings = unique([
+        ...theirLeads.flatMap((l) => bookingsByLead.get(l.id) ?? []),
+        ...(bookingsDirect.get(customer.id) ?? []),
+      ]).filter(LIVE);
+      const lastLead =
+        [...theirLeads.map((l) => l.receivedAt ?? l.createdAt), ...(bookingsDirect.get(customer.id) ?? []).map((b) => b.createdAt)]
+          .filter(Boolean).sort().at(-1) ?? null;
       return {
         ...customer,
         enquiries: theirLeads.length,
@@ -205,7 +212,7 @@ export async function getCustomerDossier(id) {
     .sort((a, b) => String(b.receivedAt ?? b.createdAt).localeCompare(String(a.receivedAt ?? a.createdAt)));
   const leadIds = new Set(theirLeads.map((l) => l.id));
   const theirQuotes = quotations.filter((q) => leadIds.has(q.leadId));
-  const theirBookings = bookings.filter((b) => leadIds.has(b.leadId));
+  const theirBookings = bookings.filter((b) => b.customerId === id || leadIds.has(b.leadId));
   const bookingIds = new Set(theirBookings.map((b) => b.id));
   const theirPayments = payments.filter((p) => bookingIds.has(p.bookingId));
   const live = theirBookings.filter(LIVE);
@@ -226,6 +233,8 @@ export async function getCustomerDossier(id) {
     ownerIds: [...new Set(theirLeads.map((l) => l.ownerId).filter(Boolean))],
   };
 }
+
+const unique = (rows) => [...new Map(rows.map((r) => [r.id, r])).values()];
 
 function groupBy(items, key) {
   const map = new Map();

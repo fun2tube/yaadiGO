@@ -22,7 +22,7 @@ export default async function BookingsPage() {
           Bookings
         </h1>
         <p className="mt-1 text-[13.5px] leading-relaxed text-paper-text-muted">
-          Seat requests and approved quotations, soonest departure first. Confirming a seat request
+          Paid online, seat requests and approved quotations, soonest departure first. Confirming a seat request
           takes those seats off the batch on the website; cancelling puts them back.
         </p>
       </header>

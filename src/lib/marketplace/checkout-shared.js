@@ -7,18 +7,32 @@
  * two people cannot buy the last seat at once, and nobody's seat sits on hold
  * for two days because they closed the tab.
  *
- * Batches YaadiGo runs itself keep the older flow (a seat request that the
- * desk confirms by phone); only a partner's batch, with its own sharing
- * prices, is sold online.
+ * Every batch with a price sells this way: a partner's, and the ones YaadiGo
+ * runs itself (Pankaj, 23 December 2026). The traveller may always send a seat
+ * request instead, and then the desk confirms and sends the payment link.
  */
+
+/** The cancellation policy on batches YaadiGo runs itself. */
+export const OWN_POLICY = "standard";
+
+/** The policy that covers a batch: the partner's choice, or YaadiGo's own. */
+export const policyFor = (departure) => (departure?.agentId ? departure.policy : (departure?.policy ?? OWN_POLICY));
 
 export const CHECKOUT_MINUTES = 15;
 
+/** Today's date in India, as YYYY-MM-DD. */
+export const todayInIndia = (now = Date.now()) => new Date(now + 330 * 60_000).toISOString().slice(0, 10);
+
+/** Who released a hold when its checkout was never paid. */
+export const UNPAID = "Not paid in time";
+
 /** Is this batch sold online, with payment, rather than as a seat request? */
 export function sellsOnline(departure) {
-  return Boolean(
-    departure?.agentId && departure?.prices && departure?.bookingAmount,
-  );
+  if (!departure) return false;
+  // A partner's batch needs the partner's own prices and booking amount.
+  if (departure.agentId)
+    return Boolean(departure.prices && departure.bookingAmount);
+  return Number(departure.price) > 0;
 }
 
 const clean = (value, max) =>
@@ -66,7 +80,9 @@ export function checkContact({ name, phone, email } = {}) {
  *   cancelled  the booking was cancelled later
  */
 export function checkoutState({ hold, booking, now = Date.now() }) {
-  if (booking?.status === "cancelled") return "cancelled";
+  // Closed by us because nobody paid: to the traveller the window ran out.
+  if (booking?.status === "cancelled")
+    return hold?.releasedByName === UNPAID && !((booking.collected ?? 0) > 0) ? "expired" : "cancelled";
   if (
     hold?.status === "converted" ||
     ["confirmed", "part-paid", "paid", "in-progress", "completed"].includes(

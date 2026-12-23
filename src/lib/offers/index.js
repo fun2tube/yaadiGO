@@ -88,7 +88,9 @@ export async function priceWithCoupon({ code, tripSlug, departureId, sharingId, 
   if (!(people >= 1 && people <= 10)) return typed ? { error: "Pick how many are going." } : {};
   const quote = quoteBooking({ tour, departure, sharingId, pickupId, travellers: people });
   const assignment = (await assignmentsForTrip(tour.slug)).find((a) => a.agentId === departure.agentId && !a.endedAt);
-  if (!assignment) return typed ? { error: "Codes work on dates that book online." } : {};
+  // Discounts come out of YaadiGo's fee on a partner's trip. YaadiGo's own
+  // trips have no fee to take them from, so no code applies there yet.
+  if (!assignment) return typed ? { error: "This code doesn't work on this date." } : {};
   const fee = Math.min(yaadigoFee({ total: quote.total, commissionBps: assignment.commissionBps, commissionFixed: assignment.commissionFixed }), payInFull ? quote.total : quote.advance);
   const deals = await getDeals();
   const candidates = dealCandidates(deals, { travellers: people, bookedOnDate: departure.booked, total: quote.total, fee });

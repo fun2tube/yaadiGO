@@ -45,10 +45,16 @@ const sections = [
     ],
   },
   {
+    heading: "Group trips run by YaadiGo",
+    paragraphs: [
+      "On a group trip that YaadiGo runs itself, you can pay on the trip page and your seats are booked as soon as the payment goes through. If you pay the booking amount, the balance is paid to YaadiGo before the trip. You can also send a seat request without paying; the seats are yours only once we confirm them and you pay.",
+    ],
+  },
+  {
     heading: "Quotes and itineraries",
     paragraphs: [
       "A draft itinerary is free and carries no obligation on either side. Prices quoted in a draft are indicative and hold only for as long as the underlying fares and room rates hold — typically a few days, and we will say so on the quote.",
-      "A booking exists only once you have confirmed it in writing and we have confirmed back that the components are held.",
+      "For trips planned on a quote, a booking exists only once you have confirmed it in writing and we have confirmed back that the components are held.",
     ],
   },
   {

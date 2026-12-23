@@ -12,7 +12,7 @@ describe("fields that were once lost on save", () => {
     expect(Object.keys(schema.seatHolds)).toEqual(expect.arrayContaining(["couponCode", "discountPaise", "offerRecordedAt"]));
   });
   it("a booking keeps the payment links and QRs sent for it, and failed payments", () => {
-    expect(Object.keys(schema.bookings)).toEqual(expect.arrayContaining(["paymentLinks", "paymentQrs", "paymentAttempts"]));
+    expect(Object.keys(schema.bookings)).toEqual(expect.arrayContaining(["customerId", "paymentLinks", "paymentQrs", "paymentAttempts"]));
   });
   it("a lead keeps its calls and the trip it came from", () => {
     expect(Object.keys(schema.leads)).toEqual(expect.arrayContaining(["calls", "packageSlug"]));

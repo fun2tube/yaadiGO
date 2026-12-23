@@ -183,7 +183,7 @@ export function estimateLeadValue(enquiry) {
   return forGroup ? Math.round(stated) : Math.round(stated) * heads;
 }
 
-export async function captureLead(enquiry, { ownerId: givenOwner = null } = {}) {
+export async function captureLead(enquiry, { ownerId: givenOwner = null, quietForCustomer = false } = {}) {
   // The website visit this enquiry came from, if any: what ties the lead (and
   // later the booking's money) to the channel that brought the customer.
   const visitId = enquiry.visitId ?? (await currentVisitId());
@@ -271,6 +271,8 @@ export async function captureLead(enquiry, { ownerId: givenOwner = null } = {}) 
     "lead.created",
     {
       ...contactOf(lead),
+      // They never pressed "send", so no "thanks for your enquiry" to them.
+      quietForCustomer,
       source: lead.source,
       destination: lead.destination,
       summary: [lead.destination, lead.dates, lead.groupSize ? `${lead.groupSize} travellers` : null]
