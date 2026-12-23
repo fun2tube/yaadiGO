@@ -1,7 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
-import { userCan } from "@/lib/crm/schema";
+import { seesEveryLead, userCan } from "@/lib/crm/schema";
 import { getLead } from "@/lib/crm/leads";
 import { buildMyDay, filterLeads, dueBucket } from "@/lib/crm/workspace";
 import { buildStaffReport } from "@/lib/crm/staff-report";
@@ -124,7 +124,7 @@ export function buildTools(user, { currentLeadId = null, currentQuotationId = nu
         }),
         run: async ({ search, stage, due }) => {
           const [{ leads, shown }, names] = await Promise.all([
-            filterLeads({ scopeToOwner: team ? null : user.id, search, stages: stage ? [stage] : null, due }),
+            filterLeads({ scopeToOwner: seesEveryLead(user) ? null : user.id, search, stages: stage ? [stage] : null, due }),
             namesFor(user),
           ]);
           return { found: shown, leads: leads.slice(0, 12).map((l) => leadLine(l, names)) };

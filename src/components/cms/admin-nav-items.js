@@ -1,3 +1,4 @@
+import { userCan } from "@/lib/crm/schema";
 import {
   HomeIcon,
   CompassIcon,
@@ -40,6 +41,9 @@ export const TABS = [
   // Every batch of every group trip: seats, holds, waitlist, traveller list.
   { href: "/admin/departures", label: "Departures", Icon: CalendarIcon, permission: "bookings.read" },
   { href: "/admin/partners", label: "Partners", Icon: UsersIcon, permission: "partners.read" },
+  // Accounts pay agents but don't manage them, so this one screen is their way
+  // in. Whoever has Partners opens it from there and doesn't need it twice.
+  { href: "/admin/partners/money", label: "Partner money", Icon: ReceiptIcon, permission: "invoices.write", hiddenWith: "partners.read" },
   // Secondary, not a primary tab: building pages is an occasional job, and the
   // five thumb-reachable slots belong to the work done every day.
   { href: "/admin/pages", label: "Pages", Icon: MapIcon, permission: "content.write" },
@@ -75,12 +79,18 @@ export const GROUPS = [
   { label: "Sales", hrefs: ["/admin/leads", "/admin/customers", "/admin/quotations", "/admin/bookings"] },
   {
     label: "Trips & operations",
-    hrefs: ["/admin/trips", "/admin/departures", "/admin/partners", "/admin/hotels", "/admin/operations", "/admin/invoices"],
+    hrefs: ["/admin/trips", "/admin/departures", "/admin/partners", "/admin/partners/money", "/admin/hotels", "/admin/operations", "/admin/invoices"],
   },
   { label: "Website", hrefs: ["/admin/pages", "/admin/blog", "/admin/offers", "/admin/reviews", "/admin/media"] },
   { label: "Reports", hrefs: ["/admin/reports", "/admin/staff", "/admin/traffic"] },
   { label: "Settings", hrefs: ["/admin/team", "/admin/settings"] },
 ];
+
+/** Whether this person's menu shows a tab: the sidebar, search and the assistant all ask here. */
+export function canOpenTab(user, tab) {
+  if (tab.hiddenWith && userCan(user, tab.hiddenWith)) return false;
+  return !tab.permission || [tab.permission, ...(tab.alsoPermission ?? [])].some((p) => userCan(user, p));
+}
 
 /** Split a list of tabs into the groups above, dropping empty groups. */
 export function groupTabs(tabs) {

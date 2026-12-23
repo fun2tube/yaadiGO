@@ -229,6 +229,25 @@ export function userCan(user, permission) {
 }
 
 /**
+ * Who reads the whole desk's leads: people who see the team, and marketing,
+ * who has to know which campaign brought which enquiry (owner's decision,
+ * 2026-12-23). Marketing is recognised by what the account may do, not by its
+ * role, so accounts approved earlier get it too: runs the website, reads
+ * leads, never works them.
+ */
+export function seesEveryLead(user) {
+  if (userCan(user, "team.read")) return true;
+  return userCan(user, "content.write") && userCan(user, "leads.read") && !userCan(user, "leads.write");
+}
+
+/** What a customer was quoted, paid and owes: not for someone who only reads where leads come from. */
+export const seesSaleMoney = (user) =>
+  userCan(user, "leads.write") || userCan(user, "quotations.read") || userCan(user, "bookings.read");
+
+/** Marking an agent as paid: whoever manages partners, and accounts, who make the transfer. */
+export const canRecordPayouts = (user) => userCan(user, "partners.write") || userCan(user, "invoices.write");
+
+/**
  * Whose bookings this person sees: `null` for everyone's, or their own user id.
  *
  * Leads were scoped to their owner; bookings were not, so a salesperson

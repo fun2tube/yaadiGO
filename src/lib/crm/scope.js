@@ -1,4 +1,4 @@
-import { bookingScope, userCan } from "@/lib/crm/schema";
+import { bookingScope, seesEveryLead, userCan } from "@/lib/crm/schema";
 
 /**
  * Whose record is it?
@@ -13,7 +13,16 @@ import { bookingScope, userCan } from "@/lib/crm/schema";
 /** Their own lead, one nobody owns yet, or any lead for someone who sees the team. */
 export function canSeeLead(user, lead) {
   if (!lead || !(userCan(user, "leads.read") || userCan(user, "leads.write"))) return false;
-  return userCan(user, "team.read") || !lead.ownerId || lead.ownerId === user.id;
+  return seesEveryLead(user) || !lead.ownerId || lead.ownerId === user.id;
+}
+
+/**
+ * Operations opens the lead behind a trip handed to them by name, to see what
+ * the customer asked for. Only to read: changing a lead needs `leads.write`
+ * and goes through canSeeLead.
+ */
+export function runsTripFor(user, bookings) {
+  return userCan(user, "services.write") && (bookings ?? []).some((b) => b.opsOwnerId === user.id);
 }
 
 /** The same people as the register: the whole desk, or your own. */

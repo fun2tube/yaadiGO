@@ -151,6 +151,7 @@ inspect() {
   leads_report
   app_install_check
   trip_save_check
+  payment_link_check
   payments_check
   if [ "${RUN_AICHECK:-0}" = 1 ]; then ai_check; fi
   if [ "${RUN_ASSISTANTCHECK:-0}" = 1 ]; then assistant_check; fi
@@ -328,6 +329,16 @@ payments_check() {
       .then(async (r) => console.log(r.status, await r.text()))
       .catch((e) => console.log("payments check failed:", e.message));
   ' || true
+}
+
+# Did a payment link or QR get made? Status codes only: no addresses, no
+# booking, and none of Razorpay's own answer beyond its reason.
+payment_link_check() {
+  log "Payment link requests, last 6 hours (time, method, path, status, bytes)"
+  docker logs --since 6h nginx-proxy 2>&1 | grep 'payments/link' \
+    | sed -n -E 's/^.*\[([^]]+)\] "([A-Z]+) ([^ ?"]+)[^"]*" ([0-9]{3}) ([0-9]+).*/\1 \2 \3 \4 \5/p' | tail -20 || true
+  docker logs --since 6h yaadigo-app 2>&1 | grep -A3 -F '[razorpay]' \
+    | sed -E 's/[[:alnum:]._%+-]+@[[:alnum:].-]+/<email>/g; s/[0-9]{6,}/<n>/g; s/rzp_[a-z]+_[A-Za-z0-9]+/<key>/g' | cut -c1-200 | tail -20 || true
 }
 
 # Why did a trip save or publish fail? Status codes of the editor's requests

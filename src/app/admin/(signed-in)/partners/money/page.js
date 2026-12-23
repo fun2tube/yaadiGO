@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import BookingMoney from "@/components/partner/booking-money";
 import RecordPayout from "@/components/partner/admin/record-payout";
 import { currentUser } from "@/lib/cms/auth";
-import { userCan } from "@/lib/crm/schema";
+import { canRecordPayouts, userCan } from "@/lib/crm/schema";
 import { ledgerBoard } from "@/lib/marketplace/ledger";
 import { MISSING_LABELS, inr, trancheState } from "@/lib/marketplace/ledger-shared";
 import { shortDate } from "@/lib/partners/view";
@@ -27,8 +27,9 @@ const CHIP = {
  */
 export default async function PartnerMoneyPage() {
   const user = await currentUser();
-  if (!userCan(user, "partners.read")) redirect("/admin");
-  const canRecord = userCan(user, "partners.write");
+  const canRecord = canRecordPayouts(user);
+  const seesPartners = userCan(user, "partners.read");
+  if (!seesPartners && !canRecord) redirect("/admin");
   const today = todayIst();
   const board = await ledgerBoard({ now: today }).catch((error) => {
     console.error("[partner money]", error);
@@ -41,9 +42,9 @@ export default async function PartnerMoneyPage() {
   return (
     <div className="mx-auto max-w-[1040px]">
       <header className="mb-6">
-        <Link href="/admin/partners" className="text-[12px] font-medium text-paper-text-faint hover:text-accent">
+        {seesPartners && <Link href="/admin/partners" className="text-[12px] font-medium text-paper-text-faint hover:text-accent">
           Partners
-        </Link>
+        </Link>}
         <h1 className="mt-1 font-display text-[22px] font-bold text-paper-text lg:text-[26px]">Partner money</h1>
         <p className="mt-1 max-w-[62ch] text-[13.5px] text-paper-text-muted">
           Travellers pay agents the balance directly. YaadiGo keeps its fee from the booking amounts and settles the rest after the trip
@@ -77,9 +78,9 @@ export default async function PartnerMoneyPage() {
             <section key={agent.id} aria-labelledby={`agent-${agent.id}`}>
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
                 <h2 id={`agent-${agent.id}`} className="text-[15px] font-semibold text-paper-text">
-                  <Link href={`/admin/partners/${agent.id}`} className="hover:text-accent">
+                  {seesPartners ? <Link href={`/admin/partners/${agent.id}`} className="hover:text-accent">
                     {agent.businessName}
-                  </Link>
+                  </Link> : agent.businessName}
                 </h2>
                 <p className="text-[12.5px] tabular-nums text-paper-text-muted">
                   {totals.dueNow > 0 ? <strong className="font-semibold text-accent-deep">{inr(totals.dueNow)} due now · </strong> : null}

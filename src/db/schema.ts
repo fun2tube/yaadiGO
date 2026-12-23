@@ -549,6 +549,12 @@ export const bookings = pgTable(
     exclusions: jsonb("exclusions").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     notes: jsonb("notes").$type<unknown[]>().notNull().default(sql`'[]'::jsonb`),
 
+    // Razorpay links and QRs sent for this booking, and payments that failed:
+    // so the desk resends one instead of making a second.
+    paymentLinks: jsonb("payment_links").$type<unknown[]>().notNull().default(sql`'[]'::jsonb`),
+    paymentQrs: jsonb("payment_qrs").$type<unknown[]>().notNull().default(sql`'[]'::jsonb`),
+    paymentAttempts: jsonb("payment_attempts").$type<unknown[]>().notNull().default(sql`'[]'::jsonb`),
+
     seatsHeld: integer("seats_held").notNull().default(0),
     seatsLeftAtRequest: integer("seats_left_at_request"),
     sharing: text("sharing"),
