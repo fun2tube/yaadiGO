@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/cms/auth";
-import { userCan } from "@/lib/crm/schema";
+import { bookingScope, userCan } from "@/lib/crm/schema";
+import { getBookingFor } from "@/lib/cms/bookings";
 import { creditableOn, getInvoice } from "@/lib/crm/invoices";
 import PrintButton from "@/components/cms/print-button";
 import CreditNoteForm from "@/components/cms/credit-note-form";
@@ -66,6 +67,7 @@ export default async function InvoicePage({ params }) {
   const { id } = await params;
   const invoice = await getInvoice(id);
   if (!invoice) notFound();
+  if (bookingScope(user) !== null && !(await getBookingFor(user, invoice.bookingId))) notFound();
 
   const { notes, credited, remaining } = await creditableOn(invoice);
   const seller = invoice.seller ?? {};

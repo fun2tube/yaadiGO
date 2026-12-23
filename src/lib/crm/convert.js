@@ -1,3 +1,4 @@
+import { plainDate } from "@/lib/plain-date";
 import "server-only";
 
 import { createRecord, getRecord, listRecords, updateRecord } from "@/lib/cms/records";
@@ -94,7 +95,7 @@ export function quotationTerms(quotation, booking = null) {
     tripTitle: quotation.title,
     departureLabel: booking?.departureId
       ? booking.departureLabel
-      : quotation.startDate ?? booking?.departureLabel ?? "Dates to confirm",
+      : plainDate(quotation.startDate) ?? booking?.departureLabel ?? "Dates to confirm",
     departureStart,
     travellers: quotation.travellers,
     perPerson: quotation.perPerson,

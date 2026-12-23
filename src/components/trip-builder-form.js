@@ -1,5 +1,6 @@
 "use client";
 
+import InView from "@/components/in-view";
 import { submitEnquiry } from "@/app/actions/enquiry";
 import { useEnquiryAction } from "@/lib/analytics/track";
 
@@ -32,7 +33,7 @@ export default function TripBuilderForm({
 
   if (state.status === "success") {
     return (
-      <div id="enquire" className="rounded-2xl border border-paper-line bg-card p-7 text-center">
+      <InView id="enquire" className="rounded-2xl border border-paper-line bg-card p-7 text-center">
         <h3 className="font-display text-[19px] font-medium text-paper-text">
           Got it — we&apos;re on it.
         </h3>
@@ -41,7 +42,7 @@ export default function TripBuilderForm({
           itinerary based on what you told us. No payment needed until you
           approve it.
         </p>
-      </div>
+      </InView>
     );
   }
 

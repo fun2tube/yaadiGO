@@ -1,3 +1,6 @@
+import { canSeeLead, canSeeQuotation } from "@/lib/crm/scope";
+import { getLead } from "@/lib/crm/leads";
+import { getQuotation } from "@/lib/crm/quotations";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import "@/lib/crm";
@@ -54,6 +57,7 @@ export async function POST(request) {
   }
 
   const { quotationId, ...rest } = parsed.data;
+  if (!canSeeQuotation(user, await getQuotation(quotationId))) return Response.json({ message: "No such quotation." }, { status: 404 });
   const result = await saveAsTemplate(quotationId, { ...rest, actor: user });
   if (result.error) return Response.json({ message: result.error }, { status: 400 });
 
@@ -72,6 +76,7 @@ export async function PUT(request) {
     return Response.json({ message: "Pick a saved quotation and an enquiry." }, { status: 400 });
   }
 
+  if (!canSeeLead(user, await getLead(parsed.data.leadId))) return Response.json({ message: "No such lead." }, { status: 404 });
   const result = await applyTemplate(parsed.data.templateId, {
     leadId: parsed.data.leadId,
     actor: user,

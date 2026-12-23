@@ -2,7 +2,7 @@ import "server-only";
 
 import { getLead, logCall, setStage, updateBrief } from "@/lib/crm/leads";
 import { normaliseBrief } from "@/lib/crm/brief";
-import { canSeeLead } from "@/lib/assistant/tools";
+import { canSeeLead } from "@/lib/crm/scope";
 import { istInstant, updateProblem } from "@/lib/assistant/shared";
 
 /**

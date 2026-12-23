@@ -1,3 +1,5 @@
+import { getLead } from "@/lib/crm/leads";
+import { canSeeLead } from "@/lib/crm/scope";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import "@/lib/crm";
@@ -12,6 +14,12 @@ import {
 } from "@/lib/crm/schema";
 
 export const dynamic = "force-dynamic";
+
+/** Refuses a lead that belongs to a colleague, before anything is changed. */
+async function notTheirs(user, id) {
+  return canSeeLead(user, await getLead(id)) ? null : Response.json({ message: "No such lead." }, { status: 404 });
+}
+
 
 const PatchSchema = z.object({
   id: z.string().min(1).max(80),
@@ -68,6 +76,8 @@ export async function PATCH(request) {
   }
 
   const { id, status, followUpAt, lostReason, note, callOutcome } = parsed.data;
+  const refused = await notTheirs(user, id);
+  if (refused) return refused;
   let lead = null;
 
   // Logging a call is a complete action on its own: it writes the note, records
@@ -125,6 +135,8 @@ export async function PUT(request) {
   }
 
   const { id, toUserId, reason } = parsed.data;
+  const refused = await notTheirs(user, id);
+  if (refused) return refused;
   const result = await transfer(id, toUserId, { actor: user, reason });
   if (result.error) return Response.json({ message: result.error }, { status: 400 });
 

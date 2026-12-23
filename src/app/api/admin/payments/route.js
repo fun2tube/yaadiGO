@@ -1,3 +1,4 @@
+import { canRecordMoney } from "@/lib/crm/scope";
 import { audit } from "@/lib/cms/audit";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
@@ -35,8 +36,9 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { user, denied } = await authorise("bookings.write");
+  const { user, denied } = await authorise("bookings.read");
   if (denied) return denied;
+  if (!canRecordMoney(user)) return Response.json({ message: "Your account does not have access to that." }, { status: 403 });
 
   const parsed = Schema.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) {

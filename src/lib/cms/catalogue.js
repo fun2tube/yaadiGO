@@ -210,12 +210,13 @@ export async function getTrip(slug, { includeUnpublished = false } = {}) {
 }
 
 export async function saveTripOverride(slug, patch) {
-  if (!groupTours.some((tour) => tour.slug === slug)) return null;
   // A managed trip's title and visibility belong to its record and its
   // Publish/Archive actions, not to this legacy override.
-  if ((await managedTrips()).some((r) => r.slug === slug && r.kind === "group" && r.live)) {
+  const coded = groupTours.some((tour) => tour.slug === slug);
+  if ((await managedTrips()).some((r) => r.slug === slug && r.kind === "group" && (r.live || !coded))) {
     return { slug, managed: true };
   }
+  if (!coded) return null;
   // Departures never go through a plain upsert: that is the blind overwrite
   // that could undo a booking (#130). They go through saveTripDepartures.
   const rest = { ...patch };

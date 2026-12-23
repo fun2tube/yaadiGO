@@ -39,7 +39,7 @@ export default async function PartnersPage({ searchParams }) {
             {toCheck ? ` ${toCheck} ${toCheck === 1 ? "application has" : "applications have"} papers to check.` : ""}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/admin/partners/review"
             className="inline-flex h-9 items-center gap-1.5 rounded-full border border-paper-line px-3.5 text-[12.5px] font-semibold text-accent hover:border-accent"

@@ -31,6 +31,14 @@ export const AUDIT_LABELS = {
   "partner.credits": "Added lead credits",
   "payout.recorded": "Recorded a payout",
   "payment.recorded": "Recorded a payment",
+  "blog.save": "Saved a blog post",
+  "coupon.save": "Saved a coupon",
+  "coupon.delete": "Deleted a coupon",
+  "deals.save": "Changed the automatic deals",
+  "promos.save": "Changed the home page promos",
+  "review.moderate": "Approved or hid a review",
+  "lead.settings": "Changed the lead settings",
+  "site-settings.save": "Changed the site settings",
 };
 
 export function requestIp(request) {

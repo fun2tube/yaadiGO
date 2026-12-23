@@ -61,6 +61,7 @@ export default async function ManifestPage({ params }) {
           Nobody is confirmed on this departure yet.
         </p>
       ) : (
+        <div className="overflow-x-auto print:overflow-visible">
         <table className="mt-3 w-full border-collapse text-left text-[12.5px]">
           <thead>
             <tr className="border-b border-paper-line-strong font-mono text-[9.5px] uppercase tracking-[0.08em] text-paper-text-faint">
@@ -98,6 +99,7 @@ export default async function ManifestPage({ params }) {
             </tr>
           </tfoot>
         </table>
+        </div>
       )}
     </div>
   );

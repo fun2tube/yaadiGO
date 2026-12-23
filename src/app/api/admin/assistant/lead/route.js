@@ -2,7 +2,7 @@ import { authorise } from "@/lib/cms/auth";
 import "@/lib/crm";
 import { NewLeadSchema } from "@/lib/assistant/shared";
 import { saveNewLead } from "@/lib/assistant/new-lead";
-import { canSeeLead } from "@/lib/assistant/tools";
+import { canSeeLead } from "@/lib/crm/scope";
 
 export const dynamic = "force-dynamic";
 

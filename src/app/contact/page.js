@@ -1,3 +1,5 @@
+import { getSiteSettings } from "@/lib/cms/site-settings";
+import { contactFrom } from "@/lib/site-settings-shared";
 import SiteNav from "@/components/site-nav";
 import { buildFor } from "@/components/builder/page-shell";
 import Editable from "@/components/cms/editable";
@@ -7,7 +9,6 @@ import TripBuilderForm from "@/components/trip-builder-form";
 import { WhatsAppIcon, ChevronIcon } from "@/components/icons";
 import {
   ORG_LEGAL_NAME,
-  CONTACT,
   CORPORATE_URL,
   REGISTRATION,
   HOURS_LABEL,
@@ -26,6 +27,8 @@ export const metadata = {
 };
 
 export default async function ContactPage() {
+  // The same details as the footer, which staff can change in Site settings.
+  const contact = contactFrom(await getSiteSettings());
   // A page built in the admin wins over the one below. Nothing published means
   // exactly the page in git — see components/builder/page-shell.jsx.
   const built = await buildFor("/contact");
@@ -60,26 +63,26 @@ export default async function ContactPage() {
               Direct lines
             </Editable>
                 <dl className="mt-4 flex flex-col gap-4">
-                  {CONTACT.phone && (
+                  {contact.phone && (
                     <div>
                       <dt className="text-[12px] font-semibold uppercase tracking-wide text-paper-text-faint">
                         Phone
                       </dt>
                       <dd className="mt-0.5 text-[15px] text-paper-text">
-                        <a href={`tel:${CONTACT.phoneHref ?? CONTACT.phone}`}>{CONTACT.phone}</a>
-                        {CONTACT.phone2 && (
-                          <a href={`tel:${CONTACT.phone2Href}`} className="block">{CONTACT.phone2}</a>
+                        <a href={`tel:${contact.phoneHref ?? contact.phone}`}>{contact.phone}</a>
+                        {contact.phone2 && (
+                          <a href={`tel:${contact.phone2Href}`} className="block">{contact.phone2}</a>
                         )}
                       </dd>
                     </div>
                   )}
-                  {CONTACT.email && (
+                  {contact.email && (
                     <div>
                       <dt className="text-[12px] font-semibold uppercase tracking-wide text-paper-text-faint">
                         Email
                       </dt>
                       <dd className="mt-0.5 text-[15px] text-paper-text">
-                        <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a>
+                        <a href={`mailto:${contact.email}`}>{contact.email}</a>
                       </dd>
                     </div>
                   )}
@@ -88,7 +91,7 @@ export default async function ContactPage() {
                       For Corporate
                     </dt>
                     <dd className="mt-0.5 text-[15px] text-paper-text">
-                      <a href={`mailto:${CONTACT.corporateEmail}`}>{CONTACT.corporateEmail}</a>
+                      <a href={`mailto:${contact.corporateEmail}`}>{contact.corporateEmail}</a>
                     </dd>
                   </div>
                   <div>
@@ -125,9 +128,9 @@ export default async function ContactPage() {
                   )}
                 </dl>
 
-                {CONTACT.whatsapp && (
+                {contact.whatsapp && (
                   <a
-                    href={`https://wa.me/${CONTACT.whatsapp}`}
+                    href={`https://wa.me/${contact.whatsapp}`}
                     className="mt-6 inline-flex items-center gap-2 rounded-full border border-paper-line-strong px-5 py-2.5 text-[13.5px] font-semibold text-paper-text"
                   >
                     <WhatsAppIcon size={16} /> Message us on WhatsApp

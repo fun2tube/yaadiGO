@@ -471,7 +471,7 @@ export async function claimCredit(agentId, purchaseId, reason, { now = Date.now(
       purchaseId: purchase.id,
       note: CREDIT_REASONS.find((r) => r.value === reason).label,
     });
-    await logActivity(tx, agentId, "lead.credited", { note: `${purchase.priceCredits} credits · ${reason}` });
+    await logActivity(tx, agentId, "lead.credited", { note: `${purchase.priceCredits} credits · ${CREDIT_REASONS.find((r) => r.value === reason).label}` });
     return row;
   });
   await emit("lead.credited", {

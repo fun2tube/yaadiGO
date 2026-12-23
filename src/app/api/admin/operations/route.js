@@ -1,3 +1,4 @@
+import { getBookingFor } from "@/lib/cms/bookings";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import "@/lib/crm";
@@ -34,12 +35,13 @@ const UpdateSchema = z.object({
 });
 
 export async function GET(request) {
-  const { denied } = await authorise("bookings.read");
+  const { user, denied } = await authorise("bookings.read");
   if (denied) return denied;
 
   const bookingId = new URL(request.url).searchParams.get("bookingId");
   if (!bookingId) return Response.json({ message: "No booking." }, { status: 400 });
 
+  if (!(await getBookingFor(user, bookingId))) return Response.json({ message: "No such booking." }, { status: 404 });
   return Response.json({ services: await servicesFor(bookingId) });
 }
 
@@ -106,6 +108,7 @@ export async function PUT(request) {
 
   if (!parsed.success) return Response.json({ message: "No booking." }, { status: 400 });
 
+  if (!(await getBookingFor(user, parsed.data.bookingId))) return Response.json({ message: "No such booking." }, { status: 404 });
   const result = await handToOperations(parsed.data.bookingId, {
     actor: user,
     opsOwnerId: parsed.data.opsOwnerId ?? null,

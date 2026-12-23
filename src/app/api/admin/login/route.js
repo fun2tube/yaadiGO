@@ -17,12 +17,14 @@ export const dynamic = "force-dynamic";
 const attempts = new Map();
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 8;
+// A whole office shares one address, so the address alone gets more room.
+const MAX_PER_ADDRESS = 40;
 
-function tooManyAttempts(key) {
+function tooManyAttempts(key, max = MAX_ATTEMPTS) {
   const now = Date.now();
   const recent = (attempts.get(key) ?? []).filter((t) => now - t < WINDOW_MS);
   attempts.set(key, recent);
-  return recent.length >= MAX_ATTEMPTS;
+  return recent.length >= max;
 }
 
 function recordAttempt(key) {
@@ -69,7 +71,7 @@ export async function POST(request) {
   // lock out an office behind a shared address, but a script walking a list of
   // emails from one IP still gets stopped.
   const key = `${ip}|${String(email ?? "").toLowerCase()}`;
-  if (tooManyAttempts(key) || tooManyAttempts(ip)) {
+  if (tooManyAttempts(key) || tooManyAttempts(ip, MAX_PER_ADDRESS)) {
     return Response.json({ message: "Too many attempts. Wait fifteen minutes." }, { status: 429 });
   }
 

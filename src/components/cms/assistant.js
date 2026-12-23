@@ -30,8 +30,8 @@ const newQuote = (leadId) => `/admin/quotations/new?lead=${encodeURIComponent(le
 // Above the phone's tab bar, clear of the page.
 const CORNER = "fixed right-4 z-40 lg:right-6";
 const LOW = "bottom-[calc(env(safe-area-inset-bottom)+84px)] lg:bottom-6";
-// The quotation builder keeps its own bar there, with Save and Send in it.
-const ABOVE_BAR = "bottom-[calc(env(safe-area-inset-bottom)+148px)] lg:bottom-24";
+// The quotation builder and the trip editor keep their own bar there, with Save in it.
+const ABOVE_BAR = "bottom-[calc(env(safe-area-inset-bottom)+166px)] lg:bottom-24";
 
 /** The cards: where each is saved, and what it says. */
 const CARDS = {
@@ -323,7 +323,7 @@ export default function Assistant({ canUpdateLeads, seesTeam }) {
     seesTeam && "How is website traffic this week?",
   ].filter(Boolean);
 
-  const corner = pathname?.startsWith("/admin/quotations/") ? ABOVE_BAR : LOW;
+  const corner = /^\/admin\/(quotations|trips)\//.test(pathname ?? "") ? ABOVE_BAR : LOW;
   const micOn = talking && voiceState !== "speaking";
   const tapMic = () => (micOn ? voice.current?.stop() : talk());
 

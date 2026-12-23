@@ -1,3 +1,5 @@
+import { getBookingFor, listBookingsFor } from "@/lib/cms/bookings";
+import { bookingScope } from "@/lib/crm/schema";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import "@/lib/crm";
@@ -8,12 +10,17 @@ export const dynamic = "force-dynamic";
 export async function GET(request) {
   // Reading stays broad: a salesperson answering "has the invoice gone out?"
   // should not have to ask accounts. Only ISSUING is restricted.
-  const { denied } = await authorise("bookings.read");
+  const { user, denied } = await authorise("bookings.read");
   if (denied) return denied;
 
   const bookingId = new URL(request.url).searchParams.get("bookingId");
-  if (bookingId) return Response.json({ invoice: await invoiceFor(bookingId) });
-  return Response.json({ invoices: await listInvoices() });
+  if (bookingId) {
+    if (!(await getBookingFor(user, bookingId))) return Response.json({ message: "No such booking." }, { status: 404 });
+    return Response.json({ invoice: await invoiceFor(bookingId) });
+  }
+  const theirs = new Set((await listBookingsFor(user)).map((b) => b.id));
+  const invoices = await listInvoices();
+  return Response.json({ invoices: bookingScope(user) === null ? invoices : invoices.filter((i) => theirs.has(i.bookingId)) });
 }
 
 export async function POST(request) {

@@ -48,7 +48,7 @@ function Row({ item, onChange, onRemove }) {
         value={item.label}
         onChange={(event) => onChange({ ...item, label: event.target.value })}
         placeholder="Label"
-        className="w-28 shrink-0 rounded-lg border border-paper-line-strong bg-paper px-2 py-1.5 text-[13px] font-semibold text-paper-text"
+        className="w-24 min-w-0 rounded-lg sm:w-28 border border-paper-line-strong bg-paper px-2 py-1.5 text-[13px] font-semibold text-paper-text"
       />
       <input
         value={item.href}
@@ -167,9 +167,9 @@ export default function MenuEditor({ initialLinks, initialExtra, initialFooter, 
           column.
         </p>
 
-        <div className="mt-2.5 grid gap-3 sm:grid-cols-3">
+        <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {footer.map((column, ci) => (
-            <div key={ci} className="rounded-xl border border-paper-line bg-paper-dim p-2.5">
+            <div key={ci} className="min-w-0 rounded-xl border border-paper-line bg-paper-dim p-2.5">
               <div className="flex items-center gap-1.5">
                 <input
                   value={column.title}

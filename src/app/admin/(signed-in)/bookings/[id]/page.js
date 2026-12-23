@@ -1,3 +1,4 @@
+import { canRecordMoney } from "@/lib/crm/scope";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/cms/auth";
@@ -48,6 +49,7 @@ export default async function BookingPage({ params }) {
 
   const canOperate = userCan(user, "services.write");
   const canSell = userCan(user, "bookings.write");
+  const canTakeMoney = canRecordMoney(user);
   // A website seat request nobody has confirmed: confirming is what holds the
   // seats, so money waits for it (lib/crm/payments.js).
   const needsConfirmation =
@@ -155,14 +157,14 @@ export default async function BookingPage({ params }) {
       )}
 
       {/* Money that arrived any other way — bank transfer, GPay, cash — and
-          the ledger. Read-only for anyone who cannot sell. */}
-      {(canSell || payments.length > 0) && (
+          the ledger. Read-only for anyone who neither sells nor keeps the accounts. */}
+      {(canTakeMoney || payments.length > 0) && (
         <div className="mt-4">
           <RecordPayment
             booking={booking}
             outstanding={outstanding}
-            needsConfirmation={needsConfirmation || !canSell}
-            readOnly={!canSell}
+            needsConfirmation={needsConfirmation || !canTakeMoney}
+            readOnly={!canTakeMoney}
             payments={payments}
           />
         </div>
