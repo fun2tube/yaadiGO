@@ -111,7 +111,7 @@ export default function PaymentLinkButton({ booking, outstanding, me }) {
             />
             <button
               type="button"
-              onClick={create}
+              onClick={() => create("link")}
               disabled={busy}
               className="shrink-0 rounded-xl bg-accent px-4 py-2.5 text-[13.5px] font-bold text-white disabled:opacity-50"
             >
