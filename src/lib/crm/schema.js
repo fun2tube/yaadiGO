@@ -603,6 +603,13 @@ export const NOTIFICATION_EVENTS = {
     customerTitle: "Your booking is confirmed",
     agentTitle: "New booking on your trip",
   },
+  // From the ticket page, the desk, or a full refund (lib/crm/cancel.js).
+  "booking.cancelled": {
+    audience: ["admin", "accounts", "owner", "ops", "customer", "agent"],
+    title: "Booking cancelled",
+    customerTitle: "Your booking is cancelled",
+    agentTitle: "A booking on your trip is cancelled",
+  },
   "booking.paid": { audience: ["ops", "admin"], title: "Booking paid in full" },
   // Money from an online checkout that arrived after its 15-minute window,
   // on a batch that filled meanwhile. Someone has to call: another date or a

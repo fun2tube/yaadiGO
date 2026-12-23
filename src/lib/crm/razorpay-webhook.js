@@ -2,7 +2,9 @@ import "server-only";
 
 import { getRecord, listRecords, updateRecord } from "@/lib/cms/records";
 import { BOOKINGS } from "@/lib/cms/bookings";
-import { PAYMENTS, recordPayment } from "@/lib/crm/payments";
+import { PAYMENTS, paymentsFor, recordPayment } from "@/lib/crm/payments";
+import { cancelBooking } from "@/lib/crm/cancel";
+import { customerPaid } from "@/lib/crm/cancel-shared";
 import { toRupees, methodFromRazorpay } from "@/lib/crm/razorpay";
 import { settleCheckout } from "@/lib/marketplace/checkout";
 
@@ -153,6 +155,13 @@ async function refundProcessed(event) {
     if (result.error) {
       console.error(`[razorpay] could not record refund ${refund.id} — ${result.error}`);
       return ok({ recorded: false, reason: result.error });
+    }
+    // Everything sent back from Razorpay's own dashboard: the trip is off. A
+    // part refund there could be a price correction, so it cancels nothing.
+    if (customerPaid(await paymentsFor(bookingId)) === 0) {
+      await cancelBooking(bookingId, { by: "customer", sent: toRupees(refund.amount), reason: "Refunded in full from Razorpay." }).catch((error) =>
+        console.error(`[razorpay] ${bookingId} refunded in full but not cancelled: ${error?.message ?? error}`)
+      );
     }
     return ok({ recorded: true });
   } catch (error) {

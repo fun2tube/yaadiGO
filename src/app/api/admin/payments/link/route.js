@@ -53,6 +53,10 @@ export async function POST(request) {
     return Response.json({ message: "No such booking." }, { status: 404 });
   }
 
+  if (booking.status === "cancelled") {
+    return Response.json({ message: "This booking is cancelled. Reopen it before asking for money." }, { status: 409 });
+  }
+
   // A website seat request nobody has confirmed: confirming is what holds the
   // seats, and a customer who pays first could be paying for a seat the batch
   // no longer has.

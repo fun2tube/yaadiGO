@@ -7,6 +7,7 @@ import { PAYMENTS } from "@/lib/crm/payments";
 import { PAYMENT_VIEWS, buildPaymentRegister, refundable } from "@/lib/crm/payment-register";
 import { PERIOD_OPTIONS, resolvePeriod } from "@/lib/crm/periods";
 import { bookingScope, money, userCan } from "@/lib/crm/schema";
+import { refundOwed } from "@/lib/crm/cancel-shared";
 import RefundButton from "@/components/cms/refund-button";
 
 export const metadata = { title: "Payments" };
@@ -38,6 +39,16 @@ export default async function PaymentsPage({ searchParams }) {
   const canRefund = userCan(user, "invoices.write");
   const byId = new Map(payments.map((p) => [p.id, p]));
   const shown = rows.slice(0, 200);
+  const bookingById = new Map(bookings.map((b) => [b.id, b]));
+  // Cancelled, and money still to go back. Any date: it waits until it is sent.
+  const toRefund = bookings
+    .filter((b) => b.status === "cancelled" && b.cancellation)
+    .map((b) => {
+      const theirs = payments.filter((p) => p.bookingId === b.id);
+      return { booking: b, owed: refundOwed(b, theirs), online: theirs.find((p) => refundable(p, payments) > 0) ?? null };
+    })
+    .filter((r) => r.owed > 0)
+    .sort((a, b) => String(a.booking.cancellation.at).localeCompare(String(b.booking.cancellation.at)));
 
   const query = (patch) => {
     const usp = new URLSearchParams();
@@ -67,6 +78,26 @@ export default async function PaymentsPage({ searchParams }) {
           Download for Excel
         </a>
       </header>
+
+      {toRefund.length > 0 && (
+        <section className="mb-4 rounded-2xl border border-danger/40 bg-card p-4">
+          <h2 className="text-[15px] font-bold text-paper-text">Refunds to send</h2>
+          <ul className="mt-2 divide-y divide-paper-line">
+            {toRefund.map(({ booking: b, owed, online }) => (
+              <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <div className="min-w-0">
+                  <Link href={`/admin/bookings/${b.id}`} className="text-[14px] font-semibold text-paper-text hover:text-accent">{b.name || b.reference}</Link>
+                  <p className="text-[12.5px] text-paper-text-muted">{b.reference} · {b.tripTitle} · cancelled by {b.cancellation.by === "customer" ? "the customer" : "us"}, {when(b.cancellation.at)}</p>
+                </div>
+                <p className="text-[15px] font-bold tabular-nums text-danger">{money(owed)}</p>
+                {canRefund && (online
+                  ? <RefundButton paymentId={online.id} left={refundable(online, payments)} owed={owed} cancelled name={b.name} />
+                  : <p className="w-full text-[12.5px] text-paper-text-muted">Not paid online. Send it by hand, then record the refund on the booking.</p>)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
         {PERIOD_OPTIONS.filter((p) => p.key !== "custom").map((p) => (
@@ -122,7 +153,7 @@ export default async function PaymentsPage({ searchParams }) {
                     <span className={`mt-1 inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{word}</span>
                   </div>
                 </div>
-                {left > 0 && <div className="mt-2 flex justify-end"><RefundButton paymentId={r.id} left={left} name={r.name} /></div>}
+                {left > 0 && <div className="mt-2 flex justify-end"><RefundButton paymentId={r.id} left={left} owed={refundOwed(bookingById.get(r.bookingId), payments.filter((p) => p.bookingId === r.bookingId))} cancelled={bookingById.get(r.bookingId)?.status === "cancelled"} name={r.name} /></div>}
               </li>
             );
           })}

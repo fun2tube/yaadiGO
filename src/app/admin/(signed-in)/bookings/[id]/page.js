@@ -13,6 +13,9 @@ import ServiceList from "@/components/cms/service-list";
 import HandoverButton from "@/components/cms/handover-button";
 import PaymentLinkButton from "@/components/cms/payment-link-button";
 import ConfirmBookingButton from "@/components/cms/confirm-booking-button";
+import CancelBooking from "@/components/cms/cancel-booking";
+import { cancelQuote } from "@/lib/crm/cancel";
+import { refundOwed } from "@/lib/crm/cancel-shared";
 import RecordPayment from "@/components/cms/record-payment";
 import { WhatsAppIcon } from "@/components/icons";
 
@@ -45,11 +48,15 @@ export default async function BookingPage({ params }) {
 
   const byId = new Map(staff.map((u) => [u.id, u]));
   const stage = BOOKING_STAGES.find((s) => s.value === booking.status) ?? BOOKING_STAGES[0];
-  const outstanding = Math.max(0, (booking.total ?? 0) - (booking.collected ?? 0));
+  const cancelled = booking.status === "cancelled";
+  const outstanding = cancelled ? 0 : Math.max(0, (booking.total ?? 0) - (booking.collected ?? 0));
+  const owed = refundOwed(booking, payments);
 
   const canOperate = userCan(user, "services.write");
   const canSell = userCan(user, "bookings.write");
   const canTakeMoney = canRecordMoney(user);
+  const canCancel = canSell && !["cancelled", "completed"].includes(booking.status);
+  const quote = canCancel ? await cancelQuote(booking) : null;
   // A website seat request nobody has confirmed: confirming is what holds the
   // seats, so money waits for it (lib/crm/payments.js).
   const needsConfirmation =
@@ -148,6 +155,23 @@ export default async function BookingPage({ params }) {
         )}
       </section>
 
+      {cancelled && booking.cancellation && (
+        <section className="mt-4 rounded-2xl border border-danger/40 bg-card p-4 text-[13.5px] leading-relaxed text-paper-text">
+          <p className="font-bold">
+            Cancelled by {booking.cancellation.by === "customer" ? "the customer" : "YaadiGo"} on{" "}
+            {new Date(booking.cancellation.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}
+          </p>
+          {booking.cancellation.reason && <p className="text-paper-text-muted">{booking.cancellation.reason}</p>}
+          {canTakeMoney && (owed > 0 ? (
+            <Link href="/admin/payments" className="mt-2 flex min-h-11 items-center justify-center rounded-xl bg-accent px-4 text-[13.5px] font-bold text-white">
+              {money(owed)} to refund. Send it from Payments
+            </Link>
+          ) : (
+            <p className="mt-1 font-semibold text-good">Nothing left to refund.</p>
+          ))}
+        </section>
+      )}
+
       {/* Collecting comes BEFORE the handover in the page order, because it
           comes before it in the process: operations should not pick up a trip
           that has not been paid for. */}
@@ -175,7 +199,7 @@ export default async function BookingPage({ params }) {
         </div>
       )}
 
-      {canSell && !booking.handedToOpsAt && (
+      {canSell && !cancelled && !booking.handedToOpsAt && (
         <div className="mt-4">
           <HandoverButton booking={booking} outstanding={outstanding} staff={staff} />
         </div>
@@ -184,6 +208,12 @@ export default async function BookingPage({ params }) {
       <div className="mt-6">
         <ServiceList bookingId={id} initialServices={services} canEdit={canOperate} />
       </div>
+
+      {canCancel && (
+        <div id="cancel" className="mt-6 scroll-mt-20">
+          <CancelBooking bookingId={booking.id} paid={quote.paid} policyRefund={quote.refund} days={quote.days} />
+        </div>
+      )}
 
       {/* History */}
       {timeline.length > 0 && (

@@ -120,7 +120,10 @@ export async function recordPayment({
         ? "paid"
         : collected > 0
           ? "part-paid"
-          : booking.status;
+          : // All of it went back and the booking stays on: nothing is paid now.
+            signed < 0 && ["paid", "part-paid"].includes(booking.status)
+            ? "confirmed"
+            : booking.status;
 
   const updated = await updateRecord(BOOKINGS, bookingId, {
     collected,
@@ -142,7 +145,7 @@ export async function recordPayment({
       quietForCustomer: method === "YaadiGo offer",
       tripTitle: booking.tripTitle ?? null,
       collected,
-      outstanding: Math.max(0, total - collected),
+      outstanding: nextStage === "cancelled" ? 0 : Math.max(0, total - collected),
       summary: `${kind === "refund" ? "Refund" : "Payment"} ₹${Math.abs(signed).toLocaleString(
         "en-IN"
       )} · ${method}`,
@@ -200,7 +203,8 @@ export async function ledgerFor(bookingId) {
     booking,
     payments,
     collected,
-    outstanding: Math.max(0, (booking.total ?? 0) - collected),
+    // A cancelled trip asks for nothing more.
+    outstanding: booking.status === "cancelled" ? 0 : Math.max(0, (booking.total ?? 0) - collected),
     // Surfaced rather than silently corrected: if the running total on the
     // booking disagrees with the ledger, something wrote one without the
     // other and somebody should know.

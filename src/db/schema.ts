@@ -549,6 +549,9 @@ export const bookings = pgTable(
     exclusions: jsonb("exclusions").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     notes: jsonb("notes").$type<unknown[]>().notNull().default(sql`'[]'::jsonb`),
 
+    // Who cancelled, when, and what YaadiGo may keep (lib/crm/cancel-shared.js).
+    cancellation: jsonb("cancellation").$type<Record<string, unknown> | null>(),
+
     // Set when someone books and pays on the website: a customer, no lead.
     customerId: text("customer_id").references((): AnyPgColumn => customers.id, { onDelete: "set null" }),
 

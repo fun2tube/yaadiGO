@@ -232,6 +232,13 @@
       "when": 1798020903615,
       "tag": "0032_booking_customer",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798035515483,
+      "tag": "0033_booking_cancellation",
+      "breakpoints": true
     }
   ]
 }

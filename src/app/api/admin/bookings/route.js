@@ -55,6 +55,10 @@ export async function PATCH(request) {
   }
 
   if (status) {
+    // Money on it: cancelling has to settle what goes back.
+    if (status === "cancelled" && (await getBookingFor(user, id)).collected > 0) {
+      return Response.json({ message: "They have paid. Open the booking and use Cancel there, so the refund is settled." }, { status: 409 });
+    }
     const result = await setBookingStatus(id, status, { note: note?.trim() || undefined });
     if (!result.ok) {
       // A refusal here is usually "the batch filled up" — a 409, not a 500,
