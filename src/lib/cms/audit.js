@@ -31,6 +31,7 @@ export const AUDIT_LABELS = {
   "partner.credits": "Added lead credits",
   "payout.recorded": "Recorded a payout",
   "payment.recorded": "Recorded a payment",
+  "payment.refunded": "Sent a refund",
   "blog.save": "Saved a blog post",
   "coupon.save": "Saved a coupon",
   "coupon.delete": "Deleted a coupon",

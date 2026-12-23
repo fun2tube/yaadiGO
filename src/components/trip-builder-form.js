@@ -1,5 +1,6 @@
 "use client";
 
+import WhatsAppConfirm from "@/components/whatsapp-confirm";
 import InView from "@/components/in-view";
 import { submitEnquiry } from "@/app/actions/enquiry";
 import { useEnquiryAction } from "@/lib/analytics/track";
@@ -42,6 +43,7 @@ export default function TripBuilderForm({
           itinerary based on what you told us. No payment needed until you
           approve it.
         </p>
+        <WhatsAppConfirm href={state.whatsapp} className="mt-4" />
       </InView>
     );
   }

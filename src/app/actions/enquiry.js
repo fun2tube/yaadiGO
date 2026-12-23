@@ -1,5 +1,7 @@
 "use server";
 
+import { getSiteSettings } from "@/lib/cms/site-settings";
+import { customerWhatsappHref } from "@/lib/customer-whatsapp";
 import { createBookingRequest } from "@/lib/cms/bookings";
 import { joinWaitlist } from "@/lib/cms/seats";
 // Importing the CRM entry point registers the notification subscribers before
@@ -175,6 +177,7 @@ async function deliver(enquiry, selection) {
   // which is what fans out to the desk, the admin and the customer. Writing
   // the record directly here would leave the pipeline silent.
   const lead = await captureLead(enquiry);
+  let booking = null;
 
   // 1b. A seat request also becomes a booking, so the desk works it from the
   //     bookings board rather than re-reading a paragraph of text. Seats are
@@ -198,7 +201,7 @@ async function deliver(enquiry, selection) {
     }
   } else if (selection) {
     try {
-      const booking = await createBookingRequest({
+      booking = await createBookingRequest({
         ...selection,
         leadId: lead.id,
         contact: { name: enquiry.name, phone: enquiry.phone, email: enquiry.email },
@@ -236,7 +239,7 @@ async function deliver(enquiry, selection) {
   );
 
   // 3. Forward to a CRM / Zapier / n8n endpoint if one is configured.
-  if (!url) return lead;
+  if (!url) return { lead, booking };
 
   const res = await fetch(url, {
     method: "POST",
@@ -253,7 +256,7 @@ async function deliver(enquiry, selection) {
   if (!res.ok) {
     throw new Error(`Enquiry webhook responded ${res.status}`);
   }
-  return lead;
+  return { lead, booking };
 }
 
 export async function submitEnquiry(_prevState, formData) {
@@ -270,8 +273,9 @@ export async function submitEnquiry(_prevState, formData) {
   }
 
   let lead;
+  let booking;
   try {
-    lead = await deliver(enquiry, selection);
+    ({ lead, booking } = await deliver(enquiry, selection));
   } catch (error) {
     console.error("[enquiry] delivery failed", error);
     return {
@@ -285,8 +289,24 @@ export async function submitEnquiry(_prevState, formData) {
   // For the browser's tags: the same event id the server sends Meta, so the
   // two copies count once, and hashed contact details for Google's enhanced
   // conversions. The person's own details, hashed, back to their own browser.
+  // Their own WhatsApp, opened on our number with this typed in. Never worth
+  // failing a sent enquiry over.
+  const whatsapp = await getSiteSettings()
+    .then((settings) =>
+      customerWhatsappHref(settings, {
+        kind: selection?.waitlist ? "waitlist" : booking ? "request" : "enquiry",
+        name: enquiry.name,
+        trip: booking?.tripTitle ?? enquiry.destination,
+        when: booking?.departureLabel ?? enquiry.dates,
+        travellers: booking?.travellers ?? enquiry.groupSize,
+        reference: booking?.reference,
+      })
+    )
+    .catch(() => null);
+
   return {
     status: "success",
+    whatsapp,
     conversion: lead?.id ? { eventId: `lead-${lead.id}`, userData: browserUserData(enquiry) } : null,
   };
 }

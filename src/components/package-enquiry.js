@@ -1,5 +1,6 @@
 "use client";
 
+import WhatsAppConfirm from "@/components/whatsapp-confirm";
 import Link from "next/link";
 import { submitEnquiry } from "@/app/actions/enquiry";
 import { useEnquiryAction } from "@/lib/analytics/track";
@@ -59,6 +60,7 @@ export default function PackageEnquiry({ pkg }) {
           A travel expert will call within a few hours with a first itinerary for {pkg.destination},
           built around what you told us. It&apos;s free, and nothing is payable until you approve it.
         </p>
+        <WhatsAppConfirm href={state.whatsapp} className="mt-4" />
       </div>
     );
   }

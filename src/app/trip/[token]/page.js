@@ -16,6 +16,11 @@ import { reviewForBooking } from "@/lib/reviews";
 import { tripEnded } from "@/lib/reviews/shared";
 import { getCoupon, getDeals, referralCodeFor } from "@/lib/offers";
 import { DEAL_LABELS } from "@/lib/offers/shared";
+import "@/lib/crm";
+import { checkCheckout } from "@/lib/crm/razorpay-check";
+import WhatsAppConfirm from "@/components/whatsapp-confirm";
+import { getSiteSettings } from "@/lib/cms/site-settings";
+import { customerWhatsappHref } from "@/lib/customer-whatsapp";
 import { CheckIcon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -58,8 +63,16 @@ const HEADLINES = {
 export default async function TicketPage({ params, searchParams }) {
   const { token } = await params;
   const { pay } = await searchParams;
-  const ticket = await getTicket(token);
+  let ticket = await getTicket(token);
   if (!ticket) notFound();
+  // Back from paying: ask Razorpay now rather than wait for its message.
+  if (["paying", "expired"].includes(ticket.state)) {
+    const found = await checkCheckout(ticket.hold).catch((error) => {
+      console.error("[ticket] payment check failed", error?.message ?? error);
+      return { recorded: 0 };
+    });
+    if (found.recorded > 0) ticket = await getTicket(token);
+  }
 
   const { hold, booking, tour, departure, state } = ticket;
   // The traveller's own invite code, shown only while invites are switched on.
@@ -74,6 +87,17 @@ export default async function TicketPage({ params, searchParams }) {
   const dueOn = balanceDueOn(booking.departureStart, departure?.policy);
   const head = HEADLINES[state];
   const paid = (booking.collected ?? 0) > 0;
+  const whatsapp =
+    state === "confirmed"
+      ? customerWhatsappHref(await getSiteSettings(), {
+          kind: "booked",
+          name: booking.name,
+          trip: booking.tripTitle,
+          when: booking.departureLabel,
+          travellers: booking.travellers,
+          reference: booking.reference,
+        })
+      : null;
 
   return (
     <main className="mx-auto w-full max-w-md px-4 pb-32 pt-6 sm:pt-10">
@@ -212,6 +236,7 @@ export default async function TicketPage({ params, searchParams }) {
             point and kit list.
           </p>
         )}
+        <WhatsAppConfirm href={whatsapp} label="Confirm on WhatsApp" className="mt-3" />
         {canReview && (
           <div className="mt-3">
             <ReviewForm token={token} existing={myReview ? { rating: myReview.rating, text: myReview.text } : null} />

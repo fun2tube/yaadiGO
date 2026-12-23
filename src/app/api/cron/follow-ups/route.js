@@ -2,6 +2,8 @@ import "@/lib/crm";
 import { runFollowUps } from "@/lib/crm/follow-ups";
 import { runSlaChecks } from "@/lib/crm/sla";
 import { runOutbox } from "@/lib/crm/outbox-worker";
+import { runPaymentCheck } from "@/lib/crm/razorpay-check";
+import { razorpayConfigured } from "@/lib/crm/razorpay";
 import { databaseConfigured } from "@/db";
 import { runTripReminders } from "@/lib/marketplace/trip-reminders";
 import { runAdConversions } from "@/lib/analytics/conversions";
@@ -65,6 +67,17 @@ export async function GET(request) {
         })
       : { skipped: true };
 
+  // Paid links whose webhook never came. Twice an hour is enough: the booking
+  // and the ticket page ask for themselves when somebody opens them.
+  const minute = new Date().getUTCMinutes() % 30;
+  const payments =
+    (minute < 1 || minute === 15) && (await razorpayConfigured())
+      ? await runPaymentCheck().catch((error) => {
+          console.error("[cron] payment check failed", error);
+          return { error: String(error) };
+        })
+      : { skipped: true };
+
   // Google Ads uploads: off unless set up in Site settings, never fatal.
   const ads = await runAdConversions().catch((error) => {
     console.error("[cron] ad conversions failed", error);
@@ -77,6 +90,7 @@ export async function GET(request) {
     leads: sla.status === "fulfilled" ? sla.value : { error: String(sla.reason) },
     outbox: outbox.status === "fulfilled" ? outbox.value : { error: String(outbox.reason) },
     trips,
+    payments,
   };
 
   if (chases.status === "rejected") console.error("[cron] follow-ups failed", chases.reason);
