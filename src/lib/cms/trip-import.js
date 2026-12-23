@@ -5,8 +5,9 @@ import { getDestinations, getTrips } from "@/lib/cms/catalogue";
 import { TRIPS } from "@/lib/cms/trips";
 import { contentFromPackage, contentFromTour } from "@/lib/trip-model";
 import { withTripLock } from "@/lib/cms/seats";
-import { RAW_TRIPS, VENDOR, missingBatches, siteSlug, tripContent } from "@/lib/vendors/kisse-kahani";
+import { RAW_TRIPS, VENDOR, missingBatches, siteSlug, tripContent, withGstIncluded } from "@/lib/vendors/kisse-kahani";
 import { ADVANCE, OWN_TRIPS, ownBatches, ownContent, ownSlug } from "@/lib/vendors/yaadigo-own";
+import { PAYMENT_TEST_SLUG, paymentTestBatch, paymentTestContent } from "@/lib/vendors/payment-test";
 import { HP_TRIPS, hpRecord } from "@/lib/vendors/holidays-planners";
 
 /**
@@ -87,6 +88,7 @@ export async function importVendorTrips({ today = new Date().toISOString().slice
   const existing = new Map(((await listRecords(TRIPS)) ?? []).map((r) => [r.slug, r]));
   const created = [];
   const topped = [];
+  const reworded = [];
   const failed = [];
   const jobs = [
     ...RAW_TRIPS.map((raw) => ({ raw, slug: siteSlug(raw), own: false })),
@@ -143,6 +145,19 @@ export async function importVendorTrips({ today = new Date().toISOString().slice
         });
       }
 
+      // Saved while the partner's "GST extra" lines were still in the text.
+      if (record && !own && (withGstIncluded(record.live) || withGstIncluded(record.draft))) {
+        await mutateBy(TRIPS, "slug", slug, (row) => {
+          const patch = {};
+          for (const side of ["live", "draft"]) {
+            const fixed = withGstIncluded(row?.[side]);
+            if (fixed) patch[side] = fixed;
+          }
+          return Object.keys(patch).length ? { ...row, ...patch } : null;
+        });
+        reworded.push(slug);
+      }
+
       let added = 0;
       const outcome = await withTripLock(slug, async ({ departures }) => {
         const extra = own ? ownBatches(raw, departures, today) : missingBatches(raw, departures, today);
@@ -155,7 +170,7 @@ export async function importVendorTrips({ today = new Date().toISOString().slice
       failed.push({ slug, error: String(error?.message ?? error).slice(0, 200) });
     }
   }
-  return { created, topped, failed };
+  return { created, topped, reworded, failed };
 }
 
 /**
@@ -177,4 +192,26 @@ export async function importCustomisedVendorTrips() {
     }
   }
   return { created: created.length, failed };
+}
+
+/** The hidden ₹1 trip for checking real payments. Made once; an archived one stays archived. */
+export async function importPaymentTestTrip({ today = new Date().toISOString().slice(0, 10) } = {}) {
+  if (((await listRecords(TRIPS)) ?? []).some((r) => r.slug === PAYMENT_TEST_SLUG)) return { created: false };
+  await createRecord(TRIPS, {
+    slug: PAYMENT_TEST_SLUG,
+    kind: "group",
+    status: "internal",
+    live: paymentTestContent(),
+    draft: null,
+    version: 0,
+    source: "operator",
+    sourceRef: "yaadigo/payment-test",
+    redirectTo: null,
+    createdByName: "Payment check",
+    updatedById: null,
+    updatedByName: null,
+  });
+  const outcome = await withTripLock(PAYMENT_TEST_SLUG, async ({ departures }) => ({ departures: [...departures, paymentTestBatch(today)] }));
+  if (!outcome.ok) throw new Error(outcome.message);
+  return { created: true };
 }

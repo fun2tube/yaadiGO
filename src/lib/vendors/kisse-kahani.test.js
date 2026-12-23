@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getImage } from "@/lib/media";
 import { publishProblems } from "@/lib/trip-model";
-import { RAW_TRIPS, KK_WEEKS_AHEAD, missingBatches, pricesOf, siteSlug, tripContent, upcomingFridays } from "./kisse-kahani";
+import { RAW_TRIPS, KK_WEEKS_AHEAD, missingBatches, pricesOf, siteSlug, tripContent, withGstIncluded, upcomingFridays } from "./kisse-kahani";
 
 describe("Kisse Kahani trips", () => {
   it("turns all six brochures into publishable trips with their printed prices", () => {
@@ -32,5 +32,27 @@ describe("Kisse Kahani trips", () => {
     const again = missingBatches(chakrata, fresh.slice(0, 2), "2026-12-18");
     expect(again.map((d) => d.start)).not.toContain("2026-12-25");
     expect(again).toHaveLength(KK_WEEKS_AHEAD - 2);
+  });
+});
+
+describe("GST is inside the price", () => {
+  it("no trip tells the traveller GST is extra", () => {
+    for (const raw of RAW_TRIPS) {
+      const text = JSON.stringify(tripContent(raw));
+      expect(text).not.toMatch(/GST \(extra\)|do not include 5% GST/);
+      expect(text).toContain("include GST");
+    }
+  });
+
+  it("fixes a saved trip once and keeps the admin's other edits", () => {
+    const saved = {
+      title: "Edited title",
+      exclusions: ["Lunch", "5% GST (extra)"],
+      knowBefore: ["Bring a jacket.", "Prices are per person and do not include 5% GST."],
+    };
+    const fixed = withGstIncluded(saved);
+    expect(fixed).toEqual({ title: "Edited title", exclusions: ["Lunch"], knowBefore: ["Bring a jacket.", "Prices are per person and include GST."] });
+    expect(withGstIncluded(fixed)).toBe(null);
+    expect(withGstIncluded(null)).toBe(null);
   });
 });

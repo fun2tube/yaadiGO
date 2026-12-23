@@ -60,6 +60,27 @@ function pickupLine(raw) {
   return `${point.replace(/, Delhi$/, "")}, ${time.replace(/^0/, "").replace(/ \(Day 0\)$/, "")}`;
 }
 
+const GST_EXTRA_LINE = "Prices are per person and do not include 5% GST.";
+const GST_INCLUDED_LINE = "Prices are per person and include GST.";
+const saysGstExtra = (line) => /^\s*\+?\s*5% GST \(extra\)\s*$/i.test(String(line));
+
+/**
+ * The price on the site includes GST (Pankaj, Dec 23), though the partner's
+ * brochure adds 5% on top. Takes the brochure's "GST extra" lines out of a
+ * trip's text and leaves every other word alone. Null when nothing changes.
+ */
+export function withGstIncluded(content) {
+  if (!content) return null;
+  const exclusions = content.exclusions ?? [];
+  const knowBefore = content.knowBefore ?? [];
+  if (!exclusions.some(saysGstExtra) && !knowBefore.includes(GST_EXTRA_LINE)) return null;
+  return {
+    ...content,
+    exclusions: exclusions.filter((line) => !saysGstExtra(line)),
+    knowBefore: knowBefore.map((line) => (line === GST_EXTRA_LINE ? GST_INCLUDED_LINE : line)),
+  };
+}
+
 /** The trip as the admin's content shape, ready to publish. */
 export function tripContent(raw) {
   const prices = pricesOf(raw);
@@ -86,10 +107,10 @@ export function tripContent(raw) {
     highlights: middle.map((d) => d.title),
     days,
     inclusions: raw.inclusions,
-    exclusions: raw.exclusions,
+    exclusions: raw.exclusions.filter((line) => !saysGstExtra(line)),
     knowBefore: [
       `Leaves every Friday night. Pickup: ${pickup}.`,
-      "Prices are per person and do not include 5% GST.",
+      GST_INCLUDED_LINE,
       "Carry a government photo ID: Aadhaar, driving licence or passport.",
       "Hotel and camp names are shared after booking.",
       `This trip is run by our partner ${VENDOR.name}. YaadiGo's booking terms apply.`,

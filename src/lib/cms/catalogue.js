@@ -1,5 +1,6 @@
 import "server-only";
 
+import { PAYMENT_TEST_SLUG } from "@/lib/vendors/payment-test";
 import { cache } from "react";
 
 import { listRecords, upsertBy } from "@/lib/cms/records";
@@ -206,7 +207,11 @@ const tripsForRequest = cache(async function tripsForRequest(includeUnpublished)
 
 export async function getTrip(slug, { includeUnpublished = false } = {}) {
   const trips = await getTrips({ includeUnpublished });
-  return trips.find((tour) => tour.slug === slug) ?? null;
+  const found = trips.find((tour) => tour.slug === slug) ?? null;
+  if (found || slug !== PAYMENT_TEST_SLUG) return found;
+  // The ₹1 payment check: open to whoever has its link, listed nowhere.
+  const hidden = (await getTrips({ includeUnpublished: true })).find((tour) => tour.slug === slug);
+  return hidden?.status === "internal" ? { ...hidden, unlisted: true } : null;
 }
 
 export async function saveTripOverride(slug, patch) {

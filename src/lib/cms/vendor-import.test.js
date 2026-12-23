@@ -61,6 +61,23 @@ vi.mock("@/lib/crm/events", () => ({
   emit: vi.fn(async (type, payload) => emitted.push({ type, payload })),
 }));
 
+describe("the ₹1 payment check trip", () => {
+  it("opens by its link, is listed nowhere, and stops when archived", async () => {
+    for (const k of Object.keys(db)) delete db[k];
+    vi.resetModules();
+    const { importPaymentTestTrip } = await import("./trip-import");
+    const { PAYMENT_TEST_SLUG } = await import("@/lib/vendors/payment-test");
+    expect(await importPaymentTestTrip()).toEqual({ created: true });
+    expect(await importPaymentTestTrip()).toEqual({ created: false });
+    const { getTrip, getTrips } = await import("./catalogue");
+    expect(await getTrip(PAYMENT_TEST_SLUG)).toMatchObject({ price: 1, advanceAmount: 1, unlisted: true });
+    expect((await getTrips()).some((t) => t.slug === PAYMENT_TEST_SLUG)).toBe(false);
+    db.trips.find((t) => t.slug === PAYMENT_TEST_SLUG).status = "archived";
+    vi.resetModules();
+    expect(await (await import("./catalogue")).getTrip(PAYMENT_TEST_SLUG)).toBeNull();
+  });
+});
+
 describe("importVendorTrips", () => {
   beforeEach(() => {
     for (const k of Object.keys(db)) delete db[k];
@@ -82,7 +99,7 @@ describe("importVendorTrips", () => {
     expect(db.departures.some((d) => d.id === "chakrata-from-delhi-2026-12-25")).toBe(true);
 
     const again = await importVendorTrips({ today: "2026-12-18" });
-    expect(again).toEqual({ created: [], topped: [], failed: [] });
+    expect(again).toEqual({ created: [], topped: [], reworded: [], failed: [] });
 
     const week = await importVendorTrips({ today: "2026-12-25" });
     expect(week.topped).toHaveLength(7);
