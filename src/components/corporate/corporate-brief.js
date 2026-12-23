@@ -1,5 +1,6 @@
 "use client";
 
+import WhatsAppConfirm from "@/components/whatsapp-confirm";
 import { track, useEnquiryAction } from "@/lib/analytics/track";
 
 import { useEffect, useRef, useState } from "react";
@@ -55,6 +56,7 @@ export default function CorporateBrief({ initialMode = "offsite" }) {
         <p className="mt-2 text-[15px] leading-relaxed text-white/80">
           Someone from the YaadiGo team will call or WhatsApp you to talk it through, then send options with prices.
         </p>
+        <WhatsAppConfirm href={state.whatsapp} className="mt-5" />
       </div>
     );
   }

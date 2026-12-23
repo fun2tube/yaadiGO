@@ -1,5 +1,6 @@
 "use client";
 
+import WhatsAppConfirm from "@/components/whatsapp-confirm";
 import { submitEnquiry } from "@/app/actions/enquiry";
 import { useEnquiryAction } from "@/lib/analytics/track";
 import { TRAVEL_WITH, BUDGET_BANDS, PACES } from "@/lib/planner";
@@ -37,6 +38,7 @@ export default function SendToDesk({ input, itinerary }) {
             A travel expert will come back with real availability and firm pricing for this exact
             plan, usually within a few hours. Nothing is payable until you approve it.
           </p>
+          <WhatsAppConfirm href={state.whatsapp} className="mt-4" />
         </div>
       </div>
     );

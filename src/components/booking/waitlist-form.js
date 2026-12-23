@@ -1,5 +1,6 @@
 "use client";
 
+import WhatsAppConfirm from "@/components/whatsapp-confirm";
 import { submitEnquiry } from "@/app/actions/enquiry";
 import { useEnquiryAction } from "@/lib/analytics/track";
 import { CheckIcon } from "@/components/icons";
@@ -27,6 +28,7 @@ export default function WaitlistForm({ tour, departure = null, travellers = 2, h
             ? "If a slot opens on this batch, we call you first — before it goes back on sale."
             : "We'll tell you as soon as dates are set for this trip."}
         </p>
+        <WhatsAppConfirm href={state.whatsapp} className="mt-3" />
       </div>
     );
   }

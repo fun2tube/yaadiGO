@@ -1,5 +1,6 @@
 "use client";
 
+import WhatsAppConfirm from "@/components/whatsapp-confirm";
 import { useEffect, useMemo, useState } from "react";
 import { submitEnquiry } from "@/app/actions/enquiry";
 import { useEnquiryAction } from "@/lib/analytics/track";
@@ -147,6 +148,7 @@ function Flow({ tour, shown }) {
             A travel expert confirms the batch has room and sends a payment link for {rupees(quote.advance)}. Nothing is
             charged until you use it.
           </p>
+          <WhatsAppConfirm href={state.whatsapp} label="Confirm on WhatsApp" className="mt-4" />
         </div>
         <div className="relative border-t-2 border-dashed border-white/25 bg-[#00390a] px-6 py-5">
           <span className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-[#f7f5ef]" />

@@ -244,6 +244,20 @@ export async function createPaymentQr({ booking, amount, kind = "advance", expir
   }
 }
 
+/** A payment link as Razorpay has it now, with the payments made on it. Read only. */
+export async function fetchPaymentLink(id) {
+  const creds = await credentials();
+  if (!creds) throw new Error("Razorpay is not set up.");
+  return call(creds, `/payment_links/${encodeURIComponent(id)}`, { method: "GET" });
+}
+
+/** The payments made on a QR code. Read only. */
+export async function fetchQrPayments(id) {
+  const creds = await credentials();
+  if (!creds) throw new Error("Razorpay is not set up.");
+  return call(creds, `/payments/qr_codes/${encodeURIComponent(id)}/payments`, { method: "GET" });
+}
+
 /**
  * Is this webhook genuinely from Razorpay?
  *

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { money } from "@/lib/crm/schema";
 import { renderMessage, whatsappTo, mailTo } from "@/lib/crm/messages";
+import PaymentCheck from "@/components/cms/payment-check";
 import { WhatsAppIcon, CheckIcon, AlertIcon, WalletIcon } from "@/components/icons";
 
 /**
@@ -215,6 +216,8 @@ export default function PaymentLinkButton({ booking, outstanding, me }) {
           </p>
         </div>
       )}
+
+      {existing.length + qrs.length > 0 && <PaymentCheck bookingId={booking.id} />}
 
       {(expired > 0 || qrs.length > 0 || failed.length > 0) && (
         <p className="mt-3 border-t border-paper-line pt-2.5 text-[11.5px] text-paper-text-faint">
