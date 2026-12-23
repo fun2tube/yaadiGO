@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/cms/auth";
 import { getQuotation } from "@/lib/crm/quotations";
 import { customerContent, withTripDetails } from "@/lib/crm/quote-view";
+import { canSeeQuotation } from "@/lib/crm/scope";
 import { userCan } from "@/lib/crm/schema";
 import QuotationDocument from "@/components/quote/templates";
 
@@ -24,7 +25,7 @@ export default async function QuotationPreviewPage({ params }) {
 
   const { id } = await params;
   const quotation = await getQuotation(id);
-  if (!quotation) notFound();
+  if (!canSeeQuotation(user, quotation)) notFound();
 
   const shown = await withTripDetails(quotation, await customerContent(quotation));
   const content = shown.content;

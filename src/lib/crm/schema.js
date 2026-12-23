@@ -639,7 +639,8 @@ export const NOTIFICATION_EVENT_VALUES = Object.keys(NOTIFICATION_EVENTS);
 // ---------------------------------------------------------------------------
 
 export function money(value, currency = "INR") {
-  const n = Number(value ?? 0);
+  // `|| 0` also turns -0 into 0: a report read "₹-0".
+  const n = Number(value ?? 0) || 0;
   if (currency === "INR") return `₹${n.toLocaleString("en-IN")}`;
   return `${currency} ${n.toLocaleString("en-IN")}`;
 }

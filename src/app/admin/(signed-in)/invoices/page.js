@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/cms/auth";
-import { userCan } from "@/lib/crm/schema";
+import { bookingScope, userCan } from "@/lib/crm/schema";
 import {
   INVOICEABLE_STATUSES,
   invoicingBlocker,
@@ -9,7 +9,7 @@ import {
   sellerGstin,
 } from "@/lib/crm/invoices";
 import { stateOfGstin } from "@/lib/crm/gst";
-import { listBookings } from "@/lib/cms/bookings";
+import { listBookingsFor } from "@/lib/cms/bookings";
 import InvoiceDesk from "@/components/cms/invoice-desk";
 
 export const metadata = { title: "Invoices" };
@@ -26,11 +26,15 @@ export default async function InvoicesPage() {
   const user = await currentUser();
   if (!userCan(user, "bookings.read")) redirect("/admin");
 
-  const [invoices, bookings, creditNotes] = await Promise.all([
+  const [allInvoices, bookings, creditNotes] = await Promise.all([
     listInvoices(),
-    listBookings(),
+    listBookingsFor(user),
     listCreditNotes(),
   ]);
+
+  // A salesperson sees the invoices for their own bookings.
+  const theirs = new Set(bookings.map((b) => b.id));
+  const invoices = bookingScope(user) === null ? allInvoices : allInvoices.filter((i) => theirs.has(i.bookingId));
 
   const invoiced = new Set(invoices.map((i) => i.bookingId));
 

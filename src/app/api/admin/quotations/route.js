@@ -1,3 +1,5 @@
+import { canSeeLead, canSeeQuotation, quotationFor } from "@/lib/crm/scope";
+import { getLead } from "@/lib/crm/leads";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import "@/lib/crm";
@@ -85,8 +87,8 @@ export async function GET(request) {
 
   if (id) {
     const quotation = await getQuotation(id);
-    if (!quotation) return Response.json({ message: "No such quotation." }, { status: 404 });
-    return Response.json({ quotation });
+    if (!canSeeQuotation(user, quotation)) return Response.json({ message: "No such quotation." }, { status: 404 });
+    return Response.json({ quotation: quotationFor(user, quotation) });
   }
 
   // Sales see their own by default; a manager or admin sees everything.
@@ -97,7 +99,7 @@ export async function GET(request) {
     ownerId: mine ? user.id : undefined,
   });
 
-  return Response.json({ quotations });
+  return Response.json({ quotations: quotations.filter((q) => canSeeQuotation(user, q)).map((q) => quotationFor(user, q)) });
 }
 
 export async function POST(request) {
@@ -114,6 +116,7 @@ export async function POST(request) {
     );
   }
 
+  if (!canSeeLead(user, await getLead(parsed.data.leadId))) return Response.json({ message: "No such lead." }, { status: 404 });
   const result = await createQuotation({ ...parsed.data, actor: user });
   if (result.error) return Response.json({ message: result.error }, { status: 400 });
   return Response.json({ quotation: result.quotation });
@@ -139,6 +142,7 @@ export async function PATCH(request) {
   }
 
   const { id, action, draft, note, content } = parsed.data;
+  if (!canSeeQuotation(user, await getQuotation(id))) return Response.json({ message: "No such quotation." }, { status: 404 });
 
   if (action === "presentation") {
     // Allowed even once sent: template, images and the overview are

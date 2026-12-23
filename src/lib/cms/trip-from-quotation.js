@@ -3,6 +3,7 @@ import "server-only";
 import { listRecords } from "@/lib/cms/records";
 import { getLead } from "@/lib/crm/leads";
 import { getQuotation } from "@/lib/crm/quotations";
+import { canSeeQuotation } from "@/lib/crm/scope";
 import { PRACTICE_SOURCE } from "@/lib/crm/practice-shared";
 import { money, userCan } from "@/lib/crm/schema";
 import { getDestinations, getTrips } from "@/lib/cms/catalogue";
@@ -63,11 +64,6 @@ export function tripContentFrom(quotation, lead, similar = []) {
     exclusions: lines(quotation.exclusions).slice(0, 40),
     fromPrice: Math.round(Number(quotation.perPerson) || 0),
   });
-}
-
-/** May this person see this quotation? Their own, or anyone's if they see the team. */
-export function canSeeQuotation(user, quotation) {
-  return Boolean(quotation) && userCan(user, "quotations.read") && (userCan(user, "team.read") || !quotation.ownerId || quotation.ownerId === user.id);
 }
 
 export const canProposeTrip = (user) => userCan(user, "quotations.write") || userCan(user, "catalogue.write");

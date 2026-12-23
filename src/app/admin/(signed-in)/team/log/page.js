@@ -47,7 +47,7 @@ export default async function AuditLogPage({ searchParams }) {
       </header>
 
       <form className="mb-4 flex gap-2">
-        <select name="action" defaultValue={params?.action ?? ""} className="flex-1 rounded-xl border border-paper-line-strong bg-card px-3 py-2.5 text-[13.5px] text-paper-text">
+        <select name="action" defaultValue={params?.action ?? ""} className="min-w-0 flex-1 rounded-xl border border-paper-line-strong bg-card px-3 py-2.5 text-[13.5px] text-paper-text">
           <option value="">Everything</option>
           {Object.entries(AUDIT_LABELS).map(([key, label]) => (
             <option key={key} value={key}>{label}</option>

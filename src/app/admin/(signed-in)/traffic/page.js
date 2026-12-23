@@ -67,7 +67,7 @@ function Kpi({ label, value, delta, sub }) {
 
 function Section({ title, hint, children }) {
   return (
-    <section className="mt-7">
+    <section className="mt-7 min-w-0">
       <h2 className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-paper-text-faint">{title}</h2>
       {hint ? <p className="mt-0.5 text-[12px] text-paper-text-faint">{hint}</p> : null}
       <div className="mt-2.5">{children}</div>
@@ -222,7 +222,7 @@ export default async function TrafficPage({ searchParams }) {
       </div>
 
       <Section title="Over time">
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <BarChart title="Visits" data={series(period, report.daily, "visits")} />
           <BarChart title="Enquiries from the site" data={series(period, report.daily, "enquiries")} />
         </div>
@@ -283,7 +283,7 @@ export default async function TrafficPage({ searchParams }) {
         />
       </Section>
 
-      <div className="grid gap-x-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-4 lg:grid-cols-2">
         <Section title="What visitors did">
           <Table
             head={["Action", "Count"]}

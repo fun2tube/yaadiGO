@@ -5,7 +5,8 @@ import "@/lib/crm";
 import { enforceRateLimit } from "@/lib/ai";
 import { getAssistantProvider, assistantError } from "@/lib/assistant/provider";
 import { assistantPrompt } from "@/lib/assistant/prompt";
-import { buildTools, canSeeLead, knownNow } from "@/lib/assistant/tools";
+import { canSeeLead } from "@/lib/crm/scope";
+import { buildTools, knownNow } from "@/lib/assistant/tools";
 import { giveBack, takeMessage } from "@/lib/assistant/usage";
 import { getLead } from "@/lib/crm/leads";
 

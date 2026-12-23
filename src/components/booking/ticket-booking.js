@@ -331,7 +331,7 @@ function Flow({ tour, shown }) {
                 <div><dt className="text-[#8a5800]">Date</dt><dd className="font-bold text-[#13221a]">{formatDepartureRange(departure)}</dd></div>
                 <div><dt className="text-[#8a5800]">Travellers</dt><dd className="font-bold text-[#13221a]">{travellers} · {quote.sharing.label}</dd></div>
                 <div><dt className="text-[#8a5800]">Trip total</dt><dd className="font-bold text-[#13221a]">{rupees(quote.total)}</dd></div>
-                <div><dt className="text-[#8a5800]">Pay now</dt><dd className="font-display text-[18px] font-extrabold text-[#0b6b25]">{rupees(quote.advance)}</dd></div>
+                <div><dt className="text-[#8a5800]">To confirm</dt><dd className="font-display text-[18px] font-extrabold text-[#0b6b25]">{rupees(quote.advance)}</dd></div>
               </dl>
               <p className="mt-2 border-t border-dashed border-[#8a5800]/30 pt-2 text-[12px] text-[#4d5a51]">
                 {online ? "The rest is paid to the trip team." : "The rest is due before departure."} {rupees(quote.balance)} balance.

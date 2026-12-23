@@ -18,7 +18,8 @@ import { loadDesk } from "@/lib/admin/desk-data";
 import { attentionItems, upcomingDepartures } from "@/lib/admin/attention";
 import { listQuotations } from "@/lib/crm/quotations";
 import { matchScore } from "@/lib/admin/search-shared";
-import { canProposeTrip, canSeeQuotation, previewTrip } from "@/lib/cms/trip-from-quotation";
+import { canSeeLead, canSeeQuotation } from "@/lib/crm/scope";
+import { canProposeTrip, previewTrip } from "@/lib/cms/trip-from-quotation";
 import { pagesFor } from "@/lib/assistant/pages";
 import { CallUpdateSchema, NewLeadSchema, QuoteAskSchema, describeNewLead, describeUpdate, updateProblem } from "@/lib/assistant/shared";
 
@@ -36,11 +37,6 @@ const periodInput = z.object({
   period: z.enum(PERIODS).default("month").describe("today, 7d, week, 30d, month, last-month, quarter or fy"),
 });
 
-/** May this person open this lead? The same rule as the lead page. */
-export function canSeeLead(user, lead) {
-  if (!lead || !userCan(user, "leads.read")) return false;
-  return userCan(user, "team.read") || !lead.ownerId || lead.ownerId === user.id;
-}
 
 const seesTeam = (user) => userCan(user, "team.read");
 

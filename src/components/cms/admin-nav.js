@@ -170,23 +170,7 @@ export default function AdminNav({ user }) {
         </Link>
         <div className="flex items-center gap-1">
           <InstallApp label="Install" />
-          <Link
-            href="/"
-            className="rounded-lg px-2.5 py-1.5 text-[12px] font-semibold text-paper-text-muted"
-          >
-            View site
-          </Link>
           <NotificationBell />
-          <Link href="/admin/security" className="rounded-lg px-2 py-1.5 text-[12px] font-semibold text-paper-text-faint">
-            Security
-          </Link>
-          <button
-            type="button"
-            onClick={signOut}
-            className="rounded-lg px-2.5 py-1.5 text-[12px] font-semibold text-paper-text-faint"
-          >
-            Sign out
-          </button>
         </div>
       </header>
 
@@ -220,8 +204,8 @@ export default function AdminNav({ user }) {
               </span>
             </Link>
           ))}
-          {inMore.length > 0 && (
-            <button
+          {/* Always here: Sign out lives in it. */}
+          <button
               type="button"
               onClick={() => setMoreOpen((open) => !open)}
               aria-expanded={moreOpen}
@@ -243,7 +227,6 @@ export default function AdminNav({ user }) {
                 More
               </span>
             </button>
-          )}
         </div>
       </nav>
 
@@ -291,6 +274,11 @@ export default function AdminNav({ user }) {
                   </div>
                 </div>
               ))}
+              <div className="flex items-center justify-between border-t border-paper-line pt-3 text-[13px] font-semibold text-paper-text-muted">
+                <Link href="/" className="flex h-10 items-center px-1">View site</Link>
+                <Link href="/admin/security" onClick={() => setMoreOpen(false)} className="flex h-10 items-center px-1">Sign-in security</Link>
+                <button type="button" onClick={signOut} className="h-10 px-1 text-danger">Sign out</button>
+              </div>
             </div>
           </div>
         </div>

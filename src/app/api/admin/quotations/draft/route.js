@@ -1,3 +1,4 @@
+import { canSeeLead } from "@/lib/crm/scope";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import { describeError, PlannerUnavailableError } from "@/lib/ai";
@@ -32,7 +33,7 @@ export async function POST(request) {
   }
 
   const lead = await getLead(parsed.data.leadId);
-  if (!lead) return Response.json({ message: "No such lead." }, { status: 404 });
+  if (!canSeeLead(user, lead)) return Response.json({ message: "No such lead." }, { status: 404 });
 
   try {
     const { instruction, destination, travellers } = parsed.data;

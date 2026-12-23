@@ -292,6 +292,10 @@ export const leads = pgTable(
     budgetPerPerson: boolean("budget_per_person").notNull().default(true),
 
     brief: jsonb("brief"),
+    /** The customized trip an enquiry was sent from: its own agent gets first look. */
+    packageSlug: text("package_slug"),
+    /** Every call logged: { outcome, at, byId, byName, note }. The lead score counts the missed ones. */
+    calls: jsonb("calls").$type<{ outcome: string; at: string; byId: string | null; byName: string | null; note: string | null }[]>().notNull().default(sql`'[]'::jsonb`),
     interests: jsonb("interests").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     message: text("message"),
     monthlyTrips: integer("monthly_trips"),
@@ -1656,6 +1660,11 @@ export const seatHolds = pgTable(
     commissionBps: integer("commission_bps"),
     commissionFixed: integer("commission_fixed"),
     payInFull: boolean("pay_in_full").notNull().default(false),
+    // The offer this checkout was priced with, and when YaadiGo's part of it
+    // was put on the booking. Without these the discount shown was never given.
+    couponCode: text("coupon_code"),
+    discountPaise: bigint("discount_paise", { mode: "bigint" }).notNull().default(sql`0`),
+    offerRecordedAt: timestamp("offer_recorded_at", { withTimezone: true }),
     payUrl: text("pay_url"),
     paymentLinkId: text("payment_link_id"),
     heldById: text("held_by_id"),

@@ -1,3 +1,5 @@
+import { getLead } from "@/lib/crm/leads";
+import { canSeeLead } from "@/lib/crm/scope";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import "@/lib/crm";
@@ -94,6 +96,7 @@ export async function POST(request) {
   }
 
   const { id, ...patch } = parsed.data;
+  if (!canSeeLead(user, await getLead(id))) return Response.json({ message: "No such lead." }, { status: 404 });
   const result = await updateBrief(id, patch, { actor: user });
   if (result.error) return Response.json({ message: result.error }, { status: 400 });
 

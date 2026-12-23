@@ -1,3 +1,4 @@
+import { canSeeQuotation } from "@/lib/crm/scope";
 import { authorise } from "@/lib/cms/auth";
 import "@/lib/crm";
 import { getQuotation } from "@/lib/crm/quotations";
@@ -14,12 +15,12 @@ export const maxDuration = 60;
  * as opening the quotation in the admin.
  */
 export async function GET(request, { params }) {
-  const { denied } = await authorise("quotations.read");
+  const { user, denied } = await authorise("quotations.read");
   if (denied) return denied;
 
   const { id } = await params;
   const quotation = await getQuotation(id);
-  if (!quotation) return Response.json({ message: "No such quotation." }, { status: 404 });
+  if (!canSeeQuotation(user, quotation)) return Response.json({ message: "No such quotation." }, { status: 404 });
 
   try {
     const pdf = await renderPdf({

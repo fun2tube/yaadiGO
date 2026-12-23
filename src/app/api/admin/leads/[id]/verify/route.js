@@ -1,3 +1,5 @@
+import { getLead } from "@/lib/crm/leads";
+import { canSeeLead } from "@/lib/crm/scope";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import { markCheckSent, recordCheck } from "@/lib/crm/lead-verify";
@@ -14,6 +16,7 @@ export async function POST(request, { params }) {
   const { user, denied } = await authorise("leads.write");
   if (denied) return denied;
   const { id } = await params;
+  if (!canSeeLead(user, await getLead(id))) return Response.json({ message: "No such lead." }, { status: 404 });
   const parsed = Body.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return Response.json({ message: "Pick what came of it." }, { status: 400 });
   const result = "sent" in parsed.data ? await markCheckSent(id, { actor: user }) : await recordCheck(id, parsed.data, { actor: user });

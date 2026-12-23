@@ -8,7 +8,8 @@ import QuoteBuilder from "@/components/cms/quote-builder";
 import QuoteActions from "@/components/cms/quote-actions";
 import QuoteToTrip from "@/components/cms/quote-to-trip";
 import QuotePresentation from "@/components/cms/quote-presentation";
-import { canProposeTrip, canSeeQuotation } from "@/lib/cms/trip-from-quotation";
+import { canProposeTrip } from "@/lib/cms/trip-from-quotation";
+import { canSeeQuotation } from "@/lib/crm/scope";
 import { defaultContent } from "@/lib/crm/quote-content";
 
 export const metadata = { title: "Quotation" };
@@ -20,7 +21,7 @@ export default async function QuotationPage({ params }) {
 
   const { id } = await params;
   const quotation = await getQuotation(id);
-  if (!quotation) notFound();
+  if (!canSeeQuotation(user, quotation)) notFound();
 
   const lead = await getLead(quotation.leadId);
   const meta = QUOTE_STATUSES.find((s) => s.value === quotation.status) ?? QUOTE_STATUSES[0];
@@ -112,7 +113,7 @@ export default async function QuotationPage({ params }) {
         </div>
       )}
 
-      {canProposeTrip(user) && canSeeQuotation(user, quotation) && (
+      {canProposeTrip(user) && (
         <QuoteToTrip quotationId={quotation.id} canPublish={userCan(user, "catalogue.write")} />
       )}
     </>

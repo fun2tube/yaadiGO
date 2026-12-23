@@ -3,6 +3,7 @@ import BrandLogo from "@/components/brand-logo";
 import { money, QUOTE_LINE_KINDS } from "@/lib/crm/schema";
 import { paymentSchedule } from "@/lib/crm/quote-content";
 import { hasContent } from "@/lib/slot-text";
+import { plainDate } from "@/lib/plain-date";
 import { CONTACT, ADDRESS, REGISTRATION, ORG_LEGAL_NAME, formattedAddress } from "@/lib/site";
 
 /**
@@ -75,7 +76,7 @@ export function AtAGlance({ quotation }) {
   const facts = [
     quotation.durationDays ? [`${quotation.durationDays}`, "days"] : null,
     [`${quotation.travellers}`, quotation.travellers === 1 ? "traveller" : "travellers"],
-    quotation.startDate ? [quotation.startDate, "starting"] : null,
+    quotation.startDate ? [plainDate(quotation.startDate), "starting"] : null,
     quotation.destination ? [quotation.destination, "where"] : null,
   ].filter(Boolean);
 
