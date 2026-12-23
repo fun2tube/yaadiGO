@@ -18,6 +18,10 @@ import { getCoupon, getDeals, referralCodeFor } from "@/lib/offers";
 import { DEAL_LABELS } from "@/lib/offers/shared";
 import "@/lib/crm";
 import { checkCheckout } from "@/lib/crm/razorpay-check";
+import CancelTrip from "@/components/booking/cancel-trip";
+import { cancelQuote } from "@/lib/crm/cancel";
+import { refundOwed } from "@/lib/crm/cancel-shared";
+import { paymentsFor } from "@/lib/crm/payments";
 import WhatsAppConfirm from "@/components/whatsapp-confirm";
 import { getSiteSettings } from "@/lib/cms/site-settings";
 import { customerWhatsappHref } from "@/lib/customer-whatsapp";
@@ -87,6 +91,9 @@ export default async function TicketPage({ params, searchParams }) {
   const due = balanceDueOn(booking.departureStart, policyFor(departure));
   // Booked close to the trip: the usual date has gone by already.
   const dueOn = due && due >= todayInIndia() ? due : null;
+  const quote = state === "confirmed" ? await cancelQuote(booking) : null;
+  const cancellation = state === "cancelled" ? booking.cancellation ?? null : null;
+  const owed = cancellation ? refundOwed(booking, await paymentsFor(booking.id)) : 0;
   const head = HEADLINES[state];
   const paid = (booking.collected ?? 0) > 0;
   const whatsapp =
@@ -200,7 +207,7 @@ export default async function TicketPage({ params, searchParams }) {
               {formatRupees(paid ? (booking.collected ?? 0) - (hold.offerRecordedAt ? hold.discount ?? 0 : 0) : (booking.advance ?? 0) - (hold.discount ?? 0))}
             </dd>
           </div>
-          <div className="flex justify-between">
+          {state !== "cancelled" && <div className="flex justify-between">
             <dt className="text-paper-text-muted">
               Balance{agent ? `, to ${agent.businessName}` : ""}
               {dueOn ? `, by ${dayMonth(dueOn)}` : ", before the trip"}
@@ -214,7 +221,7 @@ export default async function TicketPage({ params, searchParams }) {
                 ),
               )}
             </dd>
-          </div>
+          </div>}
         </dl>
       </section>
 
@@ -265,6 +272,18 @@ export default async function TicketPage({ params, searchParams }) {
             )}
           </div>
         )}
+        {state === "cancelled" && (
+          <p className="rounded-2xl bg-paper-dim px-4 py-3 text-[13.5px] leading-relaxed text-paper-text">
+            This booking is cancelled.{" "}
+            {owed > 0
+              ? `${formatRupees(owed)} will come back to the account you paid from.`
+              : cancellation?.refund > 0
+                ? `We have sent back ${formatRupees(cancellation.refund)}. Your bank can take a few days to show it.`
+                : cancellation?.keep > 0
+                  ? "Under the policy for this date, no refund is due."
+                  : ""}
+          </p>
+        )}
         {state === "review" && (
           <p className="rounded-2xl bg-sun-soft px-4 py-3 text-[13.5px] leading-relaxed text-paper-text">
             Your payment came in after the seats were released, and this date
@@ -274,7 +293,7 @@ export default async function TicketPage({ params, searchParams }) {
         )}
       </div>
 
-      {policy && state !== "expired" && (
+      {policy && !["expired", "cancelled"].includes(state) && (
         <section className="mt-6">
           <h2 className="text-[13px] font-bold text-paper-text">
             If plans change ({policy.label} policy)
@@ -289,6 +308,9 @@ export default async function TicketPage({ params, searchParams }) {
               </li>
             ))}
           </ul>
+          {quote && quote.refund !== null && quote.days >= 1 && (
+            <CancelTrip token={token} paid={quote.paid} refund={quote.refund} agentName={agent?.businessName ?? null} />
+          )}
         </section>
       )}
     </main>

@@ -288,6 +288,8 @@ function BookingCard({ booking, onPatch, busy, error }) {
             {STATUSES.filter(
               (s) =>
                 (s.manual || s.value === booking.status) &&
+                // Paid bookings are cancelled on their own page, with the refund.
+                !(s.value === "cancelled" && booking.status !== "cancelled" && booking.collected > 0) &&
                 !(s.value === "confirmed" && booking.status === "requested")
             )
               .map((option) => (
@@ -365,6 +367,11 @@ function BookingCard({ booking, onPatch, busy, error }) {
             </Link>
           )}
           <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
+            {booking.collected > 0 && !["cancelled", "completed"].includes(booking.status) && (
+              <Link href={`/admin/bookings/${booking.id}#cancel`} className="inline-flex items-center gap-1 text-[12px] font-semibold text-danger">
+                Cancel and refund <ChevronIcon size={11} />
+              </Link>
+            )}
             <Link
               href={`/admin/bookings/${booking.id}`}
               className="inline-flex items-center gap-1 text-[12px] font-semibold text-accent-deep"

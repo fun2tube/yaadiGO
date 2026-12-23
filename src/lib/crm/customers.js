@@ -228,7 +228,8 @@ export async function getCustomerDossier(id) {
       bookings: live.length,
       bookedValue: sum(live, (b) => b.total),
       collected: sum(theirPayments, (p) => p.amount),
-      outstanding: sum(live, (b) => b.total) - sum(theirPayments, (p) => p.amount),
+      // Live trips only: money kept on a cancelled one pays for nothing else.
+      outstanding: sum(live, (b) => b.total) - sum(theirPayments.filter((p) => live.some((b) => b.id === p.bookingId)), (p) => p.amount),
     },
     ownerIds: [...new Set(theirLeads.map((l) => l.ownerId).filter(Boolean))],
   };

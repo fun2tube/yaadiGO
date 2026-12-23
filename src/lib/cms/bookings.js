@@ -151,6 +151,8 @@ export async function setBookingStatus(id, status, { note } = {}) {
     updated = await updateRecord(BOOKINGS, id, {
       status,
       notes,
+      // Reopened: what was settled when it was cancelled no longer stands.
+      ...(booking.status === "cancelled" ? { cancellation: null } : {}),
       seatsHeld: willHold ? Number(booking.travellers) || 0 : 0,
     });
   };

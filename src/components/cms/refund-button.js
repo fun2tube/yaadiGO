@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { money } from "@/lib/crm/schema";
 
 /** Send an online payment back through Razorpay. Asks for the amount and why, then for a second tap. */
-export default function RefundButton({ paymentId, left, name }) {
+export default function RefundButton({ paymentId, left, name, owed = 0, cancelled = false }) {
   const [open, setOpen] = useState(false);
-  const [amount, setAmount] = useState(String(left));
+  const [amount, setAmount] = useState(String(owed > 0 ? Math.min(owed, left) : left));
+  const [cancel, setCancel] = useState(true);
   const [reason, setReason] = useState("");
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -28,7 +29,7 @@ export default function RefundButton({ paymentId, left, name }) {
       const res = await fetch("/api/admin/payments/refund", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paymentId, amount: value, reason }),
+        body: JSON.stringify({ paymentId, amount: value, reason, cancel: cancel && !cancelled }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -36,7 +37,7 @@ export default function RefundButton({ paymentId, left, name }) {
         setSure(false);
         return;
       }
-      setDone(`${money(value)} is on its way back (${data.refund.id}).`);
+      setDone(`${money(value)} is on its way back (${data.refund.id}).${data.cancelled && !cancelled ? " Booking cancelled, seats open again." : ""}`);
       setOpen(false);
       router.refresh();
     } catch {
@@ -66,9 +67,15 @@ export default function RefundButton({ paymentId, left, name }) {
         Why
         <input required minLength={3} maxLength={300} value={reason} onChange={(e) => { setReason(e.target.value); setSure(false); }} placeholder="Trip cancelled by the customer" className={`mt-1 ${field}`} />
       </label>
+      {!cancelled && (
+        <label className="flex items-start gap-2.5 text-[12.5px] font-semibold text-paper-text">
+          <input type="checkbox" checked={cancel} onChange={(e) => { setCancel(e.target.checked); setSure(false); }} className="mt-0.5 h-5 w-5 accent-[var(--color-accent)]" />
+          Cancel the booking and free the seats
+        </label>
+      )}
       {sure && (
         <p className="text-[12.5px] font-semibold text-danger">
-          This sends {money(value)} from YaadiGo&apos;s Razorpay account to {name || "the customer"}. It can&apos;t be undone here.
+          This sends {money(value)} from YaadiGo&apos;s Razorpay account to {name || "the customer"}. {cancel && !cancelled ? "It also cancels the booking. " : ""}It can&apos;t be undone here.
         </p>
       )}
       {error && <p role="alert" className="text-[12.5px] font-semibold text-danger">{error}</p>}

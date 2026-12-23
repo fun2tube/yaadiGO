@@ -83,7 +83,7 @@ export default async function LeadPage({ params }) {
   const totalBooked = bookings
     .filter((b) => b.status !== "cancelled")
     .reduce((sum, b) => sum + (b.total ?? 0), 0);
-  const collected = bookings.reduce((sum, b) => sum + (b.collected ?? 0), 0);
+  const collected = bookings.filter((b) => b.status !== "cancelled").reduce((sum, b) => sum + (b.collected ?? 0), 0);
   const outstanding = Math.max(0, totalBooked - collected);
 
   const canWrite = userCan(user, "leads.write");

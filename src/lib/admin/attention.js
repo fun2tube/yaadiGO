@@ -117,6 +117,20 @@ export function attentionItems(data, { now = Date.now() } = {}) {
       clearLabel: "Seat holds",
     });
 
+    // A discount can sit in `collected`, so this is a nudge; Payments has the exact sums.
+    const refunds = bookings.filter((b) => b.status === "cancelled" && b.cancellation && (b.collected ?? 0) > (b.cancellation.keep ?? 0));
+    const back = refunds.reduce((sum, b) => sum + (b.collected - (b.cancellation.keep ?? 0)), 0);
+    add({
+      key: "refunds",
+      tone: "danger",
+      count: refunds.length,
+      title: plural(refunds.length, "refund to send", "refunds to send"),
+      hint: refunds.length ? `₹${back.toLocaleString("en-IN")} to go back on cancelled bookings` : null,
+      href: "/admin/payments",
+      action: "Send refund",
+      clearLabel: "Refunds",
+    });
+
     const unpaid = bookings.filter((b) => b.status === "confirmed");
     const owed = unpaid.reduce((sum, b) => sum + (Number(b.advance) || 0), 0);
     add({

@@ -76,9 +76,11 @@ export function departureStatement({ departure, bookings, rates = {}, gstStatus,
   };
 
   const rows = bookings.filter(counts).map((b) => {
-    const collected = paise(b.collected);
-    const total = paise(b.total);
     const cancelled = b.status === "cancelled";
+    // Money waiting to go back to the traveller is not the partner's to share.
+    const held = Number(b.collected) || 0;
+    const collected = paise(cancelled && b.cancellation?.keep != null ? Math.min(held, b.cancellation.keep) : held);
+    const total = paise(b.total);
     // The fee is on the trip sold. On a cancelled booking only what was kept
     // counts, and a fixed fee is never more than that.
     const value = cancelled ? collected : total;

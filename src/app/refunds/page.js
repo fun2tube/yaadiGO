@@ -32,8 +32,8 @@ const sections = [
     heading: "How to cancel",
     paragraphs: [
       replyTo
-        ? `Message us on WhatsApp or write to ${replyTo} with your ticket link. The date we receive your message is the date that counts for the policy.`
-        : "Message us on WhatsApp with your ticket link. The date we receive your message is the date that counts for the policy.",
+        ? `Booked and paid on the website: open your ticket from My trips and press "Cancel this booking". It shows what comes back before you confirm. For any other booking, message us on WhatsApp or write to ${replyTo} with your ticket link. The day you cancel, or the day we receive your message, is the date that counts for the policy.`
+        : "Booked and paid on the website: open your ticket from My trips and press \"Cancel this booking\". It shows what comes back before you confirm. For any other booking, message us on WhatsApp with your ticket link. The day you cancel, or the day we receive your message, is the date that counts for the policy.",
     ],
   },
   {
