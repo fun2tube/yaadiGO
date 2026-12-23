@@ -329,6 +329,8 @@ export const leads = pgTable(
      * was unanswerable without it. Indexed because every screen filters on it.
      */
     followUpAt: timestamp("follow_up_at", { withTimezone: true }),
+    // The follow-up time somebody was already told about, so it rings once.
+    followUpToldFor: text("follow_up_told_for"),
 
     // Notes are jsonb rather than a child table: they are append-only, always
     // read with the lead, and never queried across leads. A join per row on

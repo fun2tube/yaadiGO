@@ -1,3 +1,4 @@
+import AlertsOff from "@/components/cms/alerts-off";
 import Link from "next/link";
 import { currentUser } from "@/lib/cms/auth";
 import { loadDesk } from "@/lib/admin/desk-data";
@@ -114,6 +115,7 @@ export default async function AdminOverview() {
 
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-8 lg:gap-10">
+      <AlertsOff />
       {/* The day's work first, bright until it is opened that day */}
       {day && (
         <WorkToday

@@ -239,6 +239,20 @@
       "when": 1798035515483,
       "tag": "0033_booking_cancellation",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798037975632,
+      "tag": "0034_refunded_bookings_cancelled",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798040768913,
+      "tag": "0035_follow_up_told",
+      "breakpoints": true
     }
   ]
 }

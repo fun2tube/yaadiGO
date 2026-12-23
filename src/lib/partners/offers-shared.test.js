@@ -101,9 +101,10 @@ describe("policies", () => {
   it("reads as plain sentences", () => {
     expect(policyLines(policyById("flexible"))).toEqual([
       "Balance due 7 days before the trip starts.",
-      "Cancel 15 or more days before: 90% back.",
-      "Cancel 7 to 14 days before: 50% back.",
+      "Cancel 15 or more days before: 90% of what you paid comes back.",
+      "Cancel 7 to 14 days before: 50% of what you paid comes back.",
       "Cancel less than 7 days before: no refund.",
+      "The payment company's charge on your payment is taken off the refund.",
     ]);
   });
 

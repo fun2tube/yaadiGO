@@ -10,6 +10,8 @@ import {
   WhatsAppIcon,
 } from "@/components/icons";
 import { whatsappTo } from "@/lib/crm/messages";
+import { openCancelRequest } from "@/lib/crm/cancel-shared";
+import BookingTabs from "@/components/cms/booking-tabs";
 
 /**
  * The bookings board.
@@ -68,19 +70,17 @@ const STATUSES = [
   },
 ];
 
-// Still being worked by sales: part-paid counts — the balance is still owed.
-const OPEN = new Set(["requested", "confirmed", "part-paid"]);
+// Every trip still ahead, paid ones too: a new online booking paid in full was
+// only under All, and looked lost (Pankaj, Dec 23).
+const OPEN = new Set(["requested", "confirmed", "part-paid", "paid"]);
 
 // On the payment page right now. It becomes a booking when they pay, or a
 // lead when they don't, so there is nothing for the desk to confirm.
+/** Rupees still to go back on a cancelled booking. */
+const toRefund = (b) => (b.status === "cancelled" && b.cancellation?.keep != null ? Math.max(0, (b.collected ?? 0) - b.cancellation.keep) : 0);
+
 const paying = (b) => b.status === "requested" && b.source === "checkout";
 
-const FILTERS = [
-  { value: "open", label: "Open" },
-  { value: "requested", label: "To confirm" },
-  { value: "confirmed", label: "Awaiting payment" },
-  { value: "all", label: "All" },
-];
 
 function money(value) {
   return `₹${Number(value ?? 0).toLocaleString("en-IN")}`;
@@ -130,6 +130,8 @@ function BookingCard({ booking, onPatch, busy, error }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[15px] font-bold text-paper-text">{booking.name ?? "—"}</span>
             <StatusPill status={booking.status} />
+            {openCancelRequest(booking) && <span className="rounded-md bg-danger/10 px-2 py-0.5 text-[11px] font-bold text-danger">Wants to cancel</span>}
+            {toRefund(booking) > 0 && <span className="rounded-md bg-danger/10 px-2 py-0.5 text-[11px] font-bold text-danger">{money(toRefund(booking))} to refund</span>}
             {/* Only a fixed-departure booking holds seats; an approved
                 quotation has no batch, and "2 seats held" on one was
                 holding nothing. */}
@@ -288,8 +290,8 @@ function BookingCard({ booking, onPatch, busy, error }) {
             {STATUSES.filter(
               (s) =>
                 (s.manual || s.value === booking.status) &&
-                // Paid bookings are cancelled on their own page, with the refund.
-                !(s.value === "cancelled" && booking.status !== "cancelled" && booking.collected > 0) &&
+                // Cancelling is on the booking page: it needs a note and settles the refund.
+                !(s.value === "cancelled" && booking.status !== "cancelled") &&
                 !(s.value === "confirmed" && booking.status === "requested")
             )
               .map((option) => (
@@ -366,8 +368,13 @@ function BookingCard({ booking, onPatch, busy, error }) {
               Payments: send link or UPI QR
             </Link>
           )}
+          {(openCancelRequest(booking) || toRefund(booking) > 0) && (
+            <Link href={`/admin/bookings/${booking.id}#cancel`} className="mt-3 flex items-center justify-center rounded-xl bg-danger px-4 py-3 text-[13px] font-bold text-white">
+              {openCancelRequest(booking) ? `“${booking.cancellation.requestReason}” Answer it` : `Send refund of ${money(toRefund(booking))}`}
+            </Link>
+          )}
           <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
-            {booking.collected > 0 && !["cancelled", "completed"].includes(booking.status) && (
+            {!["cancelled", "completed"].includes(booking.status) && (
               <Link href={`/admin/bookings/${booking.id}#cancel`} className="inline-flex items-center gap-1 text-[12px] font-semibold text-danger">
                 Cancel and refund <ChevronIcon size={11} />
               </Link>
@@ -393,9 +400,9 @@ function BookingCard({ booking, onPatch, busy, error }) {
   );
 }
 
-export default function BookingBoard({ bookings: initial }) {
+export default function BookingBoard({ bookings: initial, initialTab = "open" }) {
   const [bookings, setBookings] = useState(initial);
-  const [filter, setFilter] = useState("open");
+  const [filter, setFilter] = useState(initialTab);
   const [busyId, setBusyId] = useState(null);
   const [errors, setErrors] = useState({});
 
@@ -423,17 +430,23 @@ export default function BookingBoard({ bookings: initial }) {
     const open = bookings.filter((b) => OPEN.has(b.status) && !paying(b));
     return {
       open: open.length,
+      // What is waiting on us: requests to answer and refunds to send.
+      cancel: bookings.filter((b) => openCancelRequest(b) || toRefund(b) > 0).length,
       requested: bookings.filter((b) => b.status === "requested" && !paying(b)).length,
       confirmed: bookings.filter((b) => b.status === "confirmed").length,
       all: bookings.length,
     };
   }, [bookings]);
 
-  const visible = bookings.filter((b) => {
+  const waiting = (b) => (openCancelRequest(b) ? 0 : toRefund(b) > 0 ? 1 : 2);
+  const matching = bookings.filter((b) => {
+    if (filter === "cancel") return Boolean(openCancelRequest(b)) || (b.status === "cancelled" && !(b.source === "checkout" && !b.cancellation));
     if (filter === "all") return true;
     if (filter === "open") return OPEN.has(b.status) && !paying(b);
     return b.status === filter && !paying(b);
   });
+  // Cancellations: what needs an answer or a refund first.
+  const visible = filter === "cancel" ? [...matching].sort((a, b) => waiting(a) - waiting(b)) : matching;
 
   /**
    * Patch in place rather than refetch. The desk is usually on a phone with a
@@ -456,7 +469,7 @@ export default function BookingBoard({ bookings: initial }) {
       }
       setBookings((prev) => prev.map((b) => (b.id === id ? data.booking : b)));
     } catch {
-      setErrors((prev) => ({ ...prev, [id]: "Couldn't reach the server." }));
+      setErrors((prev) => ({ ...prev, [id]: "The connection dropped. Reload to see if it was saved." }));
     } finally {
       setBusyId(null);
     }
@@ -475,23 +488,7 @@ export default function BookingBoard({ bookings: initial }) {
         </div>
       )}
 
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
-        {FILTERS.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            onClick={() => setFilter(option.value)}
-            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition-all ${
-              filter === option.value
-                ? "border-ink bg-ink text-ink-text"
-                : "border-paper-line-strong bg-card text-paper-text-muted"
-            }`}
-          >
-            {option.label}
-            <span className="font-mono text-[10px] opacity-70">{counts[option.value] ?? 0}</span>
-          </button>
-        ))}
-      </div>
+      <BookingTabs active={filter} counts={counts} onPick={setFilter} />
 
       {visible.length === 0 ? (
         <p className="mt-6 rounded-2xl border border-dashed border-paper-line-strong p-10 text-center text-[13.5px] text-paper-text-muted">

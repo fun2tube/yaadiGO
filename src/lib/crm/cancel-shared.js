@@ -24,18 +24,27 @@ export function daysBefore(start, today) {
 }
 
 /**
- * What goes back if the CUSTOMER cancels today: the policy's share of the trip
- * price, never more than they paid (the rule on /refunds). `refund` is null
- * when the trip has no such policy, a custom trip for one: then the desk says.
+ * What goes back if the CUSTOMER cancels today: the policy's share of what they
+ * have PAID, not of the trip price, less what the payment company charged on it
+ * (Pankaj, Dec 23; the rule on /refunds). `refund` is null when the trip has no
+ * such policy, a custom trip for one: then the desk says. When YaadiGo calls a
+ * trip off, everything goes back and none of this applies.
  */
-export function customerRefund({ total, payments, policyId, start, today }) {
+export function customerRefund({ payments, policyId, start, today, charge = 0 }) {
   const paid = customerPaid(payments);
   const policy = policyById(policyId);
   const days = daysBefore(start, today);
-  if (!policy || days === null) return { paid, refund: null, share: null, days };
+  if (!policy || days === null) return { paid, refund: null, share: null, days, charge: 0 };
   const share = refundShare(policy, days);
-  // Whole rupees, rounded for the customer.
-  return { paid, refund: Math.min(paid, Math.ceil(round((Number(total) || 0) * share))), share, days };
+  const before = round(paid * share);
+  const taken = Math.min(before, Math.max(0, charge));
+  return { paid, refund: Math.round(before - taken), share, days, before, charge: round(taken) };
+}
+
+/** A customer's request to cancel that nobody has answered yet. */
+export function openCancelRequest(booking) {
+  const c = booking?.cancellation;
+  return c?.requestedAt && !c.declinedAt && !["cancelled", "completed"].includes(booking.status) ? c : null;
 }
 
 /** Rupees still to send back on a cancelled booking. */

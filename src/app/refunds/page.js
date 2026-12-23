@@ -21,7 +21,7 @@ const sections = [
   {
     heading: "Which policy applies to your trip",
     paragraphs: [
-      "Every partner trip on YaadiGo follows one of the three policies below. Group trips that YaadiGo runs itself follow the Standard policy. The one for your date is shown before you pay and again on your ticket. The share that comes back is worked out on the trip price, and never more than what you have paid.",
+      "Every partner trip on YaadiGo follows one of the three policies below. Group trips that YaadiGo runs itself follow the Standard policy. The one for your date is shown before you pay and again on your ticket. The share that comes back is worked out on what you have paid so far, not on the full trip price. If you paid ₹2,000 to book and the policy gives 25% back that day, that is ₹500. The payment company's charge on your payment is then taken off, and the amount is shown before you ask.",
     ],
   },
   ...POLICY_TEMPLATES.map((policy) => ({
@@ -32,8 +32,8 @@ const sections = [
     heading: "How to cancel",
     paragraphs: [
       replyTo
-        ? `Booked and paid on the website: open your ticket from My trips and press "Cancel this booking". It shows what comes back before you confirm. For any other booking, message us on WhatsApp or write to ${replyTo} with your ticket link. The day you cancel, or the day we receive your message, is the date that counts for the policy.`
-        : "Booked and paid on the website: open your ticket from My trips and press \"Cancel this booking\". It shows what comes back before you confirm. For any other booking, message us on WhatsApp with your ticket link. The day you cancel, or the day we receive your message, is the date that counts for the policy.",
+        ? `Booked and paid on the website: open your ticket from My trips and press "Ask to cancel this booking". It shows what the policy gives back. We check every request and reply; your booking stays until then. For any other booking, message us on WhatsApp or write to ${replyTo} with your ticket link. The day you ask is the date that counts for the policy.`
+        : "Booked and paid on the website: open your ticket from My trips and press \"Ask to cancel this booking\". It shows what the policy gives back. We check every request and reply; your booking stays until then. For any other booking, message us on WhatsApp with your ticket link. The day you ask is the date that counts for the policy.",
     ],
   },
   {
@@ -48,7 +48,7 @@ const sections = [
   {
     heading: "If the trip is changed or cancelled by us or the travel company",
     paragraphs: [
-      "If a departure is called off, you can move to another date or take a full refund of everything you paid. If weather, a road closure or an official advisory changes part of the trip, the travel company will keep it as close to what you booked as conditions allow.",
+      "If a departure is called off, you can move to another date or take a full refund of everything you paid, with nothing taken off. If weather, a road closure or an official advisory changes part of the trip, the travel company will keep it as close to what you booked as conditions allow.",
     ],
   },
   {

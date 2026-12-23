@@ -132,6 +132,8 @@ export async function pushToUser(userId, { title, body, href }) {
         }
       })
     );
+    // Read by the deploy script's inspect stage: did the phones take it?
+    console.info(`[push] ${sent} of ${subs.length} phones took "${String(title).split(" — ")[0].slice(0, 40)}"`);
     return sent;
   } catch (error) {
     console.warn("[push] skipped", String(error?.message ?? error).slice(0, 120));

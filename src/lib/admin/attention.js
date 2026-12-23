@@ -10,6 +10,8 @@
  * lib/admin/dashboard.js gathers the inputs and gates them by permission.
  */
 
+import { openCancelRequest } from "@/lib/crm/cancel-shared";
+
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
@@ -117,6 +119,18 @@ export function attentionItems(data, { now = Date.now() } = {}) {
       clearLabel: "Seat holds",
     });
 
+    const asked = oldestFirst(bookings.filter((b) => openCancelRequest(b)).map((b) => ({ ...b, askedAt: b.cancellation.requestedAt })), "askedAt");
+    add({
+      key: "cancel-requests",
+      tone: "danger",
+      count: asked.length,
+      title: plural(asked.length, "customer wants to cancel", "customers want to cancel"),
+      hint: asked[0] ? `${asked[0].name ?? "A customer"} asked ${waited(asked[0].askedAt, now)} ago` : null,
+      href: asked.length === 1 ? `/admin/bookings/${asked[0].id}#cancel` : "/admin/bookings?tab=cancel",
+      action: "Answer",
+      clearLabel: "Cancel requests",
+    });
+
     // A discount can sit in `collected`, so this is a nudge; Payments has the exact sums.
     const refunds = bookings.filter((b) => b.status === "cancelled" && b.cancellation && (b.collected ?? 0) > (b.cancellation.keep ?? 0));
     const back = refunds.reduce((sum, b) => sum + (b.collected - (b.cancellation.keep ?? 0)), 0);
@@ -126,7 +140,7 @@ export function attentionItems(data, { now = Date.now() } = {}) {
       count: refunds.length,
       title: plural(refunds.length, "refund to send", "refunds to send"),
       hint: refunds.length ? `₹${back.toLocaleString("en-IN")} to go back on cancelled bookings` : null,
-      href: "/admin/payments",
+      href: "/admin/bookings?tab=cancel",
       action: "Send refund",
       clearLabel: "Refunds",
     });

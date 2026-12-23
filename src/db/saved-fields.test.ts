@@ -15,6 +15,6 @@ describe("fields that were once lost on save", () => {
     expect(Object.keys(schema.bookings)).toEqual(expect.arrayContaining(["cancellation", "customerId", "paymentLinks", "paymentQrs", "paymentAttempts"]));
   });
   it("a lead keeps its calls and the trip it came from", () => {
-    expect(Object.keys(schema.leads)).toEqual(expect.arrayContaining(["calls", "packageSlug"]));
+    expect(Object.keys(schema.leads)).toEqual(expect.arrayContaining(["calls", "followUpToldFor", "packageSlug"]));
   });
 });

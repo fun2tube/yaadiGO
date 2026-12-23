@@ -386,7 +386,11 @@ export function callOutcome(value) {
 }
 
 /** Why a lead was lost — a free-text box here produces unusable reporting. */
+/** Set by the system when every booking on a lead is cancelled. */
+export const BOOKING_CANCELLED = "Booking cancelled";
+
 export const LOST_REASONS = [
+  BOOKING_CANCELLED,
   "Price too high",
   "Booked elsewhere",
   "Dates did not work",
@@ -598,19 +602,31 @@ export const NOTIFICATION_EVENTS = {
   // money changed, no new booking was made (convert.js, one booking per lead).
   "booking.updated": { audience: ["owner"], title: "Booking updated from an approved quotation" },
   "booking.confirmed": {
-    audience: ["ops", "customer", "agent"],
-    title: "Booking confirmed",
+    audience: ["admin", "ops", "customer", "agent"],
+    title: "New booking",
     customerTitle: "Your booking is confirmed",
     agentTitle: "New booking on your trip",
   },
-  // From the ticket page, the desk, or a full refund (lib/crm/cancel.js).
+  // Asked from the ticket page; the desk answers (lib/crm/cancel.js).
+  "booking.cancel_requested": {
+    audience: ["admin", "accounts", "owner", "customer"],
+    title: "Customer wants to cancel",
+    customerTitle: "We have your cancellation request",
+  },
+  "booking.cancel_declined": {
+    audience: ["owner", "customer"],
+    title: "Cancel request turned down",
+    customerTitle: "About your cancellation request",
+  },
+  // From the desk, or a full refund.
   "booking.cancelled": {
     audience: ["admin", "accounts", "owner", "ops", "customer", "agent"],
     title: "Booking cancelled",
     customerTitle: "Your booking is cancelled",
     agentTitle: "A booking on your trip is cancelled",
   },
-  "booking.paid": { audience: ["ops", "admin"], title: "Booking paid in full" },
+  // The owner already hears "New booking" and "Payment received" for the same money.
+  "booking.paid": { audience: ["ops"], title: "Booking paid in full" },
   // Money from an online checkout that arrived after its 15-minute window,
   // on a batch that filled meanwhile. Someone has to call: another date or a
   // refund (lib/marketplace/checkout.js).

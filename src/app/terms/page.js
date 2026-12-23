@@ -120,7 +120,7 @@ const sections = [
     list: [
       "An offer or code applies only to the trips, dates and limits shown with it, and only while it is live. One discount applies per booking: if more than one fits, you get the biggest.",
       "Discounts come off the amount you pay online and are paid for by YaadiGo, so the travel company's share of the price does not change.",
-      "A discount is not cash. If a booking is cancelled, refunds are worked out on what you actually paid, and the discount itself is not paid out.",
+      "A discount is not cash. If a booking is cancelled, refunds are worked out on what you actually paid, less the payment company's charge, and the discount itself is not paid out.",
       "Invite codes from past travellers are for friends booking their own trip. A code can't be used on the same phone number as the person who shared it, and we may cancel a reward that was claimed unfairly.",
       "We may change or end an offer at any time, but never for a booking already made with it.",
     ],

@@ -67,7 +67,7 @@ export function policyById(id) {
   return POLICY_TEMPLATES.find((p) => p.id === id) ?? null;
 }
 
-/** Share of the trip price returned when cancelling `daysBefore` days ahead. */
+/** Share of the money paid so far returned when cancelling `daysBefore` days ahead. */
 export function refundShare(policy, daysBefore) {
   for (const step of policy.refunds) if (daysBefore >= step.days) return step.share;
   return 0;
@@ -86,10 +86,11 @@ export function policyLines(policy) {
   let upper = null;
   for (const step of policy.refunds) {
     const when = upper == null ? `${step.days} or more days before` : `${step.days} to ${upper - 1} days before`;
-    lines.push(`Cancel ${when}: ${pct(step.share)} back.`);
+    lines.push(`Cancel ${when}: ${pct(step.share)} of what you paid comes back.`);
     upper = step.days;
   }
   lines.push(`Cancel less than ${upper} days before: no refund.`);
+  lines.push("The payment company's charge on your payment is taken off the refund.");
   return lines;
 }
 
