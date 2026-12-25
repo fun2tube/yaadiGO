@@ -97,9 +97,11 @@ export default function PackageCard({ pkg, index = 0 }) {
           </span>
         </div>
 
-        <span className="flex items-center gap-1 font-mono text-[10px] text-paper-text-faint">
-          <CalendarIcon size={10} /> Best {pkg.bestTime}
-        </span>
+        {pkg.bestTime && (
+          <span className="flex items-center gap-1 font-mono text-[10px] text-paper-text-faint">
+            <CalendarIcon size={10} /> Best {pkg.bestTime}
+          </span>
+        )}
       </div>
     </Link>
   );

@@ -1,7 +1,8 @@
 import "server-only";
 
 import { listRecords, upsertBy } from "@/lib/cms/records";
-import { posts as BUILT_IN } from "@/lib/posts";
+import { posts as OLDER } from "@/lib/posts";
+import { guides as GUIDES } from "@/lib/guides";
 import { cleanPost } from "./shared";
 
 /**
@@ -10,6 +11,8 @@ import { cleanPost } from "./shared";
  * built-in one, so a built-in post can be edited or hidden without a deploy.
  */
 export const POSTS = "posts";
+
+const BUILT_IN = [...GUIDES, ...OLDER];
 
 const builtIn = () =>
   BUILT_IN.map((p) => ({ category: "guides", tags: [], cover: null, faqs: [], ...p, status: "published", builtIn: true }));
@@ -63,7 +66,10 @@ export async function savePost(input, { by, previousSlug } = {}) {
   if (error) throw new PostError(error);
   const existing = await getAnyPost(post.slug);
   if (existing && post.slug !== previousSlug) throw new PostError("Another post already uses that address.");
-  const record = { ...post, updatedByName: by ?? null, updatedAt: new Date().toISOString() };
+  // The editor does not show these, so an edit must not drop them.
+  const before = existing ?? (previousSlug ? await getAnyPost(previousSlug) : null);
+  const kept = Object.fromEntries(["about", "trips", "sources"].filter((k) => before?.[k]).map((k) => [k, before[k]]));
+  const record = { ...kept, ...post, updatedByName: by ?? null, updatedAt: new Date().toISOString() };
   await upsertBy(POSTS, "slug", post.slug, record);
   if (previousSlug && previousSlug !== post.slug) {
     // The old address stops showing the post; hide it rather than delete, so

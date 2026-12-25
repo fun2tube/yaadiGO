@@ -1,6 +1,7 @@
 # Redirects
 
-**None. No URL was changed in any phase of this work.**
+**No URL of the current site has changed. The redirects below catch addresses of the
+earlier Wix site, which Google still lists (added 25 Dec 2026).**
 
 This file exists so that the rule has somewhere to be enforced:
 
@@ -42,4 +43,11 @@ Confirmed against the running site, so a future change can be measured against i
 
 | Old URL | New URL | Status | Date | Reason |
 |---|---|---|---|---|
-| _(none)_ | | | | |
+| `/tour-package/[slug]` | closest trip to the same place, else `/customized-tours` | 308 | 25 Dec 2026 | Wix trip pages; `/tour-package/awesome-abu-dhabi-with-yas-island` was still in search results |
+| `/tour-package`, `/tour-packages` | `/customized-tours` | 308 | 25 Dec 2026 | Wix trip list |
+| `/copy-of-privacy-policy` | `/refunds` | 308 | 25 Dec 2026 | Wix cancellation policy, still in search results |
+| `/cancellation-policy`, `/refund-policy` | `/refunds` | 308 | 25 Dec 2026 | common old address |
+| `/privacy-policy` | `/privacy` | 308 | 25 Dec 2026 | common old address |
+| `/terms-and-conditions` | `/terms` | 308 | 25 Dec 2026 | common old address |
+| `/about-us` | `/about` | 308 | 25 Dec 2026 | common old address |
+| `/contact-us` | `/contact` | 308 | 25 Dec 2026 | common old address |

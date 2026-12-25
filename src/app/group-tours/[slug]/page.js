@@ -1,7 +1,11 @@
 import { notFound, permanentRedirect } from "next/navigation";
 import { groupTours } from "@/lib/tours";
 import { redirectFor } from "@/lib/cms/trips";
-import { getTrip, getTrips } from "@/lib/cms/catalogue";
+import { getDestinations, getTrip, getTrips } from "@/lib/cms/catalogue";
+import { publishedPosts } from "@/lib/blog";
+import { guidesFor, similarTrips } from "@/lib/site/related";
+import { groupAnswer, groupFacts, plainDuration, searchDescription } from "@/lib/site/in-short";
+import { tripRow } from "@/components/site/trip-list";
 import SiteNav from "@/components/site-nav";
 import Reveal from "@/components/reveal";
 import ScrollProgress from "@/components/scroll-progress";
@@ -27,9 +31,10 @@ export async function generateMetadata({ params }) {
   const tour = await getTrip(slug);
   if (!tour) return {};
   const cover = getImage(tour.coverImageId || tour.cardImageId || tour.slug);
-  const description = `${tour.heroNote} Fixed departure ${tour.nextDeparture}, starting at ₹${tour.price.toLocaleString("en-IN")} per person.`;
+  const facts = `${plainDuration(tour.duration)}${tour.price ? ` from ₹${tour.price.toLocaleString("en-IN")} per person` : ""}${tour.departureCount ? `, next date ${tour.nextDeparture}` : ""}.`;
+  const description = searchDescription(facts, tour.heroNote);
   return {
-    title: `${tour.title} — ${tour.duration}`,
+    title: `${tour.title}, ${tour.duration} Group Trip`,
     ...(tour.unlisted ? { robots: { index: false, follow: false } } : {}),
     description,
     alternates: { canonical: `/group-tours/${tour.slug}` },
@@ -58,7 +63,11 @@ export default async function TourDetailPage({ params }) {
     notFound();
   }
 
-  const related = (await getTrips()).filter((t) => t.slug !== tour.slug).slice(0, 3);
+  // Trips and guides about the same places, not the first three in the list.
+  const [allGroup, allCustomised, posts] = await Promise.all([getTrips(), getDestinations(), publishedPosts()]);
+  const related = similarTrips(tour, allGroup);
+  const similar = similarTrips(tour, allCustomised, { min: 10 }).map(tripRow);
+  const guides = guidesFor(tour, posts).map(({ slug: s, title, excerpt }) => ({ slug: s, title, excerpt }));
 
   const reviews = await tripReviews(tour.slug).catch(() => []);
   const cover = getImage(tour.coverImageId || tour.cardImageId || tour.slug);
@@ -103,7 +112,13 @@ export default async function TourDetailPage({ params }) {
       <Reveal />
       <SiteNav />
       <main className="pt-[84px]">
-        <TourDetail tour={tour} related={related} seatsNote={(await getSiteSettings()).nudges.seats} />
+        <TourDetail
+          tour={tour}
+          related={related}
+          similar={similar}
+          guides={guides}
+          inShort={{ answer: groupAnswer(tour), facts: groupFacts(tour) }}
+          seatsNote={(await getSiteSettings()).nudges.seats} />
         <TripReviews reviews={reviews} />
       </main>
       <SocialVideo tripSlug={tour.slug} heading="On this trip" />

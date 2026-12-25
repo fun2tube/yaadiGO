@@ -10,7 +10,7 @@ import { describeStorage } from "@/lib/cms/store";
 import TrackingTags from "@/components/tracking-tags";
 import { ExitNudge } from "@/components/site/nudges";
 import { siteCoupons } from "@/lib/offers";
-import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME, OFFICES } from "@/lib/site";
+import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME, OFFICES, FOUNDER, FOUNDED } from "@/lib/site";
 import { getSiteSettings } from "@/lib/cms/site-settings";
 import { contactFrom, socialLinks } from "@/lib/site-settings-shared";
 
@@ -132,7 +132,9 @@ function organizationSchema(settings) {
           ],
         }
       : {}),
-    foundingDate: "2018",
+    foundingDate: FOUNDED.iso,
+    founder: { "@type": "Person", "@id": `${SITE_URL}/about#founder`, name: FOUNDER.name, jobTitle: FOUNDER.role, worksFor: { "@id": `${SITE_URL}/#organization` } },
+    foundingLocation: { "@type": "Place", name: "New Delhi, India" },
     priceRange: "₹₹",
     areaServed: "IN",
     sameAs: socialLinks(settings).map((s) => s.url),

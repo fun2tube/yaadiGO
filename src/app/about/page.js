@@ -11,12 +11,17 @@ import {
   CORPORATE_URL,
   OFFICES,
   officeLines,
+  FOUNDER,
+  FOUNDED,
+  SITE_URL,
+  WHO_WE_ARE,
 } from "@/lib/site";
+import JsonLd from "@/components/json-ld";
 
 export const metadata = {
   title: { absolute: "About YaadiGo — Group Tours, Custom Trips & Corporate Travel" },
   description:
-    "YaadiGo Networks Pvt Ltd runs fixed-departure group tours, customized trips and a Corporate Travel Desk. How each works, and what we do not claim.",
+    "YaadiGo was started by Pradeep Sharma in December 2018 and works from Nehru Place, New Delhi. It runs group tours, private trips and a corporate travel desk.",
   alternates: { canonical: "/about" },
 };
 
@@ -72,6 +77,15 @@ export default async function AboutPage() {
 
   return (
     <>
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "AboutPage",
+          url: `${SITE_URL}/about`,
+          name: "About YaadiGo",
+          mainEntity: { "@id": `${SITE_URL}/#organization` },
+        }}
+      />
       <Reveal />
       <SiteNav />
       <main className="pt-[84px]">
@@ -83,6 +97,7 @@ export default async function AboutPage() {
             <h1 className="mt-2 font-display text-[32px] font-medium leading-[1.2] text-paper-text sm:text-[40px]">
               {ORG_LEGAL_NAME}
             </h1>
+            <p className="mt-5 text-[17px] font-medium leading-relaxed text-paper-text">{WHO_WE_ARE}</p>
             <Editable id="about.intro" as="p" multiline className="mt-5 text-[15px] leading-relaxed text-paper-text-muted">
               YaadiGo runs three things under one roof: fixed-departure group
               tours, fully customized trip planning, and a Corporate Travel
@@ -155,6 +170,14 @@ export default async function AboutPage() {
                 Registered name
               </dt>
               <dd className="mt-0.5 text-[15px] text-paper-text">{ORG_LEGAL_NAME}</dd>
+            </div>
+            <div id="founder">
+              <dt className="text-[12px] font-semibold uppercase tracking-wide text-paper-text-faint">Founder</dt>
+              <dd className="mt-0.5 text-[15px] text-paper-text">{FOUNDER.name}</dd>
+            </div>
+            <div>
+              <dt className="text-[12px] font-semibold uppercase tracking-wide text-paper-text-faint">Started</dt>
+              <dd className="mt-0.5 text-[15px] text-paper-text">{FOUNDED.label}</dd>
             </div>
             {OFFICES.map((o) => (
               <div key={o.label}>

@@ -1,6 +1,7 @@
 import { getDestinations, getTrips } from "@/lib/cms/catalogue";
 import { publishedPosts } from "@/lib/blog";
-import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME, CONTACT, HOURS_LABEL, OFFICES, officeLines } from "@/lib/site";
+import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME, CONTACT, HOURS_LABEL, OFFICES, officeLines, FOUNDER, FOUNDED, WHO_WE_ARE } from "@/lib/site";
+import { plainDuration } from "@/lib/site/in-short";
 
 // Hourly, not frozen at build: trips are now created and edited in the admin,
 // and this file must list what the website lists.
@@ -40,6 +41,8 @@ export async function GET() {
   lines.push("");
   lines.push("## About");
   lines.push("");
+  lines.push(`- ${WHO_WE_ARE}`);
+  lines.push(`- Founder: ${FOUNDER.name}. Started: ${FOUNDED.label}.`);
   lines.push(`- Website: ${SITE_URL}`);
   if (CONTACT.email) lines.push(`- Email: ${CONTACT.email}`);
   if (CONTACT.phone) lines.push(`- Phone: ${[CONTACT.phone, CONTACT.phone2].filter(Boolean).join(" / ")}`);
@@ -48,7 +51,7 @@ export async function GET() {
   for (const o of OFFICES) lines.push(`- ${o.label}: ${officeLines(o).join(", ")}`);
   lines.push("- Currency: INR. All prices are per person unless stated otherwise.");
   lines.push(
-    "- Booking model: no online checkout. A traveller sends an enquiry, receives a written quotation with a day-by-day plan and a price breakdown, and pays an advance only after approving it."
+    "- Booking model: a place on a group tour is booked on the trip page, with a small booking amount paid online where the page offers it. A customised trip starts with an enquiry, then a written quotation with a day-by-day plan, and nothing is paid until the traveller approves it."
   );
   lines.push("");
 
@@ -59,8 +62,9 @@ export async function GET() {
   );
   lines.push("");
   for (const t of groupTours) {
-    const bits = [t.duration, rupees(t.price) + " per person"];
+    const bits = [plainDuration(t.duration), ...(t.price ? ["from " + rupees(t.price) + " per person"] : [])];
     if (t.destination) bits.unshift(t.destination);
+    if (t.pickups?.length) bits.push(`join from ${t.pickups.map((p) => p.city).join(" or ")}`);
     lines.push(`- [${t.title}](${SITE_URL}/group-tours/${t.slug}) — ${bits.join(" · ")}. ${t.heroNote}`);
   }
   lines.push("");
@@ -72,7 +76,7 @@ export async function GET() {
   );
   lines.push("");
   for (const p of packages) {
-    const bits = [p.duration, "from " + rupees(p.fromPrice) + " per person"];
+    const bits = [plainDuration(p.duration), ...(p.fromPrice ? ["from " + rupees(p.fromPrice) + " per person"] : [])];
     if (p.destination) bits.unshift(p.destination);
     if (p.bestTime) bits.push(`best ${p.bestTime}`);
     lines.push(
@@ -81,12 +85,12 @@ export async function GET() {
   }
   lines.push("");
 
-  lines.push("## Travel notes");
+  lines.push("## Travel guides");
   lines.push("");
   lines.push("Written answers to the questions people ask before booking.");
   lines.push("");
   for (const post of await publishedPosts()) {
-    lines.push(`- [${post.title}](${SITE_URL}/blog/${post.slug})`);
+    lines.push(`- [${post.title}](${SITE_URL}/blog/${post.slug})${post.excerpt ? `: ${post.excerpt}` : ""}`);
   }
   lines.push("");
 
@@ -99,7 +103,7 @@ export async function GET() {
   lines.push(`- [Contact](${SITE_URL}/contact)`);
   lines.push(`- [About](${SITE_URL}/about)`);
   lines.push(`- [Offers](${SITE_URL}/offers): live discounts and trip codes`);
-  lines.push(`- [Blog](${SITE_URL}/blog): trip guides and travel stories`);
+  lines.push(`- [Blog](${SITE_URL}/blog): trip guides with their sources`);
   lines.push(`- [Cancellations & refunds](${SITE_URL}/refunds): the three cancellation policies partner trips use`);
   lines.push(`- [Terms](${SITE_URL}/terms) · [Privacy](${SITE_URL}/privacy)`);
   lines.push("");
