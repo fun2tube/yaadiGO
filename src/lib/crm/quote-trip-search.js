@@ -35,7 +35,7 @@ const same = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").
 export async function tripStartFor(lead, { days = null } = {}) {
   const all = await published();
   const asked = all.find((e) => (lead.packageSlug && e.trip.slug === lead.packageSlug) || same(e.trip.title, lead.destination));
-  const suggested = cards(rankTrips(all, lead.destination, { days }), 6);
+  const suggested = cards(rankTrips(all, lead.destination, { days }), 3);
   // A plan the customer already saw from our planner is theirs; keep it.
   const trip = asked && !lead.itinerary?.days?.length ? await publishedTripForQuote(asked.kind, asked.trip.slug) : null;
   return { trip, suggested };

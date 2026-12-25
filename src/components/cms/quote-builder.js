@@ -15,15 +15,16 @@ import {
   transportLabel,
 } from "@/lib/crm/brief";
 import { QUOTE_LINE_KINDS, money } from "@/lib/crm/schema";
-import { AlertIcon, CheckIcon, SparkleIcon, ChevronIcon } from "@/components/icons";
+import { AlertIcon, CheckIcon, ChevronIcon } from "@/components/icons";
 import { takeQuoteAsk } from "@/lib/assistant/quote-ask";
 import PdfDownloadButton from "@/components/pdf-download-button";
 import HotelLinePicker from "@/components/cms/hotel-line-picker";
-import { quotationMessage, whatsappLink } from "@/lib/crm/whatsapp-link";
-import { onKeepQuoteEdits } from "@/lib/crm/quote-edits";
-import { lastDay, websitePriceLine } from "@/lib/crm/quote-trips";
+import { openWhatsApp } from "@/components/cms/quote-send";
+import { beforeTax, lastDay, uncovered, websitePriceLine } from "@/lib/crm/quote-trips";
 import QuotePlan from "@/components/cms/quote-plan";
 import QuoteTripPicker from "@/components/cms/quote-trip-picker";
+import QuotePresentation from "@/components/cms/quote-presentation";
+import QuoteToTrip from "@/components/cms/quote-to-trip";
 
 /**
  * The quotation builder.
@@ -47,7 +48,9 @@ import QuoteTripPicker from "@/components/cms/quote-trip-picker";
 
 const field =
   "w-full rounded-lg border border-paper-line-strong bg-paper px-3 py-2 text-[13.5px] outline-none focus:border-accent";
-const label = "font-mono text-[9.5px] uppercase tracking-[0.1em] text-paper-text-faint";
+const label = "text-[12px] font-semibold text-paper-text-muted";
+const card = "rounded-2xl border border-paper-line bg-card p-4";
+const big = "h-12 w-full min-w-0 rounded-xl border border-paper-line-strong bg-paper px-3 text-[16px] font-semibold text-paper-text outline-none focus:border-accent";
 
 const CONFIDENCE = {
   known: { label: "", className: "" },
@@ -99,100 +102,68 @@ function price(lines, travellers, discount, taxPercent) {
   };
 }
 
+/** One thing in the price: what it is and what it sells for. The rest on a tap. */
 function LineRow({ line, index, onChange, onRemove }) {
   const meta = CONFIDENCE[line.confidence] ?? CONFIDENCE.known;
+  const [open, setOpen] = useState(false);
 
   return (
-    <div className="rounded-xl border border-paper-line bg-card p-3">
-      <div className="flex items-start gap-2">
+    <div className="rounded-xl border border-paper-line bg-paper-dim p-2.5">
+      <div className="flex items-center gap-2">
         <input
           value={line.label}
           onChange={(e) => onChange(index, { label: e.target.value })}
           placeholder="What is this?"
-          className="min-w-0 flex-1 rounded-lg border border-paper-line-strong bg-paper px-2.5 py-1.5 text-[13.5px] font-semibold outline-none focus:border-accent"
+          aria-label="What is this?"
+          className="min-w-0 flex-1 rounded-lg border border-paper-line-strong bg-paper px-2.5 py-2 text-[13.5px] font-semibold outline-none focus:border-accent"
         />
-        <button
-          type="button"
-          onClick={() => onRemove(index)}
-          aria-label="Remove line"
-          className="shrink-0 rounded-lg px-2 py-1.5 text-[16px] font-bold text-paper-text-faint hover:text-danger"
-        >
+        <input
+          type="number"
+          min="0"
+          inputMode="numeric"
+          aria-label="Price before GST"
+          value={line.unitPrice}
+          onChange={(e) => onChange(index, { unitPrice: Number(e.target.value) || 0, confidence: "known" })}
+          className="w-[92px] shrink-0 rounded-lg border border-paper-line-strong bg-paper px-2 py-2 text-right text-[13.5px] outline-none focus:border-accent"
+        />
+        <button type="button" onClick={() => onRemove(index)} aria-label="Remove line" className="shrink-0 px-1.5 py-2 text-[17px] font-bold text-paper-text-faint hover:text-danger">
           ×
         </button>
       </div>
-
-      {meta.label && (
-        <span className={`mt-1.5 inline-block rounded px-1.5 py-0.5 font-mono text-[9.5px] font-bold ${meta.className}`}>
-          {meta.label}
-        </span>
-      )}
-
-      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
-        <label className="flex flex-col gap-1">
-          <span className={label}>Type</span>
-          <select
-            value={line.kind}
-            onChange={(e) => onChange(index, { kind: e.target.value })}
-            className={field}
-          >
-            {QUOTE_LINE_KINDS.map((k) => (
-              <option key={k.value} value={k.value}>
-                {k.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className={label}>Qty</span>
-          <input
-            type="number"
-            min="1"
-            inputMode="numeric"
-            value={line.quantity}
-            onChange={(e) => onChange(index, { quantity: Number(e.target.value) || 1 })}
-            className={field}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className={label}>Sell ₹</span>
-          <input
-            type="number"
-            min="0"
-            inputMode="numeric"
-            value={line.unitPrice}
-            onChange={(e) => onChange(index, { unitPrice: Number(e.target.value) || 0 })}
-            className={field}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          {/* What we pay the supplier. Without it a discount is guesswork. */}
-          <span className={label}>Cost ₹</span>
-          <input
-            type="number"
-            min="0"
-            inputMode="numeric"
-            value={line.unitCost ?? 0}
-            onChange={(e) => onChange(index, { unitCost: Number(e.target.value) || 0 })}
-            className={field}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className={label}>Charged</span>
-          {/* The distinction that ruins quotations when it is wrong: a per-head
-              cost multiplied by the group versus a group cost charged once. */}
-          <button
-            type="button"
-            onClick={() => onChange(index, { perPerson: !line.perPerson })}
-            className={`rounded-lg border px-2 py-2 text-[12px] font-bold transition-all ${
-              line.perPerson
-                ? "border-accent bg-accent text-white"
-                : "border-paper-line-strong text-paper-text-muted"
-            }`}
-          >
-            {line.perPerson ? "per person" : "per group"}
-          </button>
-        </label>
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+        {/* The distinction that ruins quotations when it is wrong: a per-head
+            price multiplied by the group versus one price for everybody. */}
+        <button type="button" onClick={() => onChange(index, { perPerson: !line.perPerson })} className="py-1 text-[12.5px] font-bold text-accent-deep">
+          {line.perPerson ? "Per person" : "For the group"} ⇄
+        </button>
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="py-1 text-[12.5px] font-semibold text-paper-text-muted">
+          {open ? "Hide" : "Type, quantity, our cost"}
+        </button>
+        {meta.label && <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${meta.className}`}>{meta.label}</span>}
       </div>
+      {open && (
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          <label className="flex min-w-0 flex-col gap-1">
+            <span className={label}>Type</span>
+            <select value={line.kind} onChange={(e) => onChange(index, { kind: e.target.value })} className={field}>
+              {QUOTE_LINE_KINDS.map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex min-w-0 flex-col gap-1">
+            <span className={label}>Quantity</span>
+            <input type="number" min="1" inputMode="numeric" value={line.quantity} onChange={(e) => onChange(index, { quantity: Number(e.target.value) || 1 })} className={field} />
+          </label>
+          <label className="flex min-w-0 flex-col gap-1">
+            {/* What we pay the supplier. Without it a discount is guesswork. */}
+            <span className={label}>Our cost ₹</span>
+            <input type="number" min="0" inputMode="numeric" value={line.unitCost ?? 0} onChange={(e) => onChange(index, { unitCost: Number(e.target.value) || 0 })} className={field} />
+          </label>
+        </div>
+      )}
     </div>
   );
 }
@@ -283,21 +254,13 @@ function BriefRecap({ lead }) {
       : null,
   ].filter(Boolean);
 
-  if (facts.length === 0 && gaps.length === 0) return null;
+  if (facts.length === 0 && gaps.length === 0) return <p className="text-[13px] text-paper-text-muted">Nothing noted yet.</p>;
 
   return (
-    <div className="rounded-2xl border border-paper-line bg-card p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-paper-text-faint">
-          What {lead.name} asked for
-        </p>
-        <Link
-          href={`/admin/leads/${lead.id}`}
-          className="text-[12px] font-bold text-accent-deep underline"
-        >
-          Edit the brief
-        </Link>
-      </div>
+    <div>
+      <Link href={`/admin/leads/${lead.id}`} className="text-[13px] font-bold text-accent-deep">
+        Change this on their enquiry
+      </Link>
 
       {facts.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -332,6 +295,8 @@ function BriefRecap({ lead }) {
 }
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// A tap on a filled number is there to replace it, not to type after it.
+const selectAll = (e) => e.target.select();
 const isBlank = (line) => !line.label && !line.unitPrice && !line.unitCost;
 
 /**
@@ -341,8 +306,8 @@ const isBlank = (line) => !line.label && !line.unitPrice && !line.unitCost;
  */
 function withTrip(state, trip, last, lead) {
   const { form } = state;
-  const line = websitePriceLine(trip, form.taxPercent);
-  const priceFree = form.lines.every(isBlank) || (last?.line && same(form.lines, [last.line]));
+  const line = websitePriceLine(trip, form.taxPercent, form.travellers);
+  const priceFree = form.lines.every(isBlank) || (last?.line && form.lines.length === 1 && form.lines[0].confidence === "estimate" && form.lines[0].label === last.line.label);
   const starter = `${lead.destination ?? "Custom trip"} — proposal`;
   const next = {
     form: {
@@ -409,7 +374,7 @@ const firstForm = (lead, existing) => ({
     terms: existing?.terms ?? "",
 });
 
-export default function QuoteBuilder({ lead, existing, autoDraft = false, startTrip = null, suggested = [] }) {
+export default function QuoteBuilder({ lead, existing, autoDraft = false, startTrip = null, suggested = [], had = null, layout = null, resell = null }) {
   const [start] = useState(() => firstState({ lead, existing, startTrip }));
   const [form, setForm] = useState(start.form);
   // The day plan and the photos the customer will see.
@@ -430,7 +395,6 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false, startT
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(null);
   const [pickingHotel, setPickingHotel] = useState(false);
-  const totalsRef = useRef(null);
   const router = useRouter();
 
   const totals = useMemo(
@@ -544,6 +508,10 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false, startT
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoDraft, existing]);
 
+  // Changes under "How it looks" go with every save, whichever button makes it.
+  const [layoutEdits, setLayoutEdits] = useState(null);
+  const [layoutSaved, setLayoutSaved] = useState(true);
+
   async function save(action = "save", id = quotationId) {
     setBusy(true);
     setError(null);
@@ -551,6 +519,10 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false, startT
 
     const draft = {
       ...form,
+      // A price is enough to save: what it is for has a name already.
+      lines: form.lines
+        .filter((line, i) => i === 0 || !isBlank(line))
+        .map((line) => (line.label?.trim() ? line : { ...line, label: plan?.title || (form.destination ? `${form.destination} trip` : "Your trip") })),
       durationDays: form.durationDays ?? null,
       travellers: Number(form.travellers) || 1,
       discount: Number(form.discount) || 0,
@@ -569,6 +541,18 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false, startT
     };
 
     try {
+      if (id && !layoutSaved) {
+        const looks = await fetch("/api/admin/quotations", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, action: "presentation", content: layoutEdits }),
+        });
+        if (!looks.ok) {
+          setError((await looks.json()).message);
+          return null;
+        }
+        setLayoutSaved(true);
+      }
       const response = id
         ? await fetch("/api/admin/quotations", {
             method: "PATCH",
@@ -613,372 +597,118 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false, startT
   }
 
   // One tap: save what is on screen, mark it sent, open their WhatsApp with
-  // the message and link ready. It used to need a save first, and then said
-  // "the customer has the link" to someone with no email to receive it.
+  // the message and link ready.
   async function send() {
+    if (!(totals.total > 0)) {
+      setSaved(null);
+      setError("Put in a price first.");
+      return;
+    }
     const draft = quotationId ? { id: quotationId } : await save("save");
     if (!draft) return;
     const done = await save("send", draft.id);
-    if (!done || !lead.phone) return;
-    window.location.href = whatsappLink(
-      lead.phone,
-      quotationMessage({
-        name: lead.name,
-        title: done.title,
-        total: done.total,
-        travellers: done.travellers,
-        version: done.version,
-        link: `${window.location.origin}/q/${done.token}`,
-      })
-    );
+    if (!done) return;
+    if (lead.phone) openWhatsApp(lead, done);
+    // The address is already this quotation's; read it again as a sent one.
+    else window.location.reload();
   }
 
-  // The Send buttons at the top of the page save this form first.
-  const latest = useRef(null);
-  useEffect(() => {
-    latest.current = () => save("save");
-  });
-  useEffect(() => (existing ? onKeepQuoteEdits(() => latest.current()) : undefined), [existing]);
+  /**
+   * What the customer gets, in this same tab.
+   *
+   * It was a link to the page it stood on, so it did nothing at all, and the
+   * other button for it opened a blank tab first, which the installed app and
+   * pop-up blockers swallow. Now it saves, goes there, and says why when it
+   * cannot.
+   */
+  const [opening, setOpening] = useState(false);
+  async function seeIt() {
+    setOpening(true);
+    const done = await save("save");
+    if (!done) {
+      setOpening(false);
+      return;
+    }
+    const to = `/admin/quotations/${done.id}/preview`;
+    // A new quotation has no page of its own to come back to yet.
+    if (existing) router.push(to);
+    else router.replace(to);
+  }
 
-  const sendLabel = lead.phone ? "Send on WhatsApp" : "Send by email";
+  /** The draft without a message from here: it goes by email, or by hand. */
+  async function markSent() {
+    const draft = await save("save");
+    if (draft && (await save("send", draft.id))) window.location.reload();
+  }
+
+  async function discard() {
+    if (!window.confirm("Discard this draft? It has not been sent, and this cannot be undone.")) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/admin/quotations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: quotationId, action: "discard" }),
+      });
+      if (response.ok) {
+        router.push("/admin/quotations");
+        router.refresh();
+        return;
+      }
+      setError((await response.json().catch(() => ({}))).message ?? "That didn't work. Try again.");
+    } catch {
+      setError("Couldn't reach the server.");
+    }
+    setBusy(false);
+  }
+
+  // Everything that is not needed for a first quotation, one row each.
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [section, setSection] = useState(null);
+  function openMore(key) {
+    setMoreOpen(true);
+    setSection(key);
+    setTimeout(() => document.getElementById(`more-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  }
+
+  // One price for the trip is one field: what a person pays, GST and all.
+  const onePrice = form.lines.length === 1 && Number(form.lines[0].quantity || 1) === 1 && !Number(form.discount);
+  const [typedPrice, setTypedPrice] = useState(null);
+  function setPersonPrice(text) {
+    setTypedPrice(text);
+    const line = form.lines[0];
+    set({
+      lines: [
+        {
+          ...line,
+          label: line.label || plan?.title || (form.destination ? `${form.destination} trip` : "Your trip"),
+          unitPrice: beforeTax(text, form.taxPercent, form.travellers),
+          perPerson: true,
+          confidence: "known",
+        },
+      ],
+    });
+  }
+
+  /** More people, same price each: the line is worked out again, so the total stays right. */
+  function setPeople(travellers) {
+    const line = form.lines[0];
+    const each = onePrice && line.perPerson && travellers ? totals.perPerson : 0;
+    set({ travellers, ...(each ? { lines: [{ ...line, unitPrice: beforeTax(each, form.taxPercent, travellers) }] } : {}) });
+  }
+
+  const planned = lastDay(days);
+  const unwritten = planned ? uncovered(days.filter((d) => String(d.title || d.summary || d.morning || "").trim()), form.durationDays) : [];
 
   const sent = status && status !== "draft";
 
-  return (
-    <div className="flex flex-col gap-4 pb-8">
-      {/* The brief, restated where the quoting happens.
-          It was only on the lead page, so a salesperson pricing a trip had to
-          keep another tab open to remember the hotel standard they agreed and
-          whether a seven-year-old was travelling. Both change the price. */}
-      <BriefRecap lead={lead} />
-
-      {!sent && (
-        <QuoteTripPicker
-          place={form.destination || lead.destination}
-          days={form.durationDays}
-          suggested={suggested}
-          applied={applied}
-          hasPlan={days.length > 0}
-          onPick={takeTrip}
-          onUndo={undo ? undoTrip : null}
-        />
-      )}
-
-      {/* AI draft — the two-minute promise */}
-      <div className="rounded-2xl border border-accent/30 bg-accent/5 p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[14px] font-bold text-paper-text">
-              <SparkleIcon size={15} className="text-accent-deep" /> Draft from the enquiry
-            </p>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-paper-text-muted">
-              Fills the lines, inclusions and exclusions from what {lead.name} told us.{" "}
-              {days.length ? "It prices the day plan below and leaves it as it is." : "It writes the day plan too."}{" "}
-              Check every price before sending.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => draftWithAI()}
-            disabled={drafting || sent}
-            className="shrink-0 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-bold text-white disabled:opacity-40"
-          >
-            {drafting ? "Drafting…" : "Draft with AI"}
-          </button>
-        </div>
-
-        {asked?.instruction && (
-          <p className="mt-2.5 text-[12.5px] leading-relaxed text-paper-text">You asked for: {asked.instruction}</p>
-        )}
-
-        {grounding && (
-          <p className="mt-2.5 font-mono text-[10.5px] text-paper-text-muted">
-            {grounding.anchored
-              ? `Priced against: ${grounding.comparedWith.join(", ")}`
-              : "No comparable trip in the catalogue — check every figure."}
-            {grounding.season ? ` · ${grounding.season}` : ""}
-          </p>
-        )}
-
-        {question && (
-          <div className="mt-3 rounded-xl border border-accent/40 bg-paper p-3">
-            <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-paper-text-faint">
-              Ask them this
-            </p>
-            <p className="mt-1 text-[13px] leading-snug text-paper-text">{question}</p>
-          </div>
-        )}
-
-        {assumptions.length > 0 && (
-          <div className="mt-3 rounded-xl bg-paper p-3">
-            <p className={label}>What it assumed</p>
-            <ul className="mt-1.5 flex flex-col gap-1">
-              {assumptions.map((a) => (
-                <li key={a} className="text-[12.5px] leading-snug text-paper-text-muted">
-                  · {a}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-
-      {sent && (
-        <div className="rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3">
-          <p className="text-[13px] font-bold text-paper-text">
-            This quotation is with the customer
-          </p>
-          <p className="mt-1 text-[12.5px] leading-relaxed text-paper-text-muted">
-            A sent quotation stays as they saw it. Open it below to change anything: that makes the
-            next version and keeps this one.
-          </p>
-        </div>
-      )}
-
-      {/* Header fields */}
-      <div className="rounded-2xl border border-paper-line bg-card p-4">
-        <label className="flex flex-col gap-1">
-          <span className={label}>Title</span>
-          <input value={form.title} onChange={(e) => set({ title: e.target.value })} className={field} />
-        </label>
-
-        <label className="mt-3 flex flex-col gap-1">
-          <span className={label}>The pitch the customer reads first</span>
-          <textarea
-            value={form.summary}
-            onChange={(e) => set({ summary: e.target.value })}
-            rows={3}
-            className={`${field} resize-y`}
-          />
-        </label>
-
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-          <label className="col-span-2 flex min-w-0 flex-col gap-1 sm:col-span-1">
-            <span className={label}>Travel date</span>
-            <input
-              type="date"
-              value={form.startDate}
-              onChange={(e) => set({ startDate: e.target.value })}
-              className={field}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className={label}>Travellers</span>
-            <input
-              type="number"
-              min="1"
-              value={form.travellers}
-              onChange={(e) => set({ travellers: Number(e.target.value) || 1 })}
-              className={field}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            {/* The field is `durationDays` and the customer page prints it
-                as DAYS. It was labelled "Nights", so a 6N/7D trip correctly
-                drafted as 7 looked wrong and got "fixed" to 6. */}
-            <span className={label}>Days</span>
-            <input
-              type="number"
-              min="1"
-              value={form.durationDays ?? ""}
-              onChange={(e) => set({ durationDays: Number(e.target.value) || null })}
-              className={field}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className={label}>Discount ₹</span>
-            <input
-              type="number"
-              min="0"
-              value={form.discount}
-              onChange={(e) => set({ discount: Number(e.target.value) || 0 })}
-              className={field}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className={label}>GST %</span>
-            <input
-              type="number"
-              min="0"
-              max="40"
-              value={form.taxPercent}
-              onChange={(e) => set({ taxPercent: Number(e.target.value) || 0 })}
-              className={field}
-            />
-          </label>
-        </div>
-      </div>
-
-      {/* Lines */}
-      <section>
-        <div className="flex items-center justify-between">
-          <h2 className={label}>What it is made of</h2>
-          <span className="flex gap-4">
-            <button
-              type="button"
-              onClick={() => setPickingHotel(true)}
-              className="text-[12.5px] font-bold text-accent-deep"
-            >
-              + Hotel from directory
-            </button>
-            <button
-              type="button"
-              onClick={() => set({ lines: [...form.lines, emptyLine()] })}
-              className="text-[12.5px] font-bold text-accent-deep"
-            >
-              + Add line
-            </button>
-          </span>
-        </div>
-        {pickingHotel && (
-          <div className="mt-2">
-            <HotelLinePicker
-              destination={form.destination}
-              defaultCheckIn={lead.departureDate ?? ""}
-              onClose={() => setPickingHotel(false)}
-              onAdd={(line) => {
-                // Replace the untouched starter line rather than leave a blank under it.
-                setForm((prev) => ({
-                  ...prev,
-                  lines: [...prev.lines.filter((l) => !isBlank(l)), line],
-                }));
-                setPickingHotel(false);
-              }}
-            />
-          </div>
-        )}
-        <div className="mt-2 flex flex-col gap-2">
-          {form.lines.map((line, index) => (
-            <LineRow
-              key={index}
-              line={line}
-              index={index}
-              onChange={changeLine}
-              onRemove={(i) => set({ lines: form.lines.filter((_, x) => x !== i) })}
-            />
-          ))}
-        </div>
-      </section>
-
-      {/* Totals — in the flow of the page, NOT sticky. The whole card used to
-          be pinned to the bottom of the screen and on a phone it covered half
-          the form while typing (reported 2026-10-14). The slim bar at the end
-          of this component is what stays on screen. */}
-      <div ref={totalsRef} className="scroll-mt-20 rounded-2xl border border-paper-line-strong bg-card p-4">
-        <dl className="flex flex-col gap-1.5 text-[13px]">
-          <div className="flex justify-between">
-            <dt className="text-paper-text-muted">Subtotal</dt>
-            <dd className="font-semibold text-paper-text">{money(totals.subtotal)}</dd>
-          </div>
-          {totals.discountValue > 0 && (
-            <div className="flex justify-between">
-              <dt className="text-paper-text-muted">Discount</dt>
-              <dd className="font-semibold text-good">− {money(totals.discountValue)}</dd>
-            </div>
-          )}
-          <div className="flex justify-between">
-            <dt className="text-paper-text-muted">GST {form.taxPercent}%</dt>
-            <dd className="font-semibold text-paper-text">{money(totals.tax)}</dd>
-          </div>
-          <div className="flex justify-between border-t border-paper-line pt-2">
-            <dt className="font-bold text-paper-text">Total</dt>
-            <dd className="font-display text-[19px] font-bold text-accent-deep">
-              {money(totals.total)}
-            </dd>
-          </div>
-          <div className="flex justify-between">
-            <dt className="text-paper-text-faint">Per person × {form.travellers}</dt>
-            <dd className="text-paper-text-muted">{money(totals.perPerson)}</dd>
-          </div>
-          {totals.cost > 0 && (
-            <div className="mt-1 flex justify-between border-t border-paper-line pt-2">
-              <dt className="text-paper-text-faint">
-                Margin
-                <span className="ml-1.5 font-mono text-[10.5px]">
-                  (cost {money(totals.cost)})
-                </span>
-              </dt>
-              {/* 12% is roughly where an Indian package stops being worth
-                  running once the desk's own time is counted. */}
-              <dd
-                className={`font-semibold ${
-                  totals.marginPercent >= 15
-                    ? "text-good"
-                    : totals.marginPercent >= 8
-                      ? "text-warn"
-                      : "text-danger"
-                }`}
-              >
-                {money(totals.grossMargin)} · {totals.marginPercent}%
-              </dd>
-            </div>
-          )}
-        </dl>
-
-        {error && (
-          <p className="mt-3 flex items-start gap-1.5 text-[12.5px] font-semibold text-danger">
-            <AlertIcon size={13} /> {error}
-          </p>
-        )}
-        {saved && (
-          <p className="mt-3 flex items-start gap-1.5 text-[12.5px] font-semibold text-good">
-            <CheckIcon size={13} /> {saved}
-          </p>
-        )}
-
-        {/* A sent quotation is frozen, so its Save and Send are not offered
-            at all — two dead buttons read as "something is broken" (F14). */}
-        {!sent && (
-        <div className="mt-3 flex gap-2">
-          <button
-            type="button"
-            onClick={() => save("save")}
-            disabled={busy || sent}
-            className="flex-1 rounded-xl border border-paper-line-strong px-4 py-3 text-[13.5px] font-bold text-paper-text disabled:opacity-40"
-          >
-            {busy ? "Saving…" : "Save draft"}
-          </button>
-          <button
-            type="button"
-            onClick={send}
-            disabled={busy || sent}
-            className="flex-1 rounded-xl bg-accent px-4 py-3 text-[13.5px] font-bold text-white disabled:opacity-40"
-          >
-            {sendLabel}
-          </button>
-        </div>
-        )}
-
-        {/* Saves what is on screen first, so the file is never an older price. */}
-        {!sent && (
-          <div className="mt-2">
-            <PdfDownloadButton
-              before={async () => {
-                const quotation = await save("save");
-                return quotation ? `/api/admin/quotations/${quotation.id}/pdf` : null;
-              }}
-              label="Save and download PDF"
-              disabled={busy}
-              fullWidth
-              className="w-full rounded-xl border border-paper-line-strong px-4 py-3 text-[13.5px] font-bold text-paper-text"
-            />
-          </div>
-        )}
-
-        {quotationId && (
-          <Link
-            href={`/admin/quotations/${quotationId}`}
-            className={`flex items-center justify-center gap-1 text-[12.5px] font-semibold text-accent-deep ${
-              sent ? "mt-3 rounded-xl border border-accent/40 px-4 py-3" : "mt-2"
-            }`}
-          >
-            {sent ? "Open this quotation: change it or follow up" : "See it as the customer will, or change the layout"}{" "}
-            <ChevronIcon size={11} />
-          </Link>
-        )}
-      </div>
-
-      {!sent && (
+  const rows = [
+    {
+      key: "plan",
+      name: "Day plan and photos",
+      hint: planned ? `${planned} ${planned === 1 ? "day" : "days"}` : "No days yet",
+      body: (
         <QuotePlan
           days={days}
           onDays={changeDays}
@@ -989,73 +719,347 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false, startT
           onPhotos={setPhotos}
           near={form.destination || lead.destination || ""}
         />
+      ),
+    },
+    {
+      key: "price",
+      name: "Price details",
+      hint: `${form.lines.length} ${form.lines.length === 1 ? "item" : "items"}, GST ${form.taxPercent}%${Number(form.discount) ? ", discount" : ""}`,
+      body: (
+        <>
+          <p className={label}>Prices here are before GST.</p>
+          <div className="mt-2 flex flex-col gap-2">
+            {form.lines.map((line, index) => (
+              <LineRow key={index} line={line} index={index} onChange={changeLine} onRemove={(i) => set({ lines: form.lines.filter((_, x) => x !== i) })} />
+            ))}
+          </div>
+          <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5">
+            <button type="button" onClick={() => set({ lines: [...form.lines, emptyLine()] })} className="py-1 text-[13px] font-bold text-accent-deep">
+              + Add an item
+            </button>
+            <button type="button" onClick={() => setPickingHotel((v) => !v)} aria-expanded={pickingHotel} className="py-1 text-[13px] font-bold text-accent-deep">
+              + Add a hotel from our list
+            </button>
+          </div>
+          {pickingHotel && (
+            <div className="mt-2">
+              <HotelLinePicker
+                destination={form.destination}
+                defaultCheckIn={lead.departureDate ?? ""}
+                onClose={() => setPickingHotel(false)}
+                onAdd={(line) => {
+                  // Replace the untouched starter line rather than leave a blank under it.
+                  setForm((prev) => ({ ...prev, lines: [...prev.lines.filter((l) => !isBlank(l)), line] }));
+                  setPickingHotel(false);
+                }}
+              />
+            </div>
+          )}
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <label className="flex flex-col gap-1">
+              <span className={label}>Discount ₹</span>
+              <input type="number" min="0" inputMode="numeric" value={form.discount} onChange={(e) => set({ discount: Number(e.target.value) || 0 })} className={field} />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className={label}>GST %</span>
+              <input type="number" min="0" max="40" inputMode="numeric" value={form.taxPercent} onChange={(e) => set({ taxPercent: Number(e.target.value) || 0 })} className={field} />
+            </label>
+          </div>
+          <dl className="mt-3 flex flex-col gap-1.5 border-t border-paper-line pt-3 text-[13px]">
+            <div className="flex justify-between">
+              <dt className="text-paper-text-muted">Before GST</dt>
+              <dd className="font-semibold text-paper-text">{money(totals.subtotal)}</dd>
+            </div>
+            {totals.discountValue > 0 && (
+              <div className="flex justify-between">
+                <dt className="text-paper-text-muted">Discount</dt>
+                <dd className="font-semibold text-good">− {money(totals.discountValue)}</dd>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <dt className="text-paper-text-muted">GST {form.taxPercent}%</dt>
+              <dd className="font-semibold text-paper-text">{money(totals.tax)}</dd>
+            </div>
+            <div className="flex justify-between font-bold">
+              <dt>Total</dt>
+              <dd>{money(totals.total)}</dd>
+            </div>
+            {totals.cost > 0 && (
+              <div className="flex justify-between">
+                <dt className="text-paper-text-muted">We keep, after {money(totals.cost)} cost</dt>
+                {/* 12% is roughly where an Indian package stops being worth
+                    running once the desk's own time is counted. */}
+                <dd className={`font-semibold ${totals.marginPercent >= 15 ? "text-good" : totals.marginPercent >= 8 ? "text-warn" : "text-danger"}`}>
+                  {money(totals.grossMargin)} · {totals.marginPercent}%
+                </dd>
+              </div>
+            )}
+          </dl>
+        </>
+      ),
+    },
+    {
+      key: "words",
+      name: "Title and what is included",
+      hint: `${form.inclusions.length} included`,
+      body: (
+        <div className="flex flex-col gap-3">
+          <label className="flex flex-col gap-1">
+            <span className={label}>Title</span>
+            <input value={form.title} onChange={(e) => set({ title: e.target.value })} className={field} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className={label}>First lines the customer reads</span>
+            <textarea value={form.summary} onChange={(e) => set({ summary: e.target.value })} rows={3} className={`${field} resize-y`} />
+          </label>
+          <div>
+            <p className={`${label} mb-1.5`}>Included</p>
+            <Chips items={form.inclusions} onChange={(v) => set({ inclusions: v })} placeholder="Type one and press enter" />
+          </div>
+          <div>
+            <p className={`${label} mb-1.5`}>Not included</p>
+            <Chips items={form.exclusions} onChange={(v) => set({ exclusions: v })} placeholder="Type one and press enter" />
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "ai",
+      name: "Draft it with AI",
+      hint: days.length ? "Prices this plan" : "Writes the plan and price",
+      body: (
+        <>
+          <p className="text-[13px] leading-relaxed text-paper-text-muted">
+            {days.length ? "Fills the price and what is included from what they told us. Your day plan stays as it is." : "Writes the day plan, price and what is included from what they told us."}
+          </p>
+          <button type="button" onClick={() => draftWithAI()} disabled={drafting} className="mt-2.5 h-11 rounded-xl border border-accent px-4 text-[13.5px] font-bold text-accent-deep disabled:opacity-50">
+            {drafting ? "Drafting…" : "Draft with AI"}
+          </button>
+        </>
+      ),
+    },
+    {
+      key: "asked",
+      name: `What ${lead.name} asked for`,
+      hint: "",
+      body: <BriefRecap lead={lead} />,
+    },
+    layout && {
+      key: "layout",
+      name: "Layout, hotels and flights",
+      hint: "",
+      body: <QuotePresentation quotation={layout.quotation} initialContent={layout.content} coverElsewhere edits={layoutEdits} onEdit={(patch) => { setLayoutEdits((prev) => ({ ...prev, ...patch })); setLayoutSaved(false); }} />,
+    },
+    {
+      key: "file",
+      name: quotationId ? "PDF, email or discard" : "PDF or email",
+      hint: "",
+      body: (
+        <div className="flex flex-col gap-2">
+          {/* Saves what is on screen first, so the file is never an older price. */}
+          <PdfDownloadButton
+            before={async () => {
+              const quotation = await save("save");
+              if (!quotation) throw new Error("Not saved, so no PDF was made. The reason is above the Send button.");
+              return `/api/admin/quotations/${quotation.id}/pdf`;
+            }}
+            label="Download the PDF"
+            disabled={busy}
+            fullWidth
+            className="h-11 w-full rounded-xl border border-paper-line-strong px-4 text-[13.5px] font-bold text-paper-text"
+          />
+          {lead.phone && (
+            <button type="button" onClick={markSent} disabled={busy} className="h-11 w-full rounded-xl border border-paper-line-strong px-4 text-[13.5px] font-bold text-paper-text disabled:opacity-50">
+              {lead.email ? `Send by email only, to ${lead.email}` : "Mark as sent, without WhatsApp"}
+            </button>
+          )}
+          {quotationId && (
+            <button type="button" onClick={discard} disabled={busy} className="h-11 w-full rounded-xl px-4 text-[13.5px] font-bold text-danger disabled:opacity-50">
+              Discard this draft
+            </button>
+          )}
+        </div>
+      ),
+    },
+    resell && quotationId && {
+      key: "resell",
+      name: "Sell this trip again",
+      hint: "",
+      body: <QuoteToTrip quotationId={quotationId} canPublish={resell.canPublish} />,
+    },
+  ].filter(Boolean);
+
+  return (
+    <div className="flex max-w-2xl flex-col gap-3 pb-8">
+      {had && !sent && (
+        <p className="text-[13.5px] text-paper-text-muted">
+          {lead.name} still has v{had.version}. Sending this one replaces it.
+        </p>
       )}
 
-      {/* Inclusions / exclusions */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <section className="rounded-2xl border border-paper-line bg-card p-4">
-          <h2 className={label}>What is included</h2>
-          <div className="mt-2">
-            <Chips
-              items={form.inclusions}
-              onChange={(v) => set({ inclusions: v })}
-              placeholder="Add an inclusion and press enter"
-            />
-          </div>
-        </section>
-        <section className="rounded-2xl border border-paper-line bg-card p-4">
-          <h2 className={label}>What is not</h2>
-          <div className="mt-2">
-            <Chips
-              items={form.exclusions}
-              onChange={(v) => set({ exclusions: v })}
-              placeholder="Add an exclusion and press enter"
-            />
-          </div>
-        </section>
-      </div>
-
-      {/* The bar that stays: one line, never more than ~60 px, so the form
-          above it is always reachable. Tap the total for the breakdown. */}
-      <div className="sticky bottom-[76px] z-10 lg:bottom-4">
-        <div className="flex items-center gap-2 rounded-2xl border border-paper-line-strong bg-card/95 px-3 py-2 shadow-lg shadow-ink/10 backdrop-blur">
-          <button
-            type="button"
-            onClick={() => totalsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            className="min-w-0 flex-1 text-left"
-            aria-label="Show the price breakdown"
-          >
-            <span className="block truncate font-display text-[16px] font-bold leading-tight text-accent-deep">
-              {money(totals.total)}
-            </span>
-            <span className="block truncate font-mono text-[10.5px] text-paper-text-faint">
-              {money(totals.perPerson)} × {form.travellers}
-              {totals.cost > 0 ? ` · margin ${totals.marginPercent}%` : ""} · breakdown ↓
-            </span>
-          </button>
-          {!sent && (
+      {(drafting || question || assumptions.length > 0) && (
+        <div className="rounded-2xl border border-accent/30 bg-accent/5 p-4 text-[13px] leading-relaxed text-paper-text" role="status">
+          {drafting ? (
+            <p className="font-semibold">AI is writing the quotation…</p>
+          ) : (
             <>
-              <button
-                type="button"
-                onClick={() => save("save")}
-                disabled={busy}
-                className="shrink-0 rounded-xl border border-paper-line-strong px-3 py-2 text-[12.5px] font-bold text-paper-text disabled:opacity-40"
-              >
-                {busy ? "Saving…" : "Save"}
-              </button>
-              <button
-                type="button"
-                onClick={send}
-                disabled={busy}
-                title={sendLabel}
-                className="shrink-0 rounded-xl bg-accent px-3 py-2 text-[12.5px] font-bold text-white disabled:opacity-40"
-              >
-                Send
-              </button>
+              <p className="font-semibold">AI draft ready. Check the price before you send it.</p>
+              {asked?.instruction && <p className="mt-1">You asked for: {asked.instruction}</p>}
+              {question && <p className="mt-1">Ask {lead.name}: {question}</p>}
+              <details className="mt-1.5">
+                <summary className="cursor-pointer font-bold text-accent-deep">What it assumed</summary>
+                <ul className="mt-1 list-disc pl-5 text-paper-text-muted">
+                  {grounding && (
+                    <li>
+                      {grounding.anchored ? `Priced against ${grounding.comparedWith.join(", ")}` : "No trip like this on the website, so check every price"}
+                      {grounding.season ? `. ${grounding.season}` : ""}
+                    </li>
+                  )}
+                  {assumptions.map((a) => (
+                    <li key={a}>{a}</li>
+                  ))}
+                </ul>
+              </details>
             </>
           )}
         </div>
-      </div>
+      )}
+
+      {sent ? (
+        <p className={`${card} text-[14px] font-semibold text-paper-text`}>
+          Sent.{" "}
+          <button type="button" onClick={() => window.location.reload()} className="text-accent-deep underline">
+            Open it
+          </button>
+        </p>
+      ) : (
+        <>
+          <QuoteTripPicker
+            place={form.destination || lead.destination}
+            days={form.durationDays}
+            suggested={suggested}
+            applied={applied}
+            current={days.length ? { title: plan?.from?.title ?? form.title, days: planned, photo: cover } : null}
+            onPick={takeTrip}
+            onUndo={undo ? undoTrip : null}
+            onPlan={() => openMore("plan")}
+          />
+
+          <section className={`${card} grid grid-cols-6 gap-3`} aria-label="Dates and price">
+            <label className="col-span-6 flex min-w-0 flex-col gap-1 sm:col-span-2">
+              <span className={label}>Travel date</span>
+              <input type="date" value={form.startDate} onChange={(e) => set({ startDate: e.target.value })} className={big} />
+            </label>
+            <label className="col-span-3 flex min-w-0 flex-col gap-1 sm:col-span-2">
+              <span className={label}>People</span>
+              <input type="number" min="1" inputMode="numeric" value={form.travellers} onFocus={selectAll} onChange={(e) => setPeople(Number(e.target.value) || "")} onBlur={() => form.travellers || set({ travellers: 1 })} className={big} />
+            </label>
+            <label className="col-span-3 flex min-w-0 flex-col gap-1 sm:col-span-2">
+              {/* Days, not nights: the customer's page prints it as days. */}
+              <span className={label}>Days</span>
+              <input type="number" min="1" inputMode="numeric" value={form.durationDays ?? ""} onFocus={selectAll} onChange={(e) => set({ durationDays: Number(e.target.value) || null })} className={big} />
+            </label>
+            {unwritten.length > 0 && (
+              <p className="col-span-6 -mt-1 text-[12.5px] text-paper-text">
+                Day {unwritten.join(", ")} {unwritten.length === 1 ? "is" : "are"} not written.{" "}
+                <button type="button" onClick={() => openMore("plan")} className="font-bold text-accent-deep underline">
+                  Write {unwritten.length === 1 ? "it" : "them"}
+                </button>
+              </p>
+            )}
+            {onePrice ? (
+              <label className="col-span-6 flex min-w-0 flex-col gap-1">
+                <span className={label}>Price per person{Number(form.taxPercent) ? ", GST included" : ""} (₹)</span>
+                <input
+                  type="number"
+                  min="0"
+                  inputMode="numeric"
+                  value={typedPrice ?? (totals.perPerson || "")}
+                  onFocus={selectAll}
+                  onChange={(e) => setPersonPrice(e.target.value)}
+                  onBlur={() => setTypedPrice(null)}
+                  placeholder="0"
+                  className={big}
+                />
+                {applied?.priced && form.lines[0].confidence === "estimate" && <span className="text-[12.5px] text-paper-text-muted">The website&apos;s price. Change it if you agreed another.</span>}
+              </label>
+            ) : (
+              <div className="col-span-6">
+                <p className={label}>Price</p>
+                <ul className="mt-1 text-[14px] text-paper-text">
+                  {totals.priced.map((l, i) => (
+                    <li key={i} className="flex justify-between gap-3 py-0.5">
+                      <span className="min-w-0 truncate">{l.label || "Not named yet"}</span>
+                      <span className="shrink-0 font-semibold">{money(l.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" onClick={() => openMore("price")} className="mt-1 text-[13px] font-bold text-accent-deep">
+                  Change the prices
+                </button>
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-paper-line bg-card">
+            <button type="button" onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen} className="flex min-h-12 w-full items-center justify-between px-4 text-left text-[14px] font-bold text-paper-text">
+              More
+              <span className={`text-paper-text-faint transition-transform ${moreOpen ? "rotate-90" : ""}`}><ChevronIcon size={14} /></span>
+            </button>
+            {moreOpen && (
+              <ul className="border-t border-paper-line">
+                {rows.map((row) => (
+                  <li key={row.key} id={`more-${row.key}`} className="scroll-mt-20 border-b border-paper-line last:border-b-0">
+                    <button
+                      type="button"
+                      onClick={() => setSection(section === row.key ? null : row.key)}
+                      aria-expanded={section === row.key}
+                      className="flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left"
+                    >
+                      <span className="text-[14px] font-semibold text-paper-text">{row.name}</span>
+                      <span className="flex shrink-0 items-center gap-2 text-[12.5px] text-paper-text-muted">
+                        {row.hint}
+                        <span className={`transition-transform ${section === row.key ? "rotate-90" : ""}`}><ChevronIcon size={12} /></span>
+                      </span>
+                    </button>
+                    {section === row.key && <div className="px-4 pb-4">{row.body}</div>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <button type="button" onClick={() => save("save")} disabled={busy} className="self-start px-1 py-1.5 text-[13.5px] font-bold text-accent-deep disabled:opacity-50">
+            Save and finish later
+          </button>
+
+          {/* The bar that stays: what it comes to, a look at it, and Send. */}
+          <div className="sticky bottom-[76px] z-10 rounded-2xl border border-paper-line-strong bg-card/95 p-3 shadow-lg shadow-ink/10 backdrop-blur lg:bottom-4">
+            {error && (
+              <p role="alert" className="mb-2 flex items-start gap-1.5 text-[13px] font-semibold text-danger">
+                <AlertIcon size={13} className="mt-0.5 shrink-0" /> {error}
+              </p>
+            )}
+            {saved && !error && (
+              <p role="status" className="mb-2 flex items-start gap-1.5 text-[13px] font-semibold text-good">
+                <CheckIcon size={13} className="mt-0.5 shrink-0" /> {saved}
+              </p>
+            )}
+            <p className="mb-2 text-[13px] text-paper-text-muted">
+              <strong className="mr-1.5 font-display text-[18px] text-paper-text">{money(totals.total)}</strong>
+              for {form.travellers || 1} {Number(form.travellers) > 1 ? "people" : "person"}
+            </p>
+            <div className="flex gap-2">
+              <button type="button" onClick={seeIt} disabled={busy || opening} className="h-12 shrink-0 rounded-xl border border-paper-line-strong px-5 text-[14px] font-bold text-paper-text disabled:opacity-50">
+                {opening ? "Opening…" : "Preview"}
+              </button>
+              <button type="button" onClick={send} disabled={busy || opening} className="h-12 min-w-0 flex-1 rounded-xl bg-accent px-3 text-[15px] font-bold text-white disabled:opacity-50">
+                {lead.phone ? "Send on WhatsApp" : "Send by email"}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

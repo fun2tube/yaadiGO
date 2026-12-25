@@ -180,7 +180,7 @@ export const DEFAULT_CANCELLATION = [
 ];
 
 export const DEFAULT_TERMS = [
-  "Prices hold until the validity date above and are subject to availability at the time of confirmation.",
+  "Prices are subject to availability at the time of confirmation.",
   "Hotels named are indicative. If one is unavailable we substitute a property of the same or better standard and tell you before confirming.",
   "Airfare is not held until ticketed. A fare change between quotation and ticketing is passed on at cost, with your approval first.",
   "Government taxes, fuel surcharges and entry fees are as applicable on the date of travel.",

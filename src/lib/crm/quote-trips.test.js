@@ -91,6 +91,19 @@ describe("a published trip as the start of a quotation", () => {
     expect(websitePriceLine({ title: "No price", price: 0 })).toBeNull();
   });
 
+  it("comes to the price agreed, for any number of people", () => {
+    for (const each of [9999, 20000, 24900, 31001]) {
+      for (const travellers of [1, 2, 3, 5, 7, 12]) {
+        const line = websitePriceLine({ title: "Kashmir", price: each }, 5, travellers);
+        const { total, perPerson } = priceQuotation({ lines: [line], travellers, taxPercent: 5 });
+        expect(Math.round(total)).toBe(each * travellers);
+        expect(perPerson).toBe(each);
+      }
+    }
+    const pair = priceQuotation({ lines: [websitePriceLine({ title: "K", price: 24900 }, 5, 2)], travellers: 2, taxPercent: 5 });
+    expect(pair.total).toBe(49800);
+  });
+
   it("reads lengths, and does not call a range a length", () => {
     expect([exactDays("6N / 7D"), exactDays("5 days"), exactDays("6–8 days")]).toEqual([7, 5, null]);
   });

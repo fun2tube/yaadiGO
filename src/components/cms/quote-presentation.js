@@ -152,9 +152,13 @@ export function Gallery({ images, onChange, category, near = "", max = 30 }) {
   );
 }
 
-/** `coverElsewhere`: a draft's cover and trip photos are chosen in the builder. */
-export default function QuotePresentation({ quotation, initialContent, coverElsewhere = false }) {
-  const [content, setContent] = useState(initialContent);
+/**
+ * `coverElsewhere`: a draft's cover and trip photos are chosen in the builder.
+ * `onEdit`: the builder keeps what is changed here and saves it with the rest,
+ * so there is no second Save to forget. `edits` is what it has kept so far.
+ */
+export default function QuotePresentation({ quotation, initialContent, coverElsewhere = false, edits = null, onEdit = null }) {
+  const [content, setContent] = useState({ ...initialContent, ...edits });
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(null);
   const [error, setError] = useState(null);
@@ -163,6 +167,7 @@ export default function QuotePresentation({ quotation, initialContent, coverElse
   const set = (patch) => {
     setSaved(null);
     setContent((prev) => ({ ...prev, ...patch }));
+    onEdit?.(patch);
   };
   const detailed = content.template !== "simple";
 
@@ -209,6 +214,7 @@ export default function QuotePresentation({ quotation, initialContent, coverElse
           <button
             key={t.value}
             type="button"
+            aria-pressed={content.template === t.value}
             onClick={() => set({ template: t.value })}
             className={`rounded-xl border px-3.5 py-3 text-left transition-all ${
               content.template === t.value
@@ -365,14 +371,14 @@ export default function QuotePresentation({ quotation, initialContent, coverElse
         </p>
       )}
 
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+      {!onEdit && <div className="mt-4 flex flex-col gap-2 sm:flex-row">
         <button
           type="button"
           onClick={save}
           disabled={busy}
           className="flex-1 rounded-xl bg-accent px-4 py-3 text-[14px] font-bold text-white disabled:opacity-40"
         >
-          {busy ? "Saving…" : "Save presentation"}
+          {busy ? "Saving…" : "Save"}
         </button>
         {/* Staff preview, for drafts too. It used to open the customer link,
             which 404s until the quotation is sent (2026-10-14). Saving first
@@ -381,21 +387,15 @@ export default function QuotePresentation({ quotation, initialContent, coverElse
           type="button"
           disabled={busy}
           onClick={async () => {
-            // Opened inside the click, before the await — a window opened
-            // after it is treated as a popup and blocked.
-            const tab = window.open("about:blank", "_blank");
-            if (tab) tab.opener = null;
-            const ok = await save();
-            const url = `/admin/quotations/${quotation.id}/preview`;
-            if (!ok) tab?.close();
-            else if (tab) tab.location.href = url;
-            else router.push(url);
+            // In this tab. A blank tab opened first is swallowed by the
+            // installed app and by pop-up blockers (Dec 25).
+            if (await save()) router.push(`/admin/quotations/${quotation.id}/preview`);
           }}
           className="flex-1 rounded-xl border border-paper-line-strong px-4 py-3 text-[14px] font-bold text-paper-text disabled:opacity-40"
         >
-          Save &amp; preview what the customer sees ↗
+          Save and preview
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

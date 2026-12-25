@@ -54,7 +54,7 @@ export default function QuoteStart({ sources, initial, customer = null, canAdd =
     source: sources[0]?.value ?? "phone",
   });
   const [match, setMatch] = useState(null);
-  const [busy, setBusy] = useState(null); // null | "blank" | "ai" | "tell"
+  const [busy, setBusy] = useState(null); // null | "add" | "tell"
   const [error, setError] = useState(null);
   const [passedOn, setPassedOn] = useState(null);
 
@@ -130,7 +130,7 @@ export default function QuoteStart({ sources, initial, customer = null, canAdd =
         setPassedOn(matched?.heldBy ?? "Your colleague");
         return;
       }
-      router.push(`/admin/quotations/new?lead=${encodeURIComponent(data.lead.id)}${how === "ai" ? "&draft=1" : ""}`);
+      router.push(`/admin/quotations/new?lead=${encodeURIComponent(data.lead.id)}`);
     } catch {
       setError("Couldn't reach the server. Check the connection and try again.");
     } finally {
@@ -143,6 +143,20 @@ export default function QuoteStart({ sources, initial, customer = null, canAdd =
     setTab("new");
   };
 
+  const chip = (s) => (
+    <button
+      key={s.value}
+      type="button"
+      aria-pressed={form.source === s.value}
+      onClick={() => setForm((f) => ({ ...f, source: s.value }))}
+      className={`h-9 rounded-full border px-3.5 text-[12.5px] font-semibold ${
+        form.source === s.value ? "border-accent bg-accent text-white" : "border-paper-line-strong text-paper-text-muted"
+      }`}
+    >
+      {s.label}
+    </button>
+  );
+
   const tabCls = (on) =>
     `h-10 flex-1 rounded-xl text-[13.5px] font-bold ${on ? "bg-card text-paper-text shadow-sm" : "text-paper-text-muted"}`;
 
@@ -151,7 +165,7 @@ export default function QuoteStart({ sources, initial, customer = null, canAdd =
       {canAdd && canSearch && (
         <div className="flex gap-1 rounded-2xl bg-paper-dim p-1" role="tablist" aria-label="Who is it for">
           <button type="button" role="tab" aria-selected={tab === "new"} onClick={() => setTab("new")} className={tabCls(tab === "new")}>
-            New enquiry
+            New customer
           </button>
           <button type="button" role="tab" aria-selected={tab === "known"} onClick={() => setTab("known")} className={tabCls(tab === "known")}>
             Already with us
@@ -164,7 +178,7 @@ export default function QuoteStart({ sources, initial, customer = null, canAdd =
           ref={formRef}
           onSubmit={(event) => {
             event.preventDefault();
-            add("blank");
+            add("add");
           }}
           className="mt-3 grid grid-cols-2 gap-3 rounded-2xl border border-paper-line bg-card p-4"
         >
@@ -215,31 +229,25 @@ export default function QuoteStart({ sources, initial, customer = null, canAdd =
 
           <fieldset className="col-span-2">
             <legend className={label}>How they reached us</legend>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {sources.map((s) => (
-                <button
-                  key={s.value}
-                  type="button"
-                  aria-pressed={form.source === s.value}
-                  onClick={() => setForm((f) => ({ ...f, source: s.value }))}
-                  className={`h-9 rounded-full border px-3.5 text-[12.5px] font-semibold ${
-                    form.source === s.value ? "border-accent bg-accent text-white" : "border-paper-line-strong text-paper-text-muted"
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">{sources.slice(0, 3).map(chip)}</div>
           </fieldset>
 
-          <label className="col-span-2 flex flex-col gap-1 sm:col-span-1">
-            <span className={label}>Email, if they gave one</span>
-            <input className={field} type="email" autoComplete="off" value={form.email} onChange={set("email")} />
-          </label>
-          <label className="col-span-2 flex flex-col gap-1 sm:col-span-1">
-            <span className={label}>What they asked for</span>
-            <input className={field} value={form.message} onChange={set("message")} placeholder="4 star, breakfast, no flights" />
-          </label>
+          <details className="group col-span-2">
+            <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 text-[13.5px] font-bold text-accent-deep">
+              More <span aria-hidden="true" className="group-open:rotate-45">+</span>
+            </summary>
+            <div className="mt-1 flex flex-col gap-3">
+              <div className="flex flex-wrap gap-1.5">{sources.slice(3).map(chip)}</div>
+              <label className="flex flex-col gap-1">
+                <span className={label}>Email</span>
+                <input className={field} type="email" autoComplete="off" value={form.email} onChange={set("email")} />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className={label}>What they asked for</span>
+                <input className={field} value={form.message} onChange={set("message")} placeholder="4 star, breakfast, no flights" />
+              </label>
+            </div>
+          </details>
 
           {error && (
             <p className="col-span-2 flex items-start gap-1.5 text-[13px] font-semibold text-danger">
@@ -248,19 +256,9 @@ export default function QuoteStart({ sources, initial, customer = null, canAdd =
           )}
 
           {!matched?.heldBy && (
-            <div className="col-span-2 flex flex-col gap-2 sm:flex-row">
-              <button type="submit" disabled={Boolean(busy)} className="h-12 flex-1 rounded-xl bg-accent px-4 text-[14.5px] font-bold text-white disabled:opacity-50">
-                {busy === "blank" ? "Opening…" : "Add and write the quotation"}
-              </button>
-              <button
-                type="button"
-                disabled={Boolean(busy) || !form.destination.trim()}
-                onClick={() => add("ai")}
-                className="h-12 rounded-xl border border-accent px-4 text-[13.5px] font-bold text-accent-deep disabled:opacity-40"
-              >
-                {busy === "ai" ? "Opening…" : "Add and draft it with AI"}
-              </button>
-            </div>
+            <button type="submit" disabled={Boolean(busy)} className="col-span-2 h-12 w-full rounded-xl bg-accent px-4 text-[15px] font-bold text-white disabled:opacity-50">
+              {busy === "add" ? "Opening…" : "Next: trip and price"}
+            </button>
           )}
         </form>
       )}

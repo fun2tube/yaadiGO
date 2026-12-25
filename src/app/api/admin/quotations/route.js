@@ -20,6 +20,24 @@ import { QUOTE_LINE_KIND_VALUES } from "@/lib/crm/schema";
 
 export const dynamic = "force-dynamic";
 
+/** What went wrong, in words for the person typing. The field's own path meant nothing to them. */
+const FIELD_WORDS = {
+  unitPrice: "Check the price. It is too high or not a number.",
+  unitCost: "Check the cost. It is too high or not a number.",
+  quantity: "A line can be counted up to 60 times.",
+  label: "Every price line needs a short name.",
+  travellers: "A quotation can be for 1 to 60 people.",
+  durationDays: "A trip can be 1 to 60 days.",
+  taxPercent: "GST can be 0 to 40%.",
+  discount: "Check the discount.",
+  title: "The title is too long.",
+  summary: "The words at the top are too long.",
+  terms: "The terms are too long.",
+};
+const plainly = (issue) =>
+  FIELD_WORDS[issue?.path.findLast((p) => typeof p === "string")] ??
+  (issue?.path.length ? `${issue.path.join(".")}: ${issue.message}` : "That update didn't look right.");
+
 const LineSchema = z.object({
   kind: z.enum(QUOTE_LINE_KIND_VALUES).optional(),
   label: z.string().min(1).max(160),
@@ -145,7 +163,7 @@ export async function POST(request) {
   if (!parsed.success) {
     const first = parsed.error.issues[0];
     return Response.json(
-      { message: first ? `${first.path.join(".")}: ${first.message}` : "Invalid quotation." },
+      { message: plainly(first) },
       { status: 400 }
     );
   }
@@ -177,7 +195,7 @@ export async function PATCH(request) {
   if (!parsed.success) {
     const first = parsed.error.issues[0];
     return Response.json(
-      { message: first?.path.length ? `${first.path.join(".")}: ${first.message}` : "That update didn't look right." },
+      { message: plainly(first) },
       { status: 400 }
     );
   }

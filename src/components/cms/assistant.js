@@ -31,7 +31,7 @@ const newQuote = (leadId) => `/admin/quotations/new?lead=${encodeURIComponent(le
 const CORNER = "fixed right-4 z-40 lg:right-6";
 const LOW = "bottom-[calc(env(safe-area-inset-bottom)+84px)] lg:bottom-6";
 // The quotation builder and the trip editor keep their own bar there, with Save in it.
-const ABOVE_BAR = "bottom-[calc(env(safe-area-inset-bottom)+166px)] lg:bottom-24";
+const ABOVE_BAR = "bottom-[calc(env(safe-area-inset-bottom)+194px)] lg:bottom-28";
 
 /** The cards: where each is saved, and what it says. */
 const CARDS = {

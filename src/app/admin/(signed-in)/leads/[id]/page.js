@@ -40,7 +40,7 @@ import { getLeadSettings } from "@/lib/marketplace/lead-settings";
 import { parseAsk } from "@/lib/site/trip-chat";
 import VerifyLead from "@/components/cms/verify-lead";
 import LeadJourney from "@/components/cms/lead-journey";
-import { WhatsAppIcon, ChevronIcon, SparkleIcon } from "@/components/icons";
+import { WhatsAppIcon } from "@/components/icons";
 
 export const metadata = { title: "Lead" };
 export const dynamic = "force-dynamic";
@@ -178,6 +178,32 @@ export default async function LeadPage({ params }) {
         )}
       </div>
 
+      {/* The usual next step, one button. It used to sit under the whole
+          brief, as two buttons that did nearly the same. */}
+      {seesMoney && (quotations.length > 0 || userCan(user, "quotations.write")) && (
+        <section className="mt-4 rounded-2xl border border-paper-line bg-card p-4" aria-label="Quotations">
+          {quotations.length > 0 && (
+            <>
+              <h2 className="mb-2 text-[14px] font-bold text-paper-text">Quotations</h2>
+              <QuoteVersions quotations={quotations} />
+            </>
+          )}
+          {userCan(user, "quotations.write") && (unsent || quotations.length === 0) && (
+            <Link
+              href={unsent ? `/admin/quotations/${unsent.id}` : `/admin/quotations/new?lead=${lead.id}`}
+              className={`flex h-12 items-center justify-center rounded-xl bg-accent px-4 text-[15px] font-bold text-white ${quotations.length > 0 ? "mt-3" : ""}`}
+            >
+              {unsent ? `Finish v${unsent.version} and send it` : "Make a quotation"}
+            </Link>
+          )}
+          {userCan(user, "quotations.write") && !unsent && quotations.length > 0 && (
+            <Link href={`/admin/quotations/new?lead=${lead.id}`} className="mt-2 inline-flex min-h-10 items-center text-[13.5px] font-bold text-accent-deep">
+              + Start a new one
+            </Link>
+          )}
+        </section>
+      )}
+
       {canWrite && (
         <div className="mt-4">
           <LeadActions lead={lead} staff={staff} currentUserId={user.id} />
@@ -189,13 +215,20 @@ export default async function LeadPage({ params }) {
           decides the stage — and it is what the quotation below is built
           from. */}
       {canWrite && (
-        <div className="mt-5">
-          <TripBrief lead={lead} />
-        </div>
+        <details className="group mt-3 rounded-2xl border border-paper-line bg-card px-4">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-[14px] font-bold text-paper-text">
+            Hotel, meals, rooms and budget <span aria-hidden="true" className="text-[18px] text-paper-text-faint group-open:rotate-45">+</span>
+          </summary>
+          <div className="pb-4 [&>section]:border-0 [&>section]:bg-transparent [&>section]:p-0"><TripBrief lead={lead} /></div>
+        </details>
       )}
 
       {/* Checked before it can be sold: WhatsApp or call, who, when. */}
-      <div className="mt-5">
+      <details className="group mt-3 rounded-2xl border border-paper-line bg-card px-4">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-[14px] font-bold text-paper-text">
+            Is this enquiry real? <span aria-hidden="true" className="text-[18px] text-paper-text-faint group-open:rotate-45">+</span>
+          </summary>
+          <div className="pb-4 [&>section]:border-0 [&>section]:bg-transparent [&>section]:p-0">
         <VerifyLead
           leadId={id}
           verification={lead.verification ?? null}
@@ -205,7 +238,8 @@ export default async function LeadPage({ params }) {
           outcomes={VERIFY_OUTCOMES}
           canWrite={canWrite}
         />
-      </div>
+          </div>
+        </details>
 
       {lead.visitId && (
         <div className="mt-3">
@@ -261,48 +295,6 @@ export default async function LeadPage({ params }) {
         </section>
       )}
 
-      {/* Quotations */}
-      {seesMoney && <section className="mt-6">
-        <div className="flex items-center justify-between">
-          <h2 className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-paper-text-faint">
-            Quotations
-          </h2>
-          {userCan(user, "quotations.write") && !unsent && (
-            <div className="flex items-center gap-3">
-              {/* One tap: straight into a drafting quotation, built from the
-                  brief above and from the itinerary the customer saw. The
-                  empty form is one click away for anyone who would rather
-                  write it themselves. */}
-              <Link
-                href={`/admin/quotations/new?lead=${lead.id}`}
-                className="px-1 py-2 text-[12.5px] font-bold text-accent-deep"
-              >
-                Write it myself
-              </Link>
-              <Link
-                href={`/admin/quotations/new?lead=${lead.id}&draft=1`}
-                className="flex min-h-9 items-center gap-1 rounded-full bg-accent px-3.5 text-[12.5px] font-bold text-white"
-              >
-                <SparkleIcon size={12} /> Draft quotation
-              </Link>
-            </div>
-          )}
-          {userCan(user, "quotations.write") && unsent && (
-            <Link href={`/admin/quotations/${unsent.id}`} className="flex min-h-9 items-center rounded-full bg-accent px-3.5 text-[12.5px] font-bold text-white">
-              Finish v{unsent.version}
-            </Link>
-          )}
-        </div>
-        {quotations.length === 0 ? (
-          <p className="mt-2 rounded-xl border border-dashed border-paper-line-strong p-5 text-center text-[12.5px] text-paper-text-muted">
-            Nothing quoted yet.
-          </p>
-        ) : (
-          <div className="mt-2">
-            <QuoteVersions quotations={quotations} />
-          </div>
-        )}
-      </section>}
 
       {/* Taking money is done on the booking: send the salesperson there. */}
       {(canWrite || userCan(user, "bookings.write")) && (() => {
