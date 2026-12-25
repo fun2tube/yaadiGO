@@ -5,7 +5,7 @@ import { getQuotation, listQuotations } from "@/lib/crm/quotations";
 import { currentVersion, openDraft } from "@/lib/crm/quote-versions";
 import { bookingForQuotation, openBookingForLead } from "@/lib/crm/convert";
 import { getLead } from "@/lib/crm/leads";
-import { userCan, BOOKING_STAGES, QUOTE_STATUSES, TONE_CLASSES, money } from "@/lib/crm/schema";
+import { userCan, QUOTE_STATUSES, TONE_CLASSES, money } from "@/lib/crm/schema";
 import QuoteBuilder from "@/components/cms/quote-builder";
 import QuoteActions from "@/components/cms/quote-actions";
 import QuoteVersions from "@/components/cms/quote-versions";
@@ -36,7 +36,6 @@ export default async function QuotationPage({ params }) {
   const current = currentVersion(siblings);
   const draft = openDraft(siblings);
   const booking = userCan(user, "bookings.read") ? await bookingForQuotation(id) : null;
-  const stage = booking ? BOOKING_STAGES.find((x) => x.value === booking.status) ?? BOOKING_STAGES[0] : null;
   const meta = QUOTE_STATUSES.find((s) => s.value === quotation.status) ?? QUOTE_STATUSES[0];
 
   // A sent quotation is read-only. The price the customer approves has to be
@@ -64,7 +63,7 @@ export default async function QuotationPage({ params }) {
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <h1 className="font-display text-[24px] font-bold tracking-tight text-paper-text">
-            {quotation.title}
+            {shown ? `Quote for ${lead.name}` : quotation.title}
           </h1>
           <span
             className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-bold ${TONE_CLASSES[meta.tone]}`}
@@ -81,92 +80,77 @@ export default async function QuotationPage({ params }) {
           ) : (
             lead?.name ?? "—"
           )}{" "}
-          · {quotation.travellers} travellers · {money(quotation.total)}
+          · {shown ? lead.phone ?? lead.email : `${quotation.travellers} travellers · ${money(quotation.total)}`}
         </p>
-        {booking && (
-          <Link href={`/admin/bookings/${booking.id}`} className={`mt-2 inline-flex min-h-9 items-center rounded-lg px-3 text-[13px] font-bold ${TONE_CLASSES[stage.tone]}`}>
-            {booking.status === "cancelled" ? `Booking ${booking.reference} cancelled` : `Booked: ${booking.reference} · ${stage.label}`} →
-          </Link>
-        )}
       </header>
 
-      <QuoteActions
-        quotation={quotationFor(user, quotation)}
-        canWrite={userCan(user, "quotations.write")}
-        customer={{ name: lead?.name ?? "", phone: lead?.phone ?? "", email: lead?.email ?? "" }}
-        current={current ? { id: current.id, version: current.version } : null}
-        draft={draft && draft.id !== quotation.id ? { id: draft.id, version: draft.version } : null}
-        nextVersion={Math.max(...siblings.map((q) => q.version), quotation.version) + 1}
-        booking={
-          live
-            ? { reference: live.reference, total: live.total }
-            : quotation.status === "approved" && booking?.status === "completed"
-              ? { reference: booking.reference, total: booking.total, over: true }
-              : null
-        }
-      />
+      {shown ? (
+        <QuoteBuilder
+          lead={lead}
+          existing={{ ...shown.quotation, content: shown.content }}
+          suggested={trips.suggested}
+          had={current ? { version: current.version } : null}
+          layout={{ quotation, content: { ...defaultContent(quotation), overview: openingText(quotation), ...(quotation.content ?? {}) } }}
+          resell={canProposeTrip(user) ? { canPublish: userCan(user, "catalogue.write") } : null}
+        />
+      ) : (
+        <>
+          <QuoteActions
+            quotation={quotationFor(user, quotation)}
+            canWrite={userCan(user, "quotations.write")}
+            customer={{ name: lead?.name ?? "", phone: lead?.phone ?? "", email: lead?.email ?? "" }}
+            current={current ? { id: current.id, version: current.version } : null}
+            draft={draft && draft.id !== quotation.id ? { id: draft.id, version: draft.version } : null}
+            nextVersion={Math.max(...siblings.map((q) => q.version), quotation.version) + 1}
+            booking={
+              live
+                ? { id: userCan(user, "bookings.read") ? live.id : null, reference: live.reference, total: live.total }
+                : quotation.status === "approved" && booking
+                  ? { id: booking.id, reference: booking.reference, total: booking.total, over: booking.status === "completed", cancelled: booking.status === "cancelled" }
+                  : null
+            }
+          >
+            {userCan(user, "quotations.write") && (
+              <details className="group/layout">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center rounded-xl border border-paper-line-strong text-[13.5px] font-bold text-paper-text">
+                  Change photos and layout
+                </summary>
+                <div className="mt-2">
+                  <QuotePresentation quotation={quotation} initialContent={{ ...defaultContent(quotation), overview: openingText(quotation), ...(quotation.content ?? {}) }} />
+                </div>
+              </details>
+            )}
+            {canProposeTrip(user) && <QuoteToTrip quotationId={quotation.id} canPublish={userCan(user, "catalogue.write")} />}
+          </QuoteActions>
+
+          <section className="mt-3 max-w-2xl rounded-2xl border border-paper-line bg-card p-4" aria-label="Price">
+            {quotation.lines.map((line, i) => (
+              <p key={i} className="flex justify-between gap-4 py-0.5 text-[14px] text-paper-text">
+                <span className="min-w-0">
+                  {line.label}
+                  {line.perPerson ? <span className="text-paper-text-muted"> × {quotation.travellers}</span> : null}
+                </span>
+                <span className="shrink-0">{money(line.amount)}</span>
+              </p>
+            ))}
+            {quotation.discount > 0 && (
+              <p className="flex justify-between gap-4 py-0.5 text-[14px] text-paper-text-muted"><span>Discount</span><span>− {money(quotation.discount)}</span></p>
+            )}
+            <p className="flex justify-between gap-4 py-0.5 text-[14px] text-paper-text-muted"><span>GST {quotation.taxPercent}%</span><span>{money(quotation.tax)}</span></p>
+            <p className="mt-1.5 flex justify-between gap-4 border-t border-paper-line pt-2 text-[16px] font-bold text-paper-text"><span>Total</span><span>{money(quotation.total)}</span></p>
+          </section>
+        </>
+      )}
 
       {siblings.length > 1 && (
-        <section className="mt-4">
-          <h2 className="text-[13px] font-semibold text-paper-text-muted">All versions for {lead?.name ?? "this customer"}</h2>
-          <div className="mt-2">
+        <details className="group mt-3 max-w-2xl rounded-2xl border border-paper-line bg-card px-4">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-[14px] font-bold text-paper-text">
+            All {siblings.length} versions <span aria-hidden="true" className="text-[18px] text-paper-text-faint group-open:rotate-45">+</span>
+          </summary>
+          <div className="pb-4">
             <QuoteVersions quotations={siblings} currentId={quotation.id} />
           </div>
-        </section>
-      )}
-
-      {userCan(user, "quotations.write") && (
-        <details className="group mt-4">
-          <summary className="flex cursor-pointer list-none items-center justify-between rounded-2xl border border-paper-line bg-card px-4 py-3.5 text-[14px] font-bold text-paper-text">
-            Photos, hotels and layout <span aria-hidden="true" className="text-paper-text-faint group-open:rotate-45">+</span>
-          </summary>
-          <div className="mt-2">
-            <QuotePresentation
-              quotation={quotation}
-              initialContent={{ ...defaultContent(quotation), overview: openingText(quotation), ...(quotation.content ?? {}) }}
-              coverElsewhere={Boolean(shown)}
-            />
-          </div>
         </details>
-      )}
-
-      {editable && lead ? (
-        <div className="mt-5">
-          <QuoteBuilder lead={lead} existing={{ ...shown.quotation, content: shown.content }} suggested={trips.suggested} />
-        </div>
-      ) : (
-        <div className="mt-5 rounded-2xl border border-paper-line bg-card p-4">
-          <h2 className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-paper-text-faint">
-            Lines
-          </h2>
-          <div className="mt-2 flex flex-col gap-1.5">
-            {quotation.lines.map((line, i) => (
-              <div key={i} className="flex justify-between gap-4 text-[13.5px]">
-                <span className="text-paper-text">
-                  {line.label}
-                  {line.perPerson ? (
-                    <span className="ml-1.5 font-mono text-[10px] text-paper-text-faint">
-                      per person
-                    </span>
-                  ) : null}
-                </span>
-                <span className="shrink-0 font-semibold text-paper-text">
-                  {money(line.amount)}
-                </span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-3 flex justify-between border-t border-paper-line pt-3">
-            <span className="font-bold text-paper-text">Total</span>
-            <span className="font-display text-[18px] font-bold text-accent-deep">
-              {money(quotation.total)}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {canProposeTrip(user) && (
-        <QuoteToTrip quotationId={quotation.id} canPublish={userCan(user, "catalogue.write")} />
       )}
     </>
   );

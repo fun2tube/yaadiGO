@@ -193,18 +193,40 @@ export function rankTrips(entries, text, { days = null } = {}) {
 }
 
 /**
+ * What a line has to say so that, with GST on top, `people` pay `price` each.
+ *
+ * GST is rounded to the rupee on the whole quotation, so the line is worked
+ * back from the whole total: ₹24,900 for two is ₹49,800, never ₹49,799. The
+ * line itself may then hold paise.
+ */
+export function beforeTax(price, taxPercent, people = 1) {
+  const heads = Math.max(1, Number(people) || 1);
+  const rate = (Number(taxPercent) || 0) / 100;
+  const total = Math.round((Number(price) || 0) * heads);
+  const tax = Math.round((total * rate) / (1 + rate));
+  const net = total - tax;
+  const gst = Math.round(net * rate);
+  if (gst === tax) return Math.round((net / heads) * 100) / 100;
+  // No whole-rupee amount makes this total: the tax tips over to the next
+  // rupee, or stops short of it. Go to the paisa where it turns.
+  return gst > tax
+    ? Math.floor(((tax + 0.5) / rate / heads) * 100 - 0.5) / 100
+    : Math.ceil(((tax - 0.5) / rate / heads) * 100) / 100;
+}
+
+/**
  * The website shows a per-person price with GST in it. A quotation adds GST
  * at the end, so the line carries the price without it and the total comes
  * back to what the customer saw.
  */
-export function websitePriceLine(trip, taxPercent = 5) {
+export function websitePriceLine(trip, taxPercent = 5, people = 1) {
   if (!trip?.price) return null;
   return {
     kind: "other",
     label: String(trip.title).slice(0, 160),
     detail: "",
     quantity: 1,
-    unitPrice: Math.round(trip.price / (1 + (Number(taxPercent) || 0) / 100)),
+    unitPrice: beforeTax(trip.price, taxPercent, people),
     perPerson: true,
     unitCost: 0,
     confidence: "estimate",

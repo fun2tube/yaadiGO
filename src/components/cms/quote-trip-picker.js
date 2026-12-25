@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { money } from "@/lib/crm/schema";
-import { AlertIcon } from "@/components/icons";
+import { getImage } from "@/lib/media";
 
 /**
  * Start a quotation from a trip on the website.
@@ -15,9 +15,8 @@ import { AlertIcon } from "@/components/icons";
 const field =
   "w-full rounded-lg border border-paper-line-strong bg-paper px-3 py-2 text-[13.5px] outline-none focus:border-accent";
 
-const listDays = (days) => (days.length === 1 ? `day ${days[0]}` : `days ${days.slice(0, -1).join(", ")} and ${days.at(-1)}`);
-
-export default function QuoteTripPicker({ place, days, suggested = [], applied, hasPlan, onPick, onUndo }) {
+export default function QuoteTripPicker({ place, days, suggested = [], applied, current, onPick, onUndo, onPlan }) {
+  const hasPlan = Boolean(current);
   const [opened, setOpen] = useState(false);
   // Nothing chosen yet, also after an undo: the list is simply there.
   const open = opened || (!applied && !hasPlan);
@@ -75,53 +74,50 @@ export default function QuoteTripPicker({ place, days, suggested = [], applied, 
     setQuery("");
   }
 
-  return (
-    <section className="rounded-2xl border border-paper-line bg-card p-4" aria-label="Start from a trip on the website">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-[14px] font-bold text-paper-text">
-            {applied ? `From the website: ${applied.title}` : "Start from a trip on the website"}
-          </h2>
-          <p className="mt-1 text-[12.5px] leading-relaxed text-paper-text-muted">
-            {applied
-              ? "Change anything below. It changes this quotation only, never the trip on the website."
-              : "Its day plan, photos and what is included come in by themselves."}
-          </p>
-        </div>
-        {(applied || hasPlan) && (
-          <button type="button" onClick={() => setOpen(!open)} className="shrink-0 text-[12.5px] font-bold text-accent-deep">
-            {open ? "Close" : applied ? "Change trip" : "Choose"}
-          </button>
-        )}
-      </div>
+  const photo = current?.photo?.url || getImage(current?.photo?.id)?.src || null;
+  const missing = applied?.missing ?? [];
 
-      {applied?.missing?.length > 0 && (
-        <p className="mt-2.5 flex items-start gap-1.5 text-[12.5px] text-paper-text">
-          <AlertIcon size={13} className="mt-0.5 shrink-0 text-warn" />
-          {applied.days?.length
-            ? `The website has nothing written for ${listDays(applied.missing)}. Add ${applied.missing.length === 1 ? "it" : "them"} under Day by day before you send.`
-            : "The website has no day plan for this trip yet. Write the days under Day by day before you send."}
-        </p>
+  return (
+    <section className="rounded-2xl border border-paper-line bg-card p-4" aria-label="Trip">
+      {current || applied ? (
+        <div className="flex items-center gap-3">
+          {photo && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photo} alt="" className="h-16 w-20 shrink-0 rounded-xl bg-paper-dim object-cover" />
+          )}
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[15px] font-bold leading-snug text-paper-text">{current?.title ?? applied.title}</h2>
+            <p className="mt-0.5 flex flex-wrap gap-x-4 text-[13px] font-bold text-accent-deep">
+              <button type="button" onClick={onPlan} className="py-1">
+                {current ? `See the ${current.days === 1 ? "day" : `${current.days} days`}` : "Write the days"}
+              </button>
+              <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="py-1">
+                {open ? "Close the list" : "Change trip"}
+              </button>
+              {onUndo && (
+                <button type="button" onClick={onUndo} className="py-1">
+                  Undo
+                </button>
+              )}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <h2 className="text-[15px] font-bold text-paper-text">Which trip?</h2>
       )}
-      {applied?.priced && (
-        <p className="mt-2 text-[12.5px] text-paper-text-muted">
-          The price starts at the website&apos;s {money(applied.price)} per person, GST included. Check it before you send.
-        </p>
-      )}
-      {onUndo && (
-        <button type="button" onClick={onUndo} className="mt-2 text-[12.5px] font-bold text-accent-deep underline">
-          Undo, put back what was here
-        </button>
+
+      {missing.length > 0 && !applied.days?.length && !current && (
+        <p className="mt-2 text-[12.5px] text-paper-text">The website has no day plan for this trip yet.</p>
       )}
 
       {waiting && (
         <div className="mt-3 rounded-xl border border-warn/40 bg-warn/10 p-3" role="alert">
           <p className="text-[13px] font-semibold text-paper-text">
-            This quotation already has a day plan. Replace the days and photos with {waiting.title}?
+            Replace the day plan and photos here with {waiting.title}?
           </p>
           <div className="mt-2.5 flex flex-wrap gap-2">
             <button type="button" onClick={() => choose(waiting)} className="rounded-lg bg-accent px-3.5 py-2 text-[13px] font-bold text-white">
-              Replace them
+              Replace
             </button>
             <button type="button" onClick={() => setWaiting(null)} className="rounded-lg border border-paper-line-strong px-3.5 py-2 text-[13px] font-bold text-paper-text">
               Keep mine
@@ -136,7 +132,7 @@ export default function QuoteTripPicker({ place, days, suggested = [], applied, 
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search trips: Gulmarg, Spiti, Bali…"
+            placeholder="Search for a trip or place"
             aria-label="Search trips"
             className={field}
           />
@@ -168,11 +164,11 @@ export default function QuoteTripPicker({ place, days, suggested = [], applied, 
             </ul>
           ) : searching ? (
             <p className="mt-2.5 text-[12.5px] text-paper-text-muted">
-              {found?.q === query.trim() ? `No trip on the website goes to “${query.trim()}”. Write the days yourself, or use Draft with AI.` : "Searching…"}
+              {found?.q === query.trim() ? `No trip on the website goes to “${query.trim()}”. Fill in the price below, or let AI draft it under More.` : "Searching…"}
             </p>
           ) : (
             <p className="mt-2.5 text-[12.5px] text-paper-text-muted">
-              {place ? `No trip on the website matches “${place}”. Search for a place nearby, or write the days yourself.` : "Search for the place they want."}
+              {place ? `No trip on the website matches “${place}”. Search a place nearby, fill in the price below, or let AI draft it under More.` : "Search for the place they want, or just fill in the price below."}
             </p>
           )}
         </div>

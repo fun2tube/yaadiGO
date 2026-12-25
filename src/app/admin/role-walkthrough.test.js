@@ -172,7 +172,7 @@ describe("as a salesperson", () => {
     const html = await view("sales", () => import("./(signed-in)/leads/[id]/page.js"), {
       params: Promise.resolve({ id: "l1" }),
     });
-    for (const control of ["Draft quotation", "Save brief", "Trip brief"]) {
+    for (const control of ["Start a new one", "Save brief", "Trip brief"]) {
       expect(html, `missing control: ${control}`).toContain(control);
     }
   });
@@ -381,7 +381,7 @@ describe("the quotation register, reports and media (2026-10-14)", () => {
     const html = await view("sales", () => import("./(signed-in)/quotations/[id]/preview/page.js"), {
       params: Promise.resolve({ id: "q1" }),
     });
-    expect(html).toContain("Preview");
+    expect(html).toMatch(/What .* sees?/);
     expect(html).toContain("Spiti Valley");
   });
 

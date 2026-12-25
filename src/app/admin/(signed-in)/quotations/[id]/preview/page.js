@@ -5,6 +5,8 @@ import { getQuotation } from "@/lib/crm/quotations";
 import { customerContent, withTripDetails } from "@/lib/crm/quote-view";
 import { canSeeQuotation } from "@/lib/crm/scope";
 import { userCan } from "@/lib/crm/schema";
+import { getLead } from "@/lib/crm/leads";
+import QuoteSendButton from "@/components/cms/quote-send";
 import QuotationDocument from "@/components/quote/templates";
 
 export const metadata = { title: "Preview quotation" };
@@ -30,41 +32,34 @@ export default async function QuotationPreviewPage({ params }) {
   const shown = await withTripDetails(quotation, await customerContent(quotation));
   const content = shown.content;
   const draft = quotation.status === "draft";
+  const lead = await getLead(quotation.leadId);
+  const canSend = draft && Boolean(lead) && userCan(user, "quotations.write");
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <Link
-          href={`/admin/quotations/${quotation.id}`}
-          className="font-mono text-[11px] text-paper-text-faint hover:text-paper-text"
-        >
-          ← Back to the quotation
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-[17px] font-bold text-paper-text">What {lead?.name ?? "the customer"} {draft ? "will see" : "sees"}</h1>
+        <Link href={`/admin/quotations/${quotation.id}`} className="flex h-10 items-center rounded-xl border border-paper-line-strong px-4 text-[13.5px] font-bold text-paper-text">
+          ← {canSend ? "Back to change it" : "Back"}
         </Link>
-        {!draft && quotation.token && (
-          <a
-            href={`/q/${quotation.token}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-[12.5px] font-bold text-accent-deep"
-          >
-            Open the customer&apos;s own link ↗
-          </a>
-        )}
       </div>
-
-      <p
-        className={`mb-4 rounded-xl border px-4 py-2.5 text-[12.5px] font-semibold text-paper-text ${
-          draft ? "border-warn/40 bg-warn/10" : "border-paper-line bg-card"
-        }`}
-      >
-        {draft
-          ? "Preview — this is a draft. The customer cannot see it until you send it."
-          : `Preview — v${quotation.version}, ${quotation.status}. This is exactly what the customer's link shows, without the approve buttons.`}
-      </p>
+      {!draft && quotation.token && quotation.sentAt && (
+        <p className="mb-3 text-[13px]">
+          <a href={`/q/${quotation.token}`} target="_blank" rel="noopener noreferrer" className="font-bold text-accent-deep">
+            Open their own link ↗
+          </a>
+        </p>
+      )}
 
       <div className="rounded-2xl border border-paper-line bg-paper px-4 py-6 sm:px-8">
         <QuotationDocument quotation={shown.quotation} content={content} />
       </div>
+
+      {canSend && (
+        <div className="sticky bottom-[76px] z-10 mt-3 rounded-2xl border border-paper-line-strong bg-card/95 p-3 shadow-lg shadow-ink/10 backdrop-blur lg:bottom-4">
+          <QuoteSendButton id={quotation.id} customer={{ name: lead.name, phone: lead.phone ?? "" }} />
+        </div>
+      )}
     </>
   );
 }

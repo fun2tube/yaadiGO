@@ -15,7 +15,7 @@ import { addDayAfter, dayLabel, lastDay, moveDayUp, removeDay, uncovered } from 
 
 const field =
   "w-full rounded-lg border border-paper-line-strong bg-paper px-3 py-2 text-[13.5px] outline-none focus:border-accent";
-const label = "font-mono text-[9.5px] uppercase tracking-[0.1em] text-paper-text-faint";
+const label = "text-[12px] font-semibold text-paper-text-muted";
 const link = "text-[12.5px] font-bold text-accent-deep";
 const SLOTS = [["morning", "Morning"], ["afternoon", "Afternoon"], ["evening", "Evening"]];
 
@@ -76,10 +76,8 @@ export default function QuotePlan({ days, onDays, durationDays, cover, onCover, 
   const empty = planned ? uncovered(days.filter((d) => [d.title, d.summary, d.morning].some((t) => String(t ?? "").trim())), total) : [];
 
   return (
-    <section className="rounded-2xl border border-paper-line bg-card p-4" aria-label="Day by day and photos">
-      <h2 className="text-[14px] font-bold text-paper-text">Day by day and photos</h2>
-
-      <div className="mt-3">
+    <section aria-label="Day by day and photos">
+      <div>
         <p className={`${label} mb-1.5`}>Cover photo</p>
         <ImageField value={cover} onChange={onCover} near={near} label="Cover photo" />
       </div>
@@ -119,7 +117,7 @@ export default function QuotePlan({ days, onDays, durationDays, cover, onCover, 
           ))}
         </ol>
       ) : (
-        <p className="mt-3 text-[12.5px] text-paper-text-muted">No days yet. Start from a trip above, or write them here.</p>
+        <p className="mt-3 text-[12.5px] text-paper-text-muted">No days yet. Pick a trip above, or write them here.</p>
       )}
       <button
         type="button"
