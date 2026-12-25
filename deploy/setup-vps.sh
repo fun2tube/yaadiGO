@@ -930,15 +930,45 @@ live_pages_check() {
 # log. Only these three kinds of path, no visitor details.
 not_found_report() {
   log "Trip and guide pages answered with 404 (path, last day, times)"
-  timeout 90 docker logs nginx-proxy 2>/dev/null | grep -aE '^(www\.)?yaadigo\.com ' \
-    | grep -aoE '\[[0-9]{2}/[A-Za-z]{3}/[0-9]{4}[^]]*\] "(GET|HEAD) /(group-tours|customized-tours|blog)/[a-z0-9-]+[ ?][^"]*" 404' \
-    | sed -E 's/^\[([^:]*):.*"(GET|HEAD) ([^ ?]+).*/\3 \1/' \
-    | awk '{n[$1]++; d[$1]=$2} END {for (p in n) print p, d[p], n[p]}' | sort | head -60
-  echo "/customized-tours/mauritius-beaches in the log, by day and status:"
-  timeout 90 docker logs nginx-proxy 2>/dev/null | grep -aE '^(www\.)?yaadigo\.com ' | grep -a ' /customized-tours/mauritius-beaches[ ?]' \
-    | sed -E 's/.*\[([^:]*):.*" ([0-9]{3}) .*/\1 \2/' | sort | uniq -c | tail -40
-  echo "oldest line kept: $(timeout 60 docker logs nginx-proxy 2>/dev/null | grep -aoE -m1 '\[[0-9]{2}/[A-Za-z]{3}/[0-9]{4}' | tr -d '[')"
-  db_sql -At -c "select slug, status, created_at::date, published_at::date, updated_at::date from trips where slug = 'mauritius-beaches'" || true
+  local c dir; dir="$(mktemp -d)"
+  # Whichever web server sits in front keeps the log: nginx-proxy writes
+  # combined lines, Caddy JSON. Both become "day status path crawler".
+  for c in nginx-proxy rentals-caddy-1; do
+    timeout 90 docker logs "$c" > "$dir/raw" 2>&1 < /dev/null || true
+    sed -E 's/\x1b\[[0-9;]*m//g' "$dir/raw" | grep -aE 'yaadigo\.com' | grep -aE '/(group-tours|customized-tours|blog)/' > "$dir/$c" || true
+    echo "$c: $(wc -l < "$dir/raw") lines kept, $(wc -l < "$dir/$c") for trips and guides"
+  done
+  python3 - "$dir/nginx-proxy" "$dir/rentals-caddy-1" <<'PY' || true
+import collections, datetime, json, re, sys
+want = re.compile(r"^/(group-tours|customized-tours|blog)/[a-z0-9-]+$")
+rows = []
+for name in sys.argv[1:]:
+    for line in open(name, errors="replace"):
+        m = re.search(r'\[(\d\d/\w{3}/\d{4}):[^\]]*\] "(?:GET|HEAD) (\S+)[^"]*" (\d{3})', line)
+        if m:
+            day, uri, status = datetime.datetime.strptime(m[1], "%d/%b/%Y").date(), m[2], m[3]
+        else:
+            try:
+                d = json.loads(line[line.index("{"):])
+                day, uri, status = datetime.date.fromtimestamp(float(d["ts"])), d["request"]["uri"], str(d["status"])
+            except Exception:
+                continue
+        path = uri.split("?")[0]
+        if want.match(path):
+            rows.append((day, path, status, "Googlebot" in line or "Google-InspectionTool" in line))
+missing = collections.defaultdict(list)
+for day, path, status, bot in rows:
+    if status == "404":
+        missing[path].append((day, bot))
+for path, hits in sorted(missing.items())[:80]:
+    print(path, "last", max(d for d, _ in hits), "times", len(hits), "by Google", sum(b for _, b in hits))
+print("Google's own visits to /customized-tours/mauritius-beaches:")
+for (day, status), n in sorted(collections.Counter((d, s) for d, p, s, b in rows if b and p == "/customized-tours/mauritius-beaches").items()):
+    print(" ", day, status, "x", n)
+if rows:
+    print("log covers", min(r[0] for r in rows), "to", max(r[0] for r in rows))
+PY
+  rm -rf "$dir"
 }
 
 site_status() {
