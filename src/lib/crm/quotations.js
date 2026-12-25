@@ -8,7 +8,9 @@ import { QUOTE_LINE_KIND_VALUES, QUOTE_STATUS_VALUES } from "@/lib/crm/schema";
 import { emit } from "@/lib/crm/events";
 import { seatedTravellers } from "@/lib/crm/brief";
 import { LEADS, getLead } from "@/lib/crm/leads";
+import { PRACTICE_SOURCE } from "@/lib/crm/practice-shared";
 import { openingText, withTripDetails } from "@/lib/crm/quote-view";
+import { standardTerms, termsOn, withAdvance } from "@/lib/crm/quote-content";
 
 /**
  * Quotations.
@@ -182,7 +184,9 @@ export async function createQuotation({ leadId, draft, actor }) {
      * the hotel rows and the galleries by hand is the bulk of the work, and a
      * library entry that lost all of it would be worth very little.
      */
-    content: draft.content ?? null,
+    // What they pay now and when the rest is due is written down here, so a
+    // later change to the usual terms never changes a quotation already out.
+    content: { ...(draft.content ?? {}), ...standardTerms({ advance: draft.advance }) },
     currency: "INR",
     ...priced,
     // Sales owns the quote, which is what attributes the revenue later.
@@ -242,7 +246,18 @@ export async function updateDraft(id, patch, { actor } = {}) {
     terms: patch.terms ?? quotation.terms,
     itinerary: patch.itinerary ?? quotation.itinerary,
     validUntil: patch.validUntil ?? quotation.validUntil,
-    ...(patch.content ? { content: { ...(quotation.content ?? {}), ...patch.content } } : {}),
+    // `advance`: rupees the salesperson typed, or null for the usual half.
+    ...(patch.content || "advance" in patch
+      ? {
+          content: {
+            ...(quotation.content ?? {}),
+            ...(patch.content ?? {}),
+            ...("advance" in patch
+              ? { ...(quotation.content?.paymentSchedule ? {} : standardTerms()), paymentSchedule: withAdvance(quotation.content?.paymentSchedule ?? standardTerms().paymentSchedule, { amount: patch.advance }) }
+              : {}),
+          },
+        }
+      : {}),
     ...priced,
   });
 
@@ -257,27 +272,44 @@ export async function updateDraft(id, patch, { actor } = {}) {
  * quotation somebody already had.
  */
 async function asShown(quotation) {
+  // Written out too: a draft from before the terms were kept on each quotation.
+  const terms = quotation.content?.paymentSchedule ? {} : standardTerms();
   try {
     const shown = await withTripDetails(quotation, quotation.content ?? {});
     const overview = quotation.content?.overview || openingText(quotation);
     return {
       itinerary: shown.quotation.itinerary ?? null,
-      content: { ...shown.content, ...(overview ? { overview } : {}), planKept: true },
+      content: { ...shown.content, ...terms, ...(overview ? { overview } : {}), planKept: true },
     };
   } catch (error) {
     console.error(`[quotations] ${quotation.id} sent without keeping its trip details:`, error?.message ?? error);
-    return {};
+    return { content: { ...(quotation.content ?? {}), ...terms } };
   }
 }
 
 /** Send it. This is the point after which the numbers are frozen. */
-export async function sendQuotation(id, { actor } = {}) {
+export async function sendQuotation(id, { actor, email } = {}) {
   const quotation = await getRecord(QUOTATIONS, id);
   if (!quotation) return { error: "No such quotation." };
   if (quotation.status !== "draft") return { error: "Only a draft can be sent." };
   if (!(Number(quotation.total) > 0)) return { error: "Add a price before you send it. The total is ₹0." };
 
-  const lead = await getLead(quotation.leadId);
+  // The advance follows the price: one typed for a dearer plan can't be more than this one costs.
+  const fixed = quotation.content?.paymentSchedule?.[0]?.fixed;
+  if (fixed > quotation.total) return { error: "The advance is more than the price. Lower it before you send." };
+
+  let lead = await getLead(quotation.leadId);
+  // Their receipts, reminders and tickets go by email, so every customer has
+  // one on file before a quotation goes out (Pankaj, 25 Dec 2026). Training
+  // customers are made up and are never written to.
+  if (lead && !lead.email && lead.source !== PRACTICE_SOURCE) {
+    const address = String(email ?? "").trim().toLowerCase();
+    if (!address) return { error: "Add their email first. Receipts and tickets go there.", needsEmail: true };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(address)) return { error: "That email doesn't look right.", needsEmail: true };
+    lead = await updateRecord(LEADS, lead.id, { email: address });
+    const customer = lead.customerId ? await getRecord("customers", lead.customerId) : null;
+    if (customer && !customer.email) await updateRecord("customers", customer.id, { email: address });
+  }
   const sent = await updateRecord(QUOTATIONS, id, {
     ...(await asShown(quotation)),
     status: "sent",
@@ -468,6 +500,12 @@ export async function reviseQuotation(id, { actor, startDate } = {}) {
     coldFlaggedAt: null,
     validUntil: previous.validUntil && new Date(previous.validUntil) > new Date() ? previous.validUntil : null,
     startDate: startDate ?? previous.startDate ?? null,
+    // A customer who said yes keeps the terms they said yes to. For anybody
+    // else a new version is a new offer, on today's terms.
+    content: {
+      ...(previous.content ?? {}),
+      ...(siblings.some((q) => q.status === "approved") ? termsOn(previous.content) : previous.content?.policy ? {} : standardTerms()),
+    },
     revisionOf: previous.id,
     createdById: actor?.id ?? null,
     createdByName: actor?.name ?? null,

@@ -23,6 +23,13 @@ if (!registered) {
   register();
   // Agents' own systems (TechYaadi CRM) get each event about them, signed.
   on("*", queueAgentWebhook);
+  // An amount that changed must not stay payable on a customer's quotation.
+  for (const type of ["payment.received", "booking.cancelled", "booking.updated", "quotation.sent"]) {
+    on(type, async (event) => {
+      const { closeStaleLinks } = await import("@/lib/crm/quote-pay");
+      await closeStaleLinks({ bookingId: event.bookingId, leadId: event.leadId });
+    });
+  }
   registered = true;
 }
 

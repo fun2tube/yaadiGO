@@ -36,13 +36,14 @@ describe("site settings", () => {
   });
 
   it("builds a dial link from the shown phone", () => {
-    expect(contactFrom(base).phoneHref).toBe("+918810615788");
-    expect(contactFrom(base).phone2Href).toBe("+917373734778");
+    expect(contactFrom(base).phoneHref).toBe("+917373734778");
+    expect(contactFrom(base).phone2Href).toBe("+917373734779");
   });
 
   it("an old save still holding the first defaults gets the current office and number", () => {
     const merged = mergeSiteSettings({ business: { phone: "+91 73737 34778", street: "Kalkaji", locality: "New Delhi", region: "Delhi", postalCode: "", hours: "" } });
-    expect(merged.business.phone).toBe("+91 88106 15788");
+    expect(merged.business.phone).toBe("+91 73737 34778");
+    expect(merged.business.phone2).toBe("+91 73737 34779");
     expect(merged.business.street).toMatch(/Nehru Place/);
     expect(merged.business.postalCode).toBe("110019");
     expect(merged.business.hours).toBe("Mon-Sun 10:00-22:00");

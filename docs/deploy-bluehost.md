@@ -100,13 +100,25 @@ stage **schedule** for the nightly backup and weekly restore check.
 
 Sign in at `https://yaadigo.com/admin/login` to check.
 
-Undo: stage **rollback** unroutes the app; to fully return, point DNS back at
-72.60.202.179, where the old deploy is untouched.
+Undo the go-live itself: `bash /root/yaadigo-setup.sh unroute` on the server.
+It takes yaadigo.com OFFLINE (or back to "Coming Soon"); to fully return, point
+DNS back at 72.60.202.179, where the old deploy is untouched.
 
 ## Updating
 
 Merge to `main`, then Actions → Deploy to Bluehost → stage **app**. Once cut
 over, the new build goes live as soon as it starts (a few seconds of 502).
+
+## Going back a version
+
+Every deploy keeps the version it replaced. Stage **rollback** puts it back in
+a few seconds, without a build. The database and photos are not touched, so a
+release that changed the tables needs a look first. Running it again brings the
+newer version back. Then revert the release on GitHub, because the next
+**app** deploys `main` again.
+
+With no version kept, stage rollback says so and changes nothing: revert the
+release on GitHub and run stage **app**, which rebuilds it.
 
 ## Ports 80/443 already in use (cPanel VPS)
 

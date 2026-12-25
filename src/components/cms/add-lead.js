@@ -61,7 +61,7 @@ export default function AddLead({ sources }) {
     <form onSubmit={save} className="mt-3 grid grid-cols-2 gap-2 rounded-2xl border border-paper-line bg-card p-4 sm:grid-cols-3">
       <input className={field} placeholder="Name" value={form.name} onChange={set("name")} required minLength={2} />
       <input className={field} placeholder="Phone" inputMode="tel" value={form.phone} onChange={set("phone")} />
-      <input className={field} placeholder="Email" type="email" value={form.email} onChange={set("email")} />
+      <input className={field} placeholder="Email, for the quotation" type="email" value={form.email} onChange={set("email")} />
       <input className={field} placeholder="Where to" value={form.destination} onChange={set("destination")} />
       <input className={field} placeholder="When (e.g. June)" value={form.dates} onChange={set("dates")} />
       <input className={field} placeholder="People" inputMode="numeric" value={form.groupSize} onChange={set("groupSize")} />

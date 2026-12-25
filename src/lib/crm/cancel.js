@@ -41,21 +41,22 @@ const rupees = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
 // Two taps on a slow phone must not cancel, and tell everyone, twice.
 const cancelling = new Set();
 
-/** Group dates carry a policy; a custom trip's terms are on its quote. */
+/** Group dates carry a policy. A custom trip follows the one on its quotation; older ones only say it in words. */
 export async function cancelQuote(booking, { today = null } = {}) {
   // The day they asked is the day that counts, however long we take to answer.
   const asked = openCancelRequest(booking);
   today ??= todayInIndia(asked ? new Date(asked.requestedAt).getTime() : Date.now());
-  const [payments, tour] = await Promise.all([
+  const [payments, tour, quotation] = await Promise.all([
     paymentsFor(booking.id),
     booking.departureId && booking.tripSlug ? getTrip(booking.tripSlug, { includeUnpublished: true }) : null,
+    booking.quotationId && !booking.departureId ? getRecord("quotations", booking.quotationId) : null,
   ]);
   const departure = tour?.departures.find((d) => d.id === booking.departureId) ?? null;
   return {
     ...customerRefund({
       payments,
       charge: await gatewayCharge(payments),
-      policyId: departure ? policyFor(departure) : null,
+      policyId: departure ? policyFor(departure) : quotation?.content?.policy ?? null,
       start: departure?.start ?? booking.departureStart,
       today,
     }),

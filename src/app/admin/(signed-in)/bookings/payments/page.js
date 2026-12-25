@@ -4,11 +4,12 @@ import { currentUser } from "@/lib/cms/auth";
 import { listBookingsFor } from "@/lib/cms/bookings";
 import { listRecords } from "@/lib/cms/records";
 import { PAYMENTS } from "@/lib/crm/payments";
-import { PAYMENT_VIEWS, buildPaymentRegister, refundable } from "@/lib/crm/payment-register";
-import { PERIOD_OPTIONS, resolvePeriod } from "@/lib/crm/periods";
+import { PAYMENT_VIEWS, buildPaymentRegister, paymentPeriod, refundable } from "@/lib/crm/payment-register";
+import { istDateKey as day } from "@/lib/crm/periods";
 import { bookingScope, money, userCan } from "@/lib/crm/schema";
 import { refundOwed } from "@/lib/crm/cancel-shared";
 import BookingTabs from "@/components/cms/booking-tabs";
+import PaymentDates from "@/components/cms/payment-dates";
 import RefundButton from "@/components/cms/refund-button";
 
 export const metadata = { title: "Payments" };
@@ -33,7 +34,7 @@ export default async function PaymentsPage({ searchParams }) {
   if (!userCan(user, "bookings.read")) redirect("/admin");
   const raw = (await searchParams) ?? {};
   const params = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
-  const period = resolvePeriod(params.period ?? "30d", { from: params.from, to: params.to, fallback: "30d" });
+  const period = paymentPeriod(params);
   const view = PAYMENT_VIEWS.some((v) => v.key === params.view) ? params.view : "all";
   const [payments, bookings] = await Promise.all([listRecords(PAYMENTS), listBookingsFor(user)]);
   const { rows, totals } = buildPaymentRegister({ payments, bookings, period, view, query: params.q ?? "" });
@@ -72,7 +73,7 @@ export default async function PaymentsPage({ searchParams }) {
         <div>
           <h1 className="font-display text-[26px] font-bold tracking-tight text-paper-text">Bookings</h1>
           <p className="mt-1 text-[13.5px] leading-relaxed text-paper-text-muted">
-            Money in, refunds, failed payments and links sent. {bookingScope(user) === null ? "Whole desk." : "Your bookings."}
+            {bookingScope(user) === null ? "Money in and money back, for every booking." : "Money in and money back, for your bookings."}
           </p>
         </div>
       </header>
@@ -81,9 +82,9 @@ export default async function PaymentsPage({ searchParams }) {
 
       {toRefund.length > 0 && (
         <section className="mb-4 rounded-2xl border border-danger/40 bg-card p-4">
-          <h2 className="text-[15px] font-bold text-paper-text">Refunds to send</h2>
+          <h2 className="text-[15px] font-bold text-paper-text">Refunds to send ({toRefund.length})</h2>
           <ul className="mt-2 divide-y divide-paper-line">
-            {toRefund.map(({ booking: b, owed, online }) => (
+            {(params.refunds === "all" ? toRefund : toRefund.slice(0, 3)).map(({ booking: b, owed, online }) => (
               <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <div className="min-w-0">
                   <Link href={`/admin/bookings/${b.id}`} className="text-[14px] font-semibold text-paper-text hover:text-accent">{b.name || b.reference}</Link>
@@ -96,22 +97,25 @@ export default async function PaymentsPage({ searchParams }) {
               </li>
             ))}
           </ul>
+          {toRefund.length > 3 && params.refunds !== "all" && (
+            <Link href={query({ refunds: "all" })} className="mt-1 inline-flex min-h-10 items-center text-[13.5px] font-bold text-accent-deep">Show all {toRefund.length}, oldest first</Link>
+          )}
         </section>
       )}
 
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-        {PERIOD_OPTIONS.filter((p) => p.key !== "custom").map((p) => (
-          <Link key={p.key} href={query({ period: p.key, from: null, to: null })} className={chip(period.key === p.key)}>{p.label}</Link>
-        ))}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <form method="get" className="flex gap-2">
+          <input type="hidden" name="view" value={view} />
+          <input type="search" name="q" aria-label="Search" defaultValue={params.q ?? ""} placeholder="Name, phone or booking" className="h-11 min-w-0 flex-1 rounded-xl border border-paper-line-strong bg-card px-3 text-[13.5px] text-paper-text" />
+          <button type="submit" className="h-11 rounded-xl bg-ink px-4 text-[13px] font-bold text-ink-text">Find</button>
+        </form>
+        <PaymentDates key={period.key} period={period.key} view={view} q={params.q} from={params.from ?? (period.key === "any" ? "" : day(period.since))} to={params.to ?? (period.key === "any" ? "" : day(period.until.getTime() - 1))} />
       </div>
-      <form method="get" className="mt-2 grid grid-cols-2 gap-2 rounded-2xl border border-paper-line bg-card p-3 sm:grid-cols-[1fr_auto_auto_auto]">
-        <input type="hidden" name="view" value={view} />
-        <input type="hidden" name="period" value="custom" />
-        <input name="q" aria-label="Search" defaultValue={params.q ?? ""} placeholder="Name, phone, booking or payment id" className={`${field} col-span-2 sm:col-span-1`} />
-        <input type="date" name="from" aria-label="From" required defaultValue={params.from ?? new Date(period.since.getTime() + 330 * 60000).toISOString().slice(0, 10)} className={field} />
-        <input type="date" name="to" aria-label="To" required defaultValue={params.to ?? new Date(period.until.getTime() + 330 * 60000 - 1).toISOString().slice(0, 10)} className={field} />
-        <button type="submit" className="col-span-2 h-11 rounded-xl bg-ink px-4 text-[13px] font-bold text-ink-text sm:col-span-1">Show</button>
-      </form>
+      {params.q && (
+        <p className="mt-2 text-[12.5px] text-paper-text-muted">
+          Showing “{params.q}”, {period.label.toLowerCase()}. <Link href={query({ q: null })} className="font-bold text-accent-deep">Clear</Link>
+        </p>
+      )}
 
       <dl className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
         {cards.map(([label, value, sub]) => (
@@ -123,11 +127,6 @@ export default async function PaymentsPage({ searchParams }) {
         ))}
       </dl>
 
-      <div className="mt-3">
-        <a href={`/api/admin/payments/export${query({})}`} className="inline-block rounded-xl border border-paper-line-strong px-3.5 py-2.5 text-[12.5px] font-bold text-paper-text">
-          Download for Excel
-        </a>
-      </div>
       <div className="-mx-1 mt-4 flex gap-1.5 overflow-x-auto px-1 pb-1">
         {PAYMENT_VIEWS.map((v) => (
           <Link key={v.key} href={query({ view: v.key })} className={chip(view === v.key)}>{v.label}</Link>
@@ -164,6 +163,11 @@ export default async function PaymentsPage({ searchParams }) {
           })}
         </ul>
       )}
+      <div className="mt-3">
+        <a href={`/api/admin/payments/export${query({})}`} className="inline-block rounded-xl border border-paper-line-strong px-3.5 py-2.5 text-[12.5px] font-bold text-paper-text">
+          Download for Excel
+        </a>
+      </div>
       {rows.length > shown.length && (
         <p className="mt-2 text-[12.5px] text-paper-text-muted">Showing the newest {shown.length} of {rows.length}. The download has them all.</p>
       )}

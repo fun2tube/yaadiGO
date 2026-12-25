@@ -15,7 +15,8 @@ import {
   setPresentation,
 } from "@/lib/crm/quotations";
 import { setStage } from "@/lib/crm/leads";
-import { convertQuotationToBooking, openBookingForLead } from "@/lib/crm/convert";
+import { approveQuotation, setAdvance } from "@/lib/crm/quote-pay";
+import { openBookingForLead } from "@/lib/crm/convert";
 import { QUOTE_LINE_KIND_VALUES } from "@/lib/crm/schema";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +34,7 @@ const FIELD_WORDS = {
   title: "The title is too long.",
   summary: "The words at the top are too long.",
   terms: "The terms are too long.",
+  advance: "Check the advance. It has to be whole rupees.",
 };
 const plainly = (issue) =>
   FIELD_WORDS[issue?.path.findLast((p) => typeof p === "string")] ??
@@ -61,6 +63,8 @@ const DraftSchema = z.object({
   travellers: z.number().int().min(1).max(60).optional(),
   discount: z.number().min(0).optional(),
   taxPercent: z.number().min(0).max(40).optional(),
+  // What they pay first, in rupees. Null is the usual half.
+  advance: z.number().int().min(1).max(10000000).nullable().optional(),
   lines: z.array(LineSchema).min(1).max(40),
   // As long as a trip on the website may have, since they are copied from one.
   inclusions: z.array(z.string().max(400)).max(40).optional(),
@@ -185,7 +189,10 @@ export async function PATCH(request) {
   const parsed = z
     .object({
       id: z.string().min(1),
-      action: z.enum(["save", "send", "approve", "reject", "revise", "discard", "presentation"]),
+      action: z.enum(["save", "send", "approve", "reject", "revise", "discard", "presentation", "advance"]),
+      advance: z.number().int().min(1).max(10000000).nullable().optional(),
+      // For a customer we have no address for yet.
+      email: z.string().trim().max(160).optional(),
       draft: DraftSchema.optional(),
       content: z.record(z.string(), z.unknown()).optional(),
       note: z.string().max(1000).optional(),
@@ -200,7 +207,7 @@ export async function PATCH(request) {
     );
   }
 
-  const { id, action, draft, note, content } = parsed.data;
+  const { id, action, draft, note, content, advance, email } = parsed.data;
   if (!canSeeQuotation(user, await getQuotation(id))) return Response.json({ message: "No such quotation." }, { status: 404 });
 
   if (action === "presentation") {
@@ -243,8 +250,8 @@ export async function PATCH(request) {
       const kept = await updateDraft(id, draft, { actor: user });
       if (kept.error) return Response.json({ message: kept.error }, { status: 409 });
     }
-    const result = await sendQuotation(id, { actor: user });
-    if (result.error) return Response.json({ message: result.error }, { status: 409 });
+    const result = await sendQuotation(id, { actor: user, email });
+    if (result.error) return Response.json({ message: result.error, needsEmail: result.needsEmail ?? false }, { status: 409 });
 
     // Sending a quotation IS the lead moving to "quoted". Leaving the desk to
     // remember that separately is how a pipeline stops reflecting reality.
@@ -253,24 +260,20 @@ export async function PATCH(request) {
     return Response.json({ quotation: result.quotation });
   }
 
-  const result = await decide(id, action === "approve" ? "approved" : "rejected", {
-    actor: user,
-    note,
-  });
-  if (result.error) return Response.json({ message: result.error }, { status: 409 });
+  if (action === "advance") {
+    const result = await setAdvance(id, { amount: advance ?? null, actor: user });
+    if (result.error) return Response.json({ message: result.error }, { status: 409 });
+    return Response.json({ quotation: result.quotation, advance: result.advance });
+  }
 
   if (action === "approve") {
-    // An approved quotation with no booking behind it is a won lead that owes
-    // nothing and reaches nobody — the gap the reconciliation check caught.
-    const converted = await convertQuotationToBooking(id, { actor: user });
-    if (converted.error) {
-      return Response.json(
-        { quotation: result.quotation, warning: converted.error },
-        { status: 200 }
-      );
-    }
-    return Response.json({ quotation: result.quotation, booking: converted.booking });
+    const said = await approveQuotation(id, { actor: user, note });
+    if (said.error) return Response.json({ message: said.error }, { status: 409 });
+    return Response.json({ quotation: said.quotation, ...(said.booking ? { booking: said.booking } : { warning: said.warning }) });
   }
+
+  const result = await decide(id, "rejected", { actor: user, note });
+  if (result.error) return Response.json({ message: result.error }, { status: 409 });
 
   await moveLead(result.quotation.leadId, "negotiating", user);
   return Response.json({ quotation: result.quotation });

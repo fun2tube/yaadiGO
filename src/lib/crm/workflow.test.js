@@ -183,7 +183,7 @@ describe("approval → booking", () => {
   });
 
   it("refuses to book a quotation nobody approved", async () => {
-    const lead = await captureLead({ name: "X", phone: "9800000000", source: "website" });
+    const lead = await captureLead({ name: "X", email: "x@example.test", phone: "9800000000", source: "website" });
     const { quotation } = await createQuotation({ leadId: lead.id, draft: DRAFT, actor: SALES });
     const result = await convertQuotationToBooking(quotation.id, { actor: SALES });
     expect(result.error).toBeTruthy();
@@ -423,7 +423,7 @@ async function approvedQuotationFor(leadId, draft = DRAFT) {
 
 describe("one booking per lead (F1)", () => {
   it("approving a quote for a lead that requested seats updates that booking, not a second one", async () => {
-    const lead = await captureLead({ name: "Mehra", phone: "9811100000", source: "fixed-departure-booking" });
+    const lead = await captureLead({ name: "Mehra", email: "mehra@example.test", phone: "9811100000", source: "fixed-departure-booking" });
     const request = seatRequest(lead.id);
     const quotation = await approvedQuotationFor(lead.id);
 
@@ -452,7 +452,7 @@ describe("one booking per lead (F1)", () => {
   });
 
   it("a cancelled booking does not absorb a new approval", async () => {
-    const lead = await captureLead({ name: "Rao", phone: "9811100001", source: "website" });
+    const lead = await captureLead({ name: "Rao", email: "rao@example.test", phone: "9811100001", source: "website" });
     seatRequest(lead.id, { status: "cancelled" });
     const quotation = await approvedQuotationFor(lead.id);
     const result = await convertQuotationToBooking(quotation.id, { actor: SALES });
@@ -467,9 +467,9 @@ describe("approval is not confirmation (F8) and the advance has one rule (F7)", 
     expect(booking.status).toBe("requested");
   });
 
-  it("asks the advance the customer's page asks — 5,000 rupees a head by default", async () => {
+  it("asks the advance the customer's page asks: half, unless the salesperson set another", async () => {
     const { quotation, booking } = await walkToBooking();
-    expect(booking.advance).toBe(5000 * quotation.travellers);
+    expect(booking.advance).toBe(Math.round(quotation.total / 2));
     expect(booking.advance + booking.balance).toBe(booking.total);
   });
 
@@ -482,7 +482,7 @@ describe("approval is not confirmation (F8) and the advance has one rule (F7)", 
 
 describe("recording money against seats (F2)", () => {
   it("refuses a manual payment on an unconfirmed seat request — confirming takes the seats", async () => {
-    const lead = await captureLead({ name: "Bose", phone: "9811100002", source: "website" });
+    const lead = await captureLead({ name: "Bose", email: "bose@example.test", phone: "9811100002", source: "website" });
     const request = seatRequest(lead.id);
     const result = await recordPayment({ bookingId: request.id, amount: 15000, method: "UPI", actor: SALES });
     expect(result.error).toMatch(/Confirm this booking first/);
@@ -490,7 +490,7 @@ describe("recording money against seats (F2)", () => {
   });
 
   it("records a gateway payment anyway, without moving the booking into a seat-holding stage", async () => {
-    const lead = await captureLead({ name: "Iyer", phone: "9811100003", source: "website" });
+    const lead = await captureLead({ name: "Iyer", email: "iyer@example.test", phone: "9811100003", source: "website" });
     const request = seatRequest(lead.id);
     const result = await recordPayment({
       bookingId: request.id,
@@ -617,7 +617,7 @@ describe("credit notes", () => {
 
 describe("a quotation never moves seats on its own", () => {
   it("keeps the seat count of a confirmed seat request and tells the desk when the quote differs", async () => {
-    const lead = await captureLead({ name: "Nair", phone: "9811100004", source: "website" });
+    const lead = await captureLead({ name: "Nair", email: "nair@example.test", phone: "9811100004", source: "website" });
     const request = seatRequest(lead.id, { status: "confirmed", travellers: 2, seatsHeld: 2 });
     // DRAFT is for 3 travellers.
     const quotation = await approvedQuotationFor(lead.id);

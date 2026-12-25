@@ -251,6 +251,28 @@ export async function fetchPaymentLink(id) {
   return call(creds, `/payment_links/${encodeURIComponent(id)}`, { method: "GET" });
 }
 
+/**
+ * Switch off an unpaid payment link, so nobody can pay an old amount.
+ *
+ * Razorpay refuses when the link is already paid, cancelled or expired. That
+ * is not a failure to shrug at: `status` says which, and "paid" means there
+ * is money to write down.
+ */
+export async function cancelPaymentLink(id) {
+  const creds = await credentials();
+  if (!creds) return { error: "Razorpay is not set up." };
+  const blocked = liveKeyGuard(creds);
+  if (blocked) return { error: blocked };
+  const path = `/payment_links/${encodeURIComponent(id)}`;
+  try {
+    return { status: (await call(creds, `${path}/cancel`, { body: {} }))?.status ?? "cancelled" };
+  } catch (error) {
+    const status = (await call(creds, path, { method: "GET" }).catch(() => null))?.status;
+    if (["paid", "cancelled", "expired"].includes(status)) return { status };
+    return { error: String(error?.message ?? error).slice(0, 300) };
+  }
+}
+
 /** One payment as Razorpay has it, with `fee`: what they kept, GST included, in paise. Read only. */
 export async function fetchPayment(id) {
   const creds = await credentials();

@@ -9,7 +9,8 @@
 #   bash setup-vps.sh inspect    read-only: containers, routing, ports
 #   bash setup-vps.sh app        clone or update, env, database, migrate, build, start
 #   bash setup-vps.sh cutover    route yaadigo.com to the app, retire "Coming Soon"
-#   bash setup-vps.sh rollback   undo cutover: bring "Coming Soon" back
+#   bash setup-vps.sh rollback   put the version before the last deploy back, without a build
+#   bash setup-vps.sh unroute    undo cutover: TAKES yaadigo.com OFFLINE, "Coming Soon" comes back
 #   bash setup-vps.sh backup         dump the database and photos to /root/yaadigo-backups
 #   bash setup-vps.sh restore-check  restore the newest dump into a scratch database
 #   bash setup-vps.sh schedule       install the nightly backup, weekly check and hourly follow-ups (cron)
@@ -35,6 +36,9 @@ LETSENCRYPT_EMAIL="${LETSENCRYPT_EMAIL:-info@yaadigo.com}"
 # The "Coming Soon" container (/home/super-admin/yaadigo-frontend) on the
 # Hostinger box. Absent on a fresh server, where cutover simply skips it.
 OLD_CONTAINER="${OLD_CONTAINER:-yaadigo-frontend}"
+APP_IMAGE=yaadigo-os-app
+# Which commit is running; `.previous` beside it names the one kept for rollback.
+BUILD_FILE="${BUILD_FILE:-/root/yaadigo-build}"
 BACKUP_DIR=/root/yaadigo-backups
 KEEP_DAYS=14
 # Off-server copy (optional, off until set). A backup on the same disk as the
@@ -142,6 +146,8 @@ inspect() {
   docker version --format 'docker {{.Server.Version}}'; "${COMPOSE[@]}" version
   log "Containers"
   docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.Status}}'
+  echo "running: $(cat "$BUILD_FILE" 2>/dev/null || echo unknown)"
+  echo "kept for rollback: $(if [ -n "$(image_id "$APP_IMAGE:previous")" ]; then cat "$BUILD_FILE.previous" 2>/dev/null || echo yes; else echo nothing; fi)"
   log "Who serves yaadigo.com"
   for c in $(docker ps -aq); do
     docker inspect "$c" --format '{{.Name}} {{range .Config.Env}}{{println .}}{{end}}' | grep -i 'VIRTUAL_HOST=.*yaadigo' || true
@@ -159,6 +165,8 @@ inspect() {
   if [ "${RUN_ASSISTANTCHECK:-0}" = 1 ]; then assistant_check; fi
   if [ "${RUN_DISK:-0}" = 1 ]; then disk_report; fi
   quote_data_check
+  retired_number_check || true
+  backup_report || true
   pdf_check
   if [ -n "$DOCKER_CLEANUP_ONCE" ] && [ ! -e "/root/docker-cleanup-$DOCKER_CLEANUP_ONCE" ]; then
     docker_cleanup_once
@@ -570,7 +578,11 @@ app() {
   purge_leads_once
 
   log "Build"
+  # The build takes over the tag, and the image that had it would be gone. A
+  # second name keeps the running version for `rollback`.
+  docker image inspect "$APP_IMAGE:latest" >/dev/null 2>&1 && docker tag "$APP_IMAGE:latest" "$APP_IMAGE:replaced"
   compose build app
+  keep_previous
 
   log "Start"
   compose up -d app
@@ -618,7 +630,52 @@ cutover() {
   done
 }
 
+image_id() { docker image inspect --format '{{.Id}}' "$1" 2>/dev/null || true; }
+
+# After a build: what was running becomes :previous. A deploy that built the
+# same image again leaves the older one in place.
+keep_previous() {
+  local old new; old="$(image_id "$APP_IMAGE:replaced")"; new="$(image_id "$APP_IMAGE:latest")"
+  if [ -n "$old" ]; then
+    if [ "$old" != "$new" ]; then
+      docker tag "$APP_IMAGE:replaced" "$APP_IMAGE:previous"
+      if [ -s "$BUILD_FILE" ]; then cp "$BUILD_FILE" "$BUILD_FILE.previous"; else echo "the version before this one" > "$BUILD_FILE.previous"; fi
+    fi
+    docker rmi "$APP_IMAGE:replaced" >/dev/null 2>&1 || true
+  fi
+  git -C "$APP_DIR" log -1 --format='%h %s' > "$BUILD_FILE"
+  echo "Kept for rollback: $(cat "$BUILD_FILE.previous" 2>/dev/null || echo 'nothing yet')"
+}
+
+# The version before the last deploy, back in a few seconds. Only the app
+# changes: the database and photos stay as they are. Run it again to undo it.
 rollback() {
+  local now before; now="$(image_id "$APP_IMAGE:latest")"; before="$(image_id "$APP_IMAGE:previous")"
+  if [ -z "$before" ] || [ "$before" = "$now" ]; then
+    echo "No earlier version is kept on this server. Nothing was changed."
+    echo "Instead: revert the release on GitHub, then run stage app."
+    return 1
+  fi
+  log "Back to: $(cat "$BUILD_FILE.previous" 2>/dev/null || echo 'the previous version')"
+  docker tag "$APP_IMAGE:latest" "$APP_IMAGE:replaced"
+  docker tag "$APP_IMAGE:previous" "$APP_IMAGE:latest"
+  docker tag "$APP_IMAGE:replaced" "$APP_IMAGE:previous"
+  docker rmi "$APP_IMAGE:replaced" >/dev/null 2>&1 || true
+  if [ -e "$BUILD_FILE.previous" ]; then
+    mv "$BUILD_FILE.previous" "$BUILD_FILE.swap"
+    [ -e "$BUILD_FILE" ] && mv "$BUILD_FILE" "$BUILD_FILE.previous"
+    mv "$BUILD_FILE.swap" "$BUILD_FILE"
+  fi
+  compose up -d --no-build app
+  for _ in $(seq 1 30); do probe / >/dev/null 2>&1 && break; sleep 2; done
+  probe /
+  probe /admin/login
+  echo "The next stage app deploys main again, so revert the release on GitHub too."
+}
+
+# Takes the site off its address. Not a way back to an earlier version, and
+# not offered by the workflow: it was the "rollback" stage until Dec 25, 2026.
+unroute() {
   log "Back to $OLD_CONTAINER"
   rm -f "$APP_DIR/.env.routing"
   compose up -d app
@@ -923,7 +980,36 @@ live_pages_check() {
     printf '%s  %4s  %s %s\n' "$code" "$links" "$path" "$robots"
   done < "$dir/result"
   echo "pages: $n, needing a look: $bad"
+  echo "pages showing the retired private number: $(for x in contact llms.txt; do get "https://yaadigo.com/$x" -o "$dir/extra-$x.html"; done; grep -lE "$(retired_number)" "$dir"/*.html | wc -l)"
   rm -rf "$dir"
+}
+
+# A private mobile that was shown as YaadiGo's until Dec 2026. Written so that
+# the number itself is not in this public file; however it is spaced, this matches.
+retired_number() { echo ODgxMDYxNTc4OA== | base64 -d | sed 's/./&[ ().-]{0,2}/g'; }
+
+# Rows that still hold it, by table. Counts only. Staff logins may keep theirs.
+retired_number_check() {
+  log "Rows holding the retired private number (table count)"
+  local t c re; re="$(retired_number)"
+  for t in $(db_sql -At -c "select tablename from pg_tables where schemaname = 'public' order by 1" 2>/dev/null); do
+    c="$(db_sql -At -c "select count(*) from \"$t\" t where t::text ~ '$re'" 2>/dev/null || echo '?')"
+    [ "$c" = 0 ] || echo "$t $c"
+  done
+  db_sql -At -c "select 'in documents: ' || collection || ' ' || count(*) from documents d where d::text ~ '$re' group by collection" 2>/dev/null || true
+  echo "done"
+}
+
+# How many backups there are, how big, and whether old ones are being cleared.
+backup_report() {
+  log "Backups in $BACKUP_DIR (kept $KEEP_DAYS days)"
+  echo "files: $(find "$BACKUP_DIR" -type f | wc -l), total: $(du -sh "$BACKUP_DIR" 2>/dev/null | cut -f1)"
+  echo "database dumps: $(find "$BACKUP_DIR" -type f -name '*.dump*' | wc -l)"
+  echo "older than $KEEP_DAYS days: $(find "$BACKUP_DIR" -type f -mtime +"$KEEP_DAYS" | wc -l)"
+  echo "oldest: $(find "$BACKUP_DIR" -type f -printf '%TY-%Tm-%Td %f\n' | sort | head -1)"
+  echo "newest: $(find "$BACKUP_DIR" -type f -printf '%TY-%Tm-%Td %f\n' | sort | tail -1)"
+  find "$BACKUP_DIR" -type f -printf '%TY-%Tm-%Td\n' | sort | uniq -c
+  grep -rhs 'yaadigo.*backup\|setup-vps.sh backup' /etc/cron.d /var/spool/cron/crontabs 2>/dev/null | sed 's/^/schedule: /' || true
 }
 
 # Public trip and guide addresses that answered 404, from the web server's own
@@ -1154,11 +1240,12 @@ case "${1:-}" in
   app) app ;;
   cutover) cutover ;;
   rollback) rollback ;;
+  unroute) unroute ;;
   backup) backup ;;
   restore-check) restore_check ;;
   schedule) schedule ;;
   follow-ups) follow_ups ;;
   set-secrets) set_secrets ;;
   restore) restore "${2:-}" "${3:-}" ;;
-  *) echo "usage: bash $0 bootstrap|inspect|app|cutover|rollback|backup|restore-check|schedule|follow-ups|set-secrets|restore"; exit 1 ;;
+  *) echo "usage: bash $0 bootstrap|inspect|app|cutover|rollback|unroute|backup|restore-check|schedule|follow-ups|set-secrets|restore"; exit 1 ;;
 esac

@@ -78,7 +78,7 @@ export async function setUpPractice({ actor, now = Date.now() } = {}) {
     // Straight into the records, not captureLead: no customer record, no
     // alerts, no acknowledgement message. The number is our own WhatsApp line,
     // so a test call or WhatsApp reaches nobody else.
-    await createRecord("leads", { ...lead, phone: CONTACT.phone2, email: null, source: PRACTICE_SOURCE, ownerId: user.id, receivedAt: new Date(now).toISOString() });
+    await createRecord("leads", { ...lead, phone: CONTACT.phone, email: null, source: PRACTICE_SOURCE, ownerId: user.id, receivedAt: new Date(now).toISOString() });
   }
   return { user: publicUser(user), email: PRACTICE_EMAIL, password };
 }

@@ -6,6 +6,9 @@ import { customerContent, withTripDetails } from "@/lib/crm/quote-view";
 import { canSeeQuotation } from "@/lib/crm/scope";
 import { userCan } from "@/lib/crm/schema";
 import { getLead } from "@/lib/crm/leads";
+import { PRACTICE_SOURCE } from "@/lib/crm/practice-shared";
+import { payPanel } from "@/lib/crm/quote-pay";
+import QuoteDecision from "@/components/cms/quote-decision";
 import QuoteSendButton from "@/components/cms/quote-send";
 import QuotationDocument from "@/components/quote/templates";
 
@@ -32,6 +35,7 @@ export default async function QuotationPreviewPage({ params }) {
   const shown = await withTripDetails(quotation, await customerContent(quotation));
   const content = shown.content;
   const draft = quotation.status === "draft";
+  const panel = ["draft", "sent", "approved"].includes(quotation.status) ? await payPanel(draft ? { ...quotation, status: "sent" } : quotation, content) : null;
   const lead = await getLead(quotation.leadId);
   const canSend = draft && Boolean(lead) && userCan(user, "quotations.write");
 
@@ -52,12 +56,15 @@ export default async function QuotationPreviewPage({ params }) {
       )}
 
       <div className="rounded-2xl border border-paper-line bg-paper px-4 py-6 sm:px-8">
-        <QuotationDocument quotation={shown.quotation} content={content} />
+        <QuotationDocument quotation={shown.quotation} content={content}>
+          {/* Shown, not usable: only the customer's own link answers and pays. */}
+          {panel && <QuoteDecision token="" state={panel.state} preview />}
+        </QuotationDocument>
       </div>
 
       {canSend && (
         <div className="sticky bottom-[76px] z-10 mt-3 rounded-2xl border border-paper-line-strong bg-card/95 p-3 shadow-lg shadow-ink/10 backdrop-blur lg:bottom-4">
-          <QuoteSendButton id={quotation.id} customer={{ name: lead.name, phone: lead.phone ?? "" }} />
+          <QuoteSendButton id={quotation.id} customer={{ name: lead.name, phone: lead.phone ?? "", email: lead.email ?? "", practice: lead.source === PRACTICE_SOURCE }} />
         </div>
       )}
     </>

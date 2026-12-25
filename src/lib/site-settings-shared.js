@@ -219,17 +219,33 @@ export function cleanSiteSettings(input = {}) {
 // Values the code shipped with before 17 Dec 2026. A save that still holds one
 // of these was never a choice, so the current default wins over it.
 const OLD_BUSINESS_DEFAULTS = {
-  phone: ["+91 73737 34778"],
   street: ["Kalkaji"],
 };
+
+const last10 = (v) => String(v ?? "").replace(/\D/g, "").slice(-10);
+
+/**
+ * A private mobile that stood in for the main line until 25 Dec 2026. A save
+ * in admin may still hold it, so it is skipped when read, whatever way it is
+ * written. Kept as a fingerprint: the number itself stays out of the code.
+ */
+export function isRetiredNumber(value) {
+  let h = 2166136261;
+  for (const c of last10(value)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return h >>> 0 === RETIRED;
+}
+const RETIRED = 799188725;
 
 function mergeBusiness(d, saved = {}) {
   const out = { ...d };
   for (const [k, v] of Object.entries(saved ?? {})) {
     if (v === "" || v == null) continue;
     if (OLD_BUSINESS_DEFAULTS[k]?.includes(v)) continue;
+    if (/^(phone2?|whatsapp)$/.test(k) && isRetiredNumber(v)) continue;
     out[k] = v;
   }
+  // The second line used to be today's first one.
+  if (last10(out.phone2) === last10(out.phone)) out.phone2 = [d.phone2, d.phone].find((n) => last10(n) !== last10(out.phone)) ?? "";
   // An old save that kept the Kalkaji street also kept its blank PIN.
   if (out.street === d.street) {
     out.locality = d.locality;

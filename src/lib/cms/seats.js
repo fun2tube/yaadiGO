@@ -253,7 +253,17 @@ export async function convertHold(id, { makeBooking }) {
     });
     return { value: booking };
   });
-  return result.ok ? { booking: result.value } : { error: result.message };
+  if (!result.ok) return { error: result.message };
+  await offTheWaitlist(hold);
+  return { booking: result.value };
+}
+
+/** Whoever was waiting for these seats has them now, by phone number. */
+async function offTheWaitlist(hold) {
+  const digits = (v) => String(v ?? "").replace(/\D/g, "").slice(-10);
+  if (digits(hold.phone).length < 10) return;
+  const theirs = (await listWaitlist(hold)).filter((w) => ["waiting", "offered"].includes(w.status) && digits(w.phone) === digits(hold.phone));
+  for (const w of theirs) await setWaitlistStatus(w.id, "booked", { actor: { name: hold.heldByName } });
 }
 
 // ---------------------------------------------------------------------------

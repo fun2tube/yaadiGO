@@ -1,8 +1,9 @@
 import { z } from "zod";
 import "@/lib/crm";
 import { decide, getByToken } from "@/lib/crm/quotations";
+import { approveQuotation } from "@/lib/crm/quote-pay";
 import { setStage } from "@/lib/crm/leads";
-import { convertQuotationToBooking, openBookingForLead } from "@/lib/crm/convert";
+import { openBookingForLead } from "@/lib/crm/convert";
 
 export const dynamic = "force-dynamic";
 
@@ -45,29 +46,19 @@ export async function POST(request, { params }) {
     );
   }
 
-  const result = await decide(quotation.id, parsed.data.decision, {
-    note: parsed.data.note,
-    // No actor: the customer is not a staff member, and attributing this to
-    // whoever sent it would put a decision in a salesperson's audit trail that
-    // they did not make.
-  });
-
-  if (result.error) return Response.json({ message: result.error }, { status: 409 });
-
+  // No actor on either: the customer is not a staff member, and attributing
+  // this to whoever sent it would put a decision in a salesperson's audit
+  // trail that they did not make.
   if (parsed.data.decision === "approved") {
     // Most approvals happen HERE, on the customer's phone — not in the admin.
-    // Converting only on the staff path would leave the common case with a won
-    // lead and no booking behind it.
-    const converted = await convertQuotationToBooking(quotation.id);
-    if (converted.error) {
-      console.error("[quote] approved but no booking was created:", converted.error);
-    }
-    return Response.json({
-      ok: true,
-      status: result.quotation.status,
-      reference: converted.booking?.reference ?? null,
-    });
+    // It makes the booking too, once, however often it is tapped.
+    const said = await approveQuotation(quotation.id, { note: parsed.data.note });
+    if (said.error) return Response.json({ message: said.error }, { status: 409 });
+    return Response.json({ ok: true, status: said.quotation.status, reference: said.booking?.reference ?? null });
   }
+
+  const result = await decide(quotation.id, "rejected", { note: parsed.data.note });
+  if (result.error) return Response.json({ message: result.error }, { status: 409 });
 
   // Declined is not dead: it goes back to the desk to rework, which is what
   // "negotiating" means.

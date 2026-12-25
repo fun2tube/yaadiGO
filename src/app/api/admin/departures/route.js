@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import { BOOKINGS, createBookingRequest } from "@/lib/cms/bookings";
+import { getLead } from "@/lib/crm/leads";
 import { updateRecord } from "@/lib/cms/records";
 import {
   WAITLIST_STATUSES,
@@ -85,6 +86,9 @@ export async function POST(request) {
             departureId: hold.departureId,
             travellers: hold.seats,
             leadId: hold.leadId,
+            // Without an owner it was nobody's: the salesperson who held the
+            // seats could not find the booking they had just made.
+            salesOwnerId: (hold.leadId && (await getLead(hold.leadId))?.ownerId) || hold.heldById || actor.id,
             contact: { name: hold.name, phone: hold.phone },
             fromHold: true,
           });

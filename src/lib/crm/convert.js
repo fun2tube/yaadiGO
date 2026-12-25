@@ -6,8 +6,9 @@ import { BOOKINGS } from "@/lib/cms/bookings";
 import { QUOTATIONS, getQuotation } from "@/lib/crm/quotations";
 import { getLead, markConverted } from "@/lib/crm/leads";
 import { emit } from "@/lib/crm/events";
-import { advanceFromSchedule } from "@/lib/crm/quote-content";
+import { advanceFromSchedule, defaultContent } from "@/lib/crm/quote-content";
 import { bookingHoldsSeats } from "@/lib/crm/schema";
+import { SITE_URL } from "@/lib/site";
 
 /**
  * Approved quotation → booking.
@@ -43,7 +44,7 @@ function reference() {
 export function advanceForQuotation(quotation) {
   return advanceFromSchedule(
     quotation.total ?? 0,
-    quotation.content?.paymentSchedule ?? undefined,
+    quotation.content?.paymentSchedule ?? defaultContent(quotation).paymentSchedule,
     quotation.travellers
   );
 }
@@ -171,7 +172,10 @@ export async function convertQuotationToBooking(quotationId, { actor } = {}) {
     const status =
       collected > 0 && ["confirmed", "part-paid", "paid"].includes(live.status)
         ? collected >= total ? "paid" : "part-paid"
-        : live.status;
+        : // They had paid something, and it covers what this version asks for first.
+          live.status === "requested" && !live.departureId && collected > 0 && collected >= terms.advance
+          ? collected >= total ? "paid" : "part-paid"
+          : live.status;
     if (collected > total) {
       notes.push({
         body: `₹${collected.toLocaleString("en-IN")} is already paid, which is ₹${(collected - total).toLocaleString(
@@ -285,9 +289,10 @@ export async function convertQuotationToBooking(quotationId, { actor } = {}) {
       customerPhone: booking.phone,
       reference: booking.reference,
       summary: `${booking.tripTitle} · ${booking.travellers} travellers`,
-      customerMessage: `Your booking ${booking.reference} is registered. A travel expert will call to confirm dates and arrange the ₹${booking.advance.toLocaleString(
+      url: `${SITE_URL}/q/${quotation.token}`,
+      customerMessage: `Your booking ${booking.reference} is registered. It is confirmed once the ₹${booking.advance.toLocaleString(
         "en-IN"
-      )} advance.`,
+      )} advance reaches us. You can pay it on your quotation page: ${SITE_URL}/q/${quotation.token}`,
     },
     {
       leadId: booking.leadId,

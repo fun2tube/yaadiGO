@@ -14,8 +14,9 @@ export const DEPARTURE_STATUS = {
 };
 
 const FILTERS = [
-  { key: "upcoming", label: "Upcoming & running" },
+  { key: "people", label: "With people" },
   { key: "attention", label: "Needs attention" },
+  { key: "upcoming", label: "All upcoming" },
   { key: "past", label: "Past & cancelled" },
 ];
 
@@ -28,13 +29,15 @@ function attention(row) {
   return reasons;
 }
 
+/** Someone is booked, held or waiting. Most dates have nobody yet. */
+const hasPeople = (r) => r.booked > 0 || r.held > 0 || r.waiting > 0;
+
 const month = (iso) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
 const day = (iso) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 
 export default function DepartureBoard({ rows }) {
-  const [filter, setFilter] = useState("upcoming");
   const [query, setQuery] = useState("");
 
   const needle = query.trim().toLowerCase();
@@ -44,13 +47,20 @@ export default function DepartureBoard({ rows }) {
   const todayIst = new Date(new Date().getTime() + 330 * 60000).toISOString().slice(0, 10);
   const done = (r) =>
     r.status === "completed" || r.status === "cancelled" || (Boolean(r.end) && r.end < todayIst);
+  // Opens on the dates with people on them. With none yet, on all of them.
+  const [picked, setFilter] = useState(null);
+  const filter = picked ?? (rows.some((r) => !done(r) && hasPeople(r)) ? "people" : "upcoming");
+  // A search looks past "With people", or an empty date would seem not to exist.
+  const show = needle && filter === "people" ? "upcoming" : filter;
   const visible = rows
-    .filter((r) => (filter === "past" ? done(r) : !done(r)))
-    .filter((r) => filter !== "attention" || attention(r).length > 0)
+    .filter((r) => (show === "past" ? done(r) : !done(r)))
+    .filter((r) => show !== "attention" || attention(r).length > 0)
+    .filter((r) => show !== "people" || hasPeople(r))
     .filter((r) => !needle || r.tripTitle.toLowerCase().includes(needle));
-  if (filter === "past") visible.reverse();
+  if (show === "past") visible.reverse();
 
   const counts = {
+    people: rows.filter((r) => !done(r) && hasPeople(r)).length,
     upcoming: rows.filter((r) => !done(r)).length,
     attention: rows.filter((r) => !done(r) && attention(r).length > 0).length,
     past: rows.filter(done).length,
@@ -76,13 +86,14 @@ export default function DepartureBoard({ rows }) {
           <button
             key={f.key}
             type="button"
+            aria-pressed={show === f.key}
             onClick={() => setFilter(f.key)}
-            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold ${
-              filter === f.key ? "border-ink bg-ink text-ink-text" : "border-paper-line-strong text-paper-text-muted"
+            className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold ${
+              show === f.key ? "border-ink bg-ink text-ink-text" : "border-paper-line-strong text-paper-text-muted"
             }`}
           >
             {f.label}
-            <span className={`rounded-full px-1.5 text-[10.5px] ${filter === f.key ? "bg-white/15" : "bg-paper-dim"} ${f.key === "attention" && counts.attention ? "text-warn" : ""}`}>
+            <span className={`rounded-full px-1.5 text-[10.5px] ${show === f.key ? "bg-white/15" : "bg-paper-dim"} ${f.key === "attention" && counts.attention ? "text-warn" : ""}`}>
               {counts[f.key]}
             </span>
           </button>
@@ -121,13 +132,15 @@ export default function DepartureBoard({ rows }) {
                     )}
                   </span>
                   <span className="mt-1 block text-[12.5px] text-paper-text-muted">
-                    {r.booked} booked · {r.held} held · <span className="font-semibold text-paper-text">{r.seatsLeft} left</span> of {r.capacity}
+                    <span className="font-semibold text-paper-text">{r.seatsLeft} left</span> of {r.capacity}
+                    {r.booked > 0 && ` · ${r.booked} booked`}
+                    {r.held > 0 && ` · ${r.held} held`}
                     {r.waiting > 0 && ` · ${r.waiting} waiting`}
                   </span>
-                  <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-paper-dim" aria-hidden="true">
+                  {filled > 0 && <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-paper-dim" aria-hidden="true">
                     <span className="block h-full rounded-full bg-accent" style={{ width: `${filled}%` }} />
-                  </span>
-                  {reasons.length > 0 && filter !== "past" && (
+                  </span>}
+                  {reasons.length > 0 && show !== "past" && (
                     <span className="mt-1.5 block text-[12px] font-semibold text-warn">{reasons.join(" · ")}</span>
                   )}
                 </span>
@@ -139,7 +152,7 @@ export default function DepartureBoard({ rows }) {
 
         {visible.length === 0 && (
           <p className="rounded-2xl border border-dashed border-paper-line-strong p-6 text-center text-[13px] text-paper-text-muted">
-            {filter === "attention"
+            {show === "attention"
               ? "Nothing needs attention right now."
               : rows.length === 0
                 ? "No departures yet. Add batches to a group trip from its Departures tab."

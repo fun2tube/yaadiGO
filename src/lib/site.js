@@ -25,14 +25,16 @@ export const CONTACT = {
   // admin.
   email: "info@yaadigo.in",
 
-  // One number for calls and WhatsApp. Three formats because three jobs:
-  // reading, dialling, and a wa.me deep link (digits only, country code, no +).
-  // 17 Dec 2026: 88106 15788 is the main line (same as the Google profile),
-  // 73737 34778 the second line and WhatsApp.
-  phone: "+91 88106 15788",
-  phoneHref: "+918810615788",
-  phone2: "+91 73737 34778",
-  phone2Href: "+917373734778",
+  // Three formats because three jobs: reading, dialling, and a wa.me deep
+  // link (digits only, country code, no +).
+  // The only two numbers YaadiGo shows, anywhere (Pankaj, 25 Dec 2026).
+  // 73737 34778 is the Meta-verified business number, so it comes first and
+  // is the WhatsApp one. Nobody's own mobile belongs on a page, a quotation
+  // or an email: src/lib/official-numbers.test.js checks.
+  phone: "+91 73737 34778",
+  phoneHref: "+917373734778",
+  phone2: "+91 73737 34779",
+  phone2Href: "+917373734779",
   whatsapp: "917373734778",
 };
 

@@ -16,6 +16,7 @@
  */
 
 import { packingFor, declarationText } from "@/lib/crm/quote-extras";
+import { policyById } from "@/lib/partners/offers-shared";
 
 export const TEMPLATES = [
   {
@@ -72,6 +73,62 @@ export const DEFAULT_PAYMENT_SCHEDULE = [
 ];
 
 /**
+ * What a new quotation asks for: half now, the rest when the website's
+ * Standard policy says the balance is due.
+ *
+ * Pankaj, 25 Dec 2026: "as per our policy like 50% payment advance", which the
+ * salesperson can change for one customer, and "yes use the standard policy".
+ * The terms are written onto each quotation when it is made (standardTerms). A
+ * sent quotation without its own is an older one and keeps the DEFAULT_ terms,
+ * because that is what its customer was told.
+ */
+const STANDARD = policyById("standard");
+export const ADVANCE_PERCENT = 50;
+export const NEW_PAYMENT_SCHEDULE = [
+  { label: "Advance to confirm your booking", percent: ADVANCE_PERCENT, when: "On acceptance" },
+  { label: "Balance", remainder: true, when: `${STANDARD.balanceDueDays} days before the trip starts`, daysBefore: STANDARD.balanceDueDays },
+];
+
+/** The same schedule with another advance: `{ amount }` in rupees or `{ percent }`. The other rows stay. */
+export function withAdvance(schedule, { amount = null, percent = null } = {}) {
+  const [first, ...rest] = schedule?.length ? schedule : DEFAULT_PAYMENT_SCHEDULE;
+  const row = { label: first.label ?? "Advance to confirm your booking", when: first.when ?? "On acceptance" };
+  return [{ ...row, ...(amount ? { fixed: Math.round(amount) } : { percent: percent ?? ADVANCE_PERCENT }) }, ...rest];
+}
+
+const DAYS_BEFORE = { "One month before departure": 30, "Seven days before departure": 7 };
+
+/** What is still to pay after `collected`, in order, with the day where we know it. */
+export function instalmentsAfter(rows, collected, startDate, today = new Date().toISOString().slice(0, 10)) {
+  const out = [];
+  let upTo = 0;
+  let from = collected;
+  for (const row of rows ?? []) {
+    upTo += row.amount;
+    if (upTo <= from) continue;
+    const days = row.daysBefore ?? DAYS_BEFORE[row.when];
+    const start = /^\d{4}-\d{2}-\d{2}/.test(String(startDate ?? "")) ? String(startDate).slice(0, 10) : null;
+    let date = null;
+    if (days && start) {
+      const d = new Date(`${start}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() - days);
+      date = d.toISOString().slice(0, 10);
+    }
+    out.push({ amount: upTo - from, when: row.when ?? "", date, overdue: Boolean(date && date < today) });
+    from = upTo;
+  }
+  return out;
+}
+
+/** "by 8 June 2027", "seven days before departure", or "before you travel" when that day has gone. */
+export function dueWords(next) {
+  if (!next) return "";
+  if (next.overdue) return "before you travel";
+  if (next.date) return `by ${new Date(`${next.date}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}`;
+  return next.when ? next.when.charAt(0).toLowerCase() + next.when.slice(1) : "before departure";
+}
+
+/**
  * The advance — the ONE rule for it.
  *
  * The first row of the schedule. The booking, the bookings board and the
@@ -100,6 +157,8 @@ export function paymentSchedule(total, schedule = DEFAULT_PAYMENT_SCHEDULE, trav
     ...row,
     amount: row.remainder
       ? 0
+      : row.fixed
+        ? Math.round(row.fixed)
       : row.amountPerPerson
         ? Math.round(row.amountPerPerson * heads)
         : Math.round((Number(total) || 0) * ((row.percent ?? 0) / 100)),
@@ -179,6 +238,51 @@ export const DEFAULT_CANCELLATION = [
   { window: "Flights", charge: "As per the airline's own policy" },
 ];
 
+const percent = (share) => `${Math.round(share * 100)}%`;
+
+/** The website's Standard policy (/refunds), row by row, read from the same place that page reads it. */
+export const STANDARD_CANCELLATION = [
+  ...STANDARD.refunds.map((step, i, all) => ({
+    window: i === 0 ? `${step.days} or more days before` : `${step.days} to ${all[i - 1].days - 1} days before`,
+    charge: `${percent(step.share)} of what you paid comes back`,
+  })),
+  { window: `Less than ${STANDARD.refunds.at(-1).days} days before`, charge: "No refund" },
+  { window: "The payment company's charge", charge: "Taken off the refund" },
+  { window: "Flights", charge: "As per the airline's own policy" },
+];
+
+export const NEW_HOW_TO_BOOK = [
+  "Approve this plan on your quotation page, or tell us what to change.",
+  "Pay the advance on the same page. Your booking is confirmed once we receive it.",
+  "We book your hotels and transport for your dates.",
+  "Vouchers, tickets and driver details reach you seven days before departure.",
+];
+
+/** The same ways to pay, without the 2.5% line: the links never added it (Pankaj, 25 Dec 2026). */
+export const NEW_PAYMENT_OPTIONS = DEFAULT_PAYMENT_OPTIONS.map((o) => (o.label === "Payment link" ? { ...o, lines: ["We send a secure link."] } : o));
+
+/** What every new quotation is made with. */
+export function standardTerms({ advance = null } = {}) {
+  return {
+    policy: "standard",
+    paymentSchedule: advance ? withAdvance(NEW_PAYMENT_SCHEDULE, { amount: advance }) : NEW_PAYMENT_SCHEDULE,
+    cancellation: STANDARD_CANCELLATION,
+    howToBook: NEW_HOW_TO_BOOK,
+    paymentOptions: NEW_PAYMENT_OPTIONS,
+  };
+}
+
+/** The terms on a quotation as its customer has them, written out in full. */
+export function termsOn(content = {}) {
+  return {
+    paymentSchedule: content?.paymentSchedule ?? DEFAULT_PAYMENT_SCHEDULE,
+    cancellation: content?.cancellation ?? DEFAULT_CANCELLATION,
+    howToBook: content?.howToBook ?? DEFAULT_HOW_TO_BOOK,
+    paymentOptions: content?.paymentOptions ?? DEFAULT_PAYMENT_OPTIONS,
+    ...(content?.policy ? { policy: content.policy } : {}),
+  };
+}
+
 export const DEFAULT_TERMS = [
   "Prices are subject to availability at the time of confirmation.",
   "Hotels named are indicative. If one is unavailable we substitute a property of the same or better standard and tell you before confirming.",
@@ -199,9 +303,11 @@ export function defaultOverview({ destination, durationDays, travellers }) {
     : "";
 }
 
-/** Seed a quotation's content block. */
+/** Seed a quotation's content block. One already sent keeps the terms it went out with. */
 export function defaultContent(quotation = {}) {
+  const terms = quotation.sentAt || (quotation.status && quotation.status !== "draft") ? termsOn() : standardTerms();
   return {
+    ...terms,
     template: "modern",
     heroImageId: null,
     overview: defaultOverview({
@@ -220,10 +326,6 @@ export function defaultContent(quotation = {}) {
     // it is rendered, so the customer has a name and a number rather than
     // "our support team".
     owner: null,
-    paymentSchedule: DEFAULT_PAYMENT_SCHEDULE,
-    paymentOptions: DEFAULT_PAYMENT_OPTIONS,
-    howToBook: DEFAULT_HOW_TO_BOOK,
-    cancellation: DEFAULT_CANCELLATION,
     // Brochure blocks. The packing list is chosen from the destination; the
     // galleries and map start empty because they need real photographs of
     // THIS trip, and a stock image of someone else is worse than none.

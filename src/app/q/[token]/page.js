@@ -2,8 +2,11 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getByToken, newerVersionOf } from "@/lib/crm/quotations";
 import { CONTACT } from "@/lib/site";
+import "@/lib/crm";
 import { customerContent, withTripDetails } from "@/lib/crm/quote-view";
+import { payPanel } from "@/lib/crm/quote-pay";
 import QuotationDocument from "@/components/quote/templates";
+import { money } from "@/lib/crm/schema";
 import QuoteDecision from "@/components/cms/quote-decision";
 import PdfDownloadButton from "@/components/pdf-download-button";
 
@@ -18,22 +21,29 @@ export const dynamic = "force-dynamic";
  */
 export const metadata = { robots: { index: false, follow: false } };
 
-export default async function CustomerQuotationPage({ params }) {
+export default async function CustomerQuotationPage({ params, searchParams }) {
   const { token } = await params;
+  const back = (await searchParams)?.paid === "1";
   const q = await getByToken(token);
   if (!q) notFound();
 
   // Content and the named owner — shared with the PDF (lib/crm/quote-view.js).
   const shown = await withTripDetails(q, await customerContent(q));
   const content = shown.content;
-  const decided = q.status === "approved" || q.status === "rejected";
+  const panel = ["sent", "approved"].includes(q.status) ? await payPanel(q, content, { look: back }) : null;
   // Customers keep the first message and open that link weeks later. An old
   // one says so and leads to the version that counts.
-  const newer = await newerVersionOf(q);
+  const newer = panel?.newer ?? (await newerVersionOf(q));
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-8 sm:px-8 sm:py-12 print:max-w-none print:px-0 print:py-0">
-      <div className="no-print mb-4 flex justify-end">
+      <div className="no-print mb-4 flex items-center justify-between gap-3">
+        {/* The plan is long. Somebody who has decided should not have to hunt for the button. */}
+        {panel && !panel.newer && panel.state.due > 0 ? (
+          <a href="#answer" className="flex min-h-11 items-center rounded-xl bg-accent px-4 text-[14px] font-bold text-white">
+            {q.status === "sent" ? "Approve or ask for changes" : panel.state.why || (back && panel.state.unsettled) ? "Your booking" : `Pay ${money(panel.state.suggest)}`}
+          </a>
+        ) : <span />}
         {/* A real file from the server, not the print dialog — see
             docs/design/pdf-downloads.md. */}
         <PdfDownloadButton
@@ -43,7 +53,7 @@ export default async function CustomerQuotationPage({ params }) {
         />
       </div>
 
-      {q.status === "superseded" && (
+      {(q.status === "superseded" || panel?.newer) && (
         <div className="no-print mb-5 rounded-2xl border border-accent/40 bg-accent/5 p-5">
           <p className="text-[15px] font-bold text-paper-text">This is an older version of your quotation.</p>
           {newer ? (
@@ -65,26 +75,13 @@ export default async function CustomerQuotationPage({ params }) {
       )}
 
       <QuotationDocument quotation={shown.quotation} content={content}>
-        {q.status === "sent" && <QuoteDecision token={token} total={q.total} />}
+        {/* The key starts the box again on the new figures once money arrives. */}
+        {panel && <QuoteDecision key={panel.state.collected} token={token} state={panel.state} checking={back && panel.state.unsettled} cameBack={back} />}
 
-        {decided && (
-          <div
-            className={`mt-7 rounded-2xl border p-5 ${
-              q.status === "approved"
-                ? "border-good/40 bg-good/10"
-                : "border-paper-line bg-paper-dim"
-            }`}
-          >
-            <p className="text-[14.5px] font-bold text-paper-text">
-              {q.status === "approved"
-                ? "You approved this quotation."
-                : "You asked us to rework this."}
-            </p>
-            <p className="mt-1 text-[13px] leading-relaxed text-paper-text-muted">
-              {q.status === "approved"
-                ? "A travel expert will call to confirm dates and take it from here."
-                : "We will be in touch with a revised version."}
-            </p>
+        {q.status === "rejected" && (
+          <div className="mt-7 rounded-2xl border border-paper-line bg-paper-dim p-5">
+            <p className="text-[15px] font-bold text-paper-text">You asked us to change this.</p>
+            <p className="mt-1 text-[14px] leading-relaxed text-paper-text-muted">We will send you a new version.</p>
           </div>
         )}
       </QuotationDocument>

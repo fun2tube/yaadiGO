@@ -60,7 +60,7 @@ describe("every template states the terms", () => {
         const html = render(template);
         // The ladder itself, not just a heading.
         expect(html).toMatch(/cancel/i);
-        expect(html).toContain("30 days before departure");
+        expect(html).toContain("30 or more days before");
       });
 
       it("states the payment schedule", () => {
