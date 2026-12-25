@@ -258,6 +258,9 @@ export const NEW_HOW_TO_BOOK = [
   "Vouchers, tickets and driver details reach you seven days before departure.",
 ];
 
+/** The same ways to pay, without the 2.5% line: the links never added it (Pankaj, 25 Dec 2026). */
+export const NEW_PAYMENT_OPTIONS = DEFAULT_PAYMENT_OPTIONS.map((o) => (o.label === "Payment link" ? { ...o, lines: ["We send a secure link."] } : o));
+
 /** What every new quotation is made with. */
 export function standardTerms({ advance = null } = {}) {
   return {
@@ -265,6 +268,7 @@ export function standardTerms({ advance = null } = {}) {
     paymentSchedule: advance ? withAdvance(NEW_PAYMENT_SCHEDULE, { amount: advance }) : NEW_PAYMENT_SCHEDULE,
     cancellation: STANDARD_CANCELLATION,
     howToBook: NEW_HOW_TO_BOOK,
+    paymentOptions: NEW_PAYMENT_OPTIONS,
   };
 }
 
@@ -274,6 +278,7 @@ export function termsOn(content = {}) {
     paymentSchedule: content?.paymentSchedule ?? DEFAULT_PAYMENT_SCHEDULE,
     cancellation: content?.cancellation ?? DEFAULT_CANCELLATION,
     howToBook: content?.howToBook ?? DEFAULT_HOW_TO_BOOK,
+    paymentOptions: content?.paymentOptions ?? DEFAULT_PAYMENT_OPTIONS,
     ...(content?.policy ? { policy: content.policy } : {}),
   };
 }
@@ -321,7 +326,6 @@ export function defaultContent(quotation = {}) {
     // it is rendered, so the customer has a name and a number rather than
     // "our support team".
     owner: null,
-    paymentOptions: DEFAULT_PAYMENT_OPTIONS,
     // Brochure blocks. The packing list is chosen from the destination; the
     // galleries and map start empty because they need real photographs of
     // THIS trip, and a stock image of someone else is worse than none.

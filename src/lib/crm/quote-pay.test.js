@@ -418,7 +418,9 @@ describe("quotations sent before", () => {
   it("keep the terms their customer saw", async () => {
     const { q } = await sent();
     const row = db.quotations.find((r) => r.id === q.id);
-    const { paymentSchedule, cancellation, howToBook, policy, ...content } = row.content;
+    const { paymentSchedule, cancellation, howToBook, policy, paymentOptions, ...content } = row.content;
+    expect(JSON.stringify(paymentOptions)).toContain("We send a secure link.");
+    expect(JSON.stringify(row)).not.toContain("2.5%");
     expect([paymentSchedule[0].percent, policy, howToBook.length]).toEqual([50, "standard", 4]);
     expect(cancellation[0]).toEqual({ window: "30 or more days before", charge: "90% of what you paid comes back" });
     row.content = content;
@@ -426,6 +428,7 @@ describe("quotations sent before", () => {
     const old = await customerContent(row);
     expect(old.cancellation.some((c) => c.charge === "Not refundable")).toBe(true);
     expect(await moneyOn(row)).toMatchObject({ advance: 10000, suggest: 10000 });
+    expect(JSON.stringify(old.paymentOptions)).toContain("2.5%");
     expect(old.owner.phone).toBe("+91 73737 34778");
     // Said yes to it: a new version keeps those terms. Not yet: it gets today's.
     const fresh = await quotes.reviseQuotation(q.id, { actor: PRIYA });
