@@ -28,5 +28,35 @@ export function quotationMessage({ name, title, total, travellers, link, version
     first ? `Hi ${first},` : "Hi,",
     `your ${version > 1 ? "updated YaadiGo quotation" : "YaadiGo quotation"} for ${title} is ready: ₹${amount}${travellers ? ` for ${travellers} travellers` : ""}.`,
     `See the day-by-day plan, photos and what's included here: ${link}`,
+    "You can approve it and pay the advance on the same page.",
+  ].join("\n");
+}
+
+const hi = (name) => {
+  const first = String(name ?? "").trim().split(/\s+/)[0];
+  return first ? `Hi ${first},` : "Hi,";
+};
+const rupees = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+
+/** Asking for money: always the quotation's own page, never a second link. */
+export function payRequestMessage({ name, title, link, amount, confirms, due }) {
+  return [
+    hi(name),
+    confirms ? `${rupees(amount)} confirms your booking for ${title}.` : `the balance for ${title} is ${rupees(amount)}${due ? `, due ${due}` : ""}.`,
+    `Pay by UPI, card or net banking on your quotation page: ${link}`,
+  ].join("\n");
+}
+
+/** What a customer without an email, or one who asks, gets after paying. */
+export function receiptMessage({ name, title, link, amount, on, reference, due, toConfirm, next }) {
+  return [
+    hi(name),
+    `we have received ${rupees(amount)} on ${on} for ${title}${reference ? ` (booking ${reference})` : ""}. Thank you.`,
+    toConfirm > 0
+      ? `${rupees(toConfirm)} more confirms your booking.`
+      : due > 0
+        ? `Your booking is confirmed. ${rupees(due)} is left${next ? `, ${next.words}` : ""}.`
+        : "Your trip is paid in full.",
+    `Your plan and payments: ${link}`,
   ].join("\n");
 }

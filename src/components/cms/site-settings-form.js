@@ -70,6 +70,7 @@ function Toggle({ label, checked, onChange }) {
 
 const BUSINESS = [
   ["phone", "Phone (shown)", "+91 73737 34778"],
+  ["phone2", "Second phone (shown)", "+91 73737 34779"],
   ["whatsapp", "WhatsApp (digits with 91)", "917373734778"],
   ["email", "Email", "info@yaadigo.in"],
   ["corporateEmail", "Corporate email", ""],

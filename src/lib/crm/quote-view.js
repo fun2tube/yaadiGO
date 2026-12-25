@@ -17,15 +17,15 @@ import { getImage } from "@/lib/media";
  *
  * The named human is resolved at render rather than stored, so it follows a
  * transfer: when a lead moves to another salesperson, the customer's copy
- * shows whoever is answerable NOW. Falls back to the company number if the
- * owner has no mobile recorded — never to nothing.
+ * shows whoever is answerable NOW, on the company's own number.
  */
 export async function customerContent(quotation) {
   const content = { ...defaultContent(quotation), ...(quotation.content ?? {}) };
   if (quotation.status === "draft" && !quotation.content?.overview) content.overview = openingText(quotation);
   const owner = quotation.ownerId ? await getUser(quotation.ownerId) : null;
   if (owner) {
-    content.owner = { name: owner.name, phone: owner.phone ?? CONTACT.phone ?? null };
+    // The desk's number, never the salesperson's own mobile (Pankaj, 25 Dec 2026).
+    content.owner = { name: owner.name, phone: CONTACT.phone ?? null };
   }
   return content;
 }

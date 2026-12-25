@@ -215,6 +215,10 @@ export default function QuoteStart({ sources, initial, customer = null, canAdd =
           )}
 
           <label className="col-span-2 flex flex-col gap-1">
+            <span className={label}>Email, for receipts and tickets</span>
+            <input className={field} type="email" autoComplete="off" value={form.email} onChange={set("email")} placeholder="Needed before you send the quotation" />
+          </label>
+          <label className="col-span-2 flex flex-col gap-1">
             <span className={label}>Where to</span>
             <input className={field} value={form.destination} onChange={set("destination")} placeholder="Kashmir, Spiti, Bali…" />
           </label>
@@ -238,10 +242,6 @@ export default function QuoteStart({ sources, initial, customer = null, canAdd =
             </summary>
             <div className="mt-1 flex flex-col gap-3">
               <div className="flex flex-wrap gap-1.5">{sources.slice(3).map(chip)}</div>
-              <label className="flex flex-col gap-1">
-                <span className={label}>Email</span>
-                <input className={field} type="email" autoComplete="off" value={form.email} onChange={set("email")} />
-              </label>
               <label className="flex flex-col gap-1">
                 <span className={label}>What they asked for</span>
                 <input className={field} value={form.message} onChange={set("message")} placeholder="4 star, breakfast, no flights" />

@@ -69,6 +69,7 @@ export default async function QuotationsPage({ searchParams }) {
     users,
     period,
     granularity,
+    bookings,
     filters: { status, ownerId, query: params.q ?? "" },
   });
 
@@ -314,7 +315,11 @@ export default async function QuotationsPage({ searchParams }) {
                           <span className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-bold ${TONE_CLASSES[meta.tone]}`}>{meta.label}</span>
                           {outcome(r) && <Link href={`/admin/bookings/${outcome(r).id}`} className={`mt-1 block w-fit rounded-md px-2 py-0.5 text-[11px] font-bold ${outcome(r).tone}`}>{outcome(r).text}</Link>}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold text-paper-text">{money(r.total)}</td>
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold text-paper-text">
+                          {money(r.total)}
+                          {r.paid > 0 && <span className="block text-[12px] text-good">{money(r.paid)} paid</span>}
+                          {r.paid > 0 && r.due > 0 && <span className="block text-[12px] text-warn">{money(r.due)} due</span>}
+                        </td>
                         {seesMargin && (
                           <td className="whitespace-nowrap px-3 py-2.5 text-right text-paper-text-muted">
                             {r.marginPercent !== null && r.marginPercent !== undefined ? `${r.marginPercent}%` : "—"}
@@ -350,6 +355,8 @@ export default async function QuotationsPage({ searchParams }) {
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       <span className="font-display text-[15px] font-bold text-paper-text">{money(r.total)}</span>
+                      {r.paid > 0 && <span className="text-[12px] font-semibold text-good">{r.due > 0 ? `${money(r.paid)} paid` : "All paid"}</span>}
+                      {r.paid > 0 && r.due > 0 && <span className="text-[12px] font-semibold text-warn">{money(r.due)} due</span>}
                       <ChevronIcon size={13} className="text-paper-text-faint" />
                     </div>
                   </Link>

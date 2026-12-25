@@ -5,6 +5,8 @@ import { BOOKINGS } from "@/lib/cms/bookings";
 import { PAYMENT_METHODS, bookingHoldsSeats } from "@/lib/crm/schema";
 import { syncLeadWithBookings } from "@/lib/crm/lead-sync";
 import { emit } from "@/lib/crm/events";
+import { defaultContent, dueWords, instalmentsAfter, paymentSchedule } from "@/lib/crm/quote-content";
+import { SITE_URL } from "@/lib/site";
 
 /**
  * Money in.
@@ -49,6 +51,9 @@ export async function recordPayment({
   actor,
   allowOverpayment = false,
   fromGateway = false,
+  // Paid on the quotation's page, where the customer chose the amount. Less
+  // than the advance is kept, but does not confirm the booking yet.
+  ownAmount = false,
   // The customer hears about it in another message, not a receipt too.
   quiet = false,
 }) {
@@ -116,8 +121,9 @@ export async function recordPayment({
 
   // Never walk a booking backwards past work operations has already started.
   const settled = total > 0 && collected >= total;
+  const short = ownAmount && signed > 0 && !settled && booking.status === "requested" && collected < (Number(booking.advance) || 0);
   const nextStage =
-    ["in-progress", "completed", "cancelled"].includes(booking.status) || unconfirmedSeats
+    ["in-progress", "completed", "cancelled"].includes(booking.status) || unconfirmedSeats || short
       ? booking.status
       : settled
         ? "paid"
@@ -135,6 +141,13 @@ export async function recordPayment({
 
   if (nextStage !== booking.status) await syncLeadWithBookings(booking.leadId, { actor });
 
+  // A booking made from a quotation: say what is left, by when, and where.
+  const quotation = booking.quotationId ? await getRecord("quotations", booking.quotationId) : null;
+  const left = nextStage === "cancelled" ? 0 : Math.max(0, total - collected);
+  const next = quotation && left > 0 ? instalmentsAfter(paymentSchedule(total, quotation.content?.paymentSchedule ?? defaultContent(quotation).paymentSchedule, booking.travellers), collected, booking.departureStart ?? quotation.startDate)[0] ?? null : null;
+  const rupees = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
+  const where = quotation?.token ? `${SITE_URL}/q/${quotation.token}` : null;
+
   await emit(
     "payment.received",
     {
@@ -150,16 +163,25 @@ export async function recordPayment({
       quietForCustomer: quiet || method === "YaadiGo offer",
       tripTitle: booking.tripTitle ?? null,
       collected,
-      outstanding: nextStage === "cancelled" ? 0 : Math.max(0, total - collected),
-      summary: `${kind === "refund" ? "Refund" : "Payment"} ₹${Math.abs(signed).toLocaleString(
-        "en-IN"
-      )} · ${method}`,
+      outstanding: left,
+      ...(booking.status === "requested" && nextStage !== "requested" && signed > 0 ? { confirmedNow: true } : {}),
+      ...(short ? { toConfirm: booking.advance - collected } : {}),
+      ...(quotation ? { quotationVersion: quotation.version, total, url: where, nextDue: next ? { amount: next.amount, words: dueWords(next) } : null } : {}),
+      summary: [
+        `${kind === "refund" ? "Refund" : "Payment"} ${rupees(Math.abs(signed))} · ${method}`,
+        ...(quotation && signed > 0
+          ? [booking.tripTitle, short ? `${rupees(booking.advance - collected)} more confirms the booking` : null, settled ? "paid in full" : `${rupees(collected)} of ${rupees(total)} paid, ${rupees(left)} due`]
+          : []),
+        ...(booking.status === "cancelled" && signed > 0 ? ["This booking is cancelled: refund it or call them"] : []),
+      ].filter(Boolean).join(" · "),
       customerMessage:
         kind === "refund"
           ? `A refund of ₹${Math.abs(signed).toLocaleString("en-IN")} has been processed.`
           : `We have received ₹${signed.toLocaleString("en-IN")} for ${booking.reference}. ${
               total - collected > 0
-                ? `₹${(total - collected).toLocaleString("en-IN")} remains.`
+                ? short
+                  ? `${rupees(booking.advance - collected)} more confirms your booking.${where ? ` Pay it here: ${where}` : ""}`
+                  : `₹${(total - collected).toLocaleString("en-IN")} remains${next ? `, with ${rupees(next.amount)} due ${dueWords(next)}` : ""}.${where ? ` See it here: ${where}` : ""}`
                 : "Your booking is now paid in full."
             }`,
     },

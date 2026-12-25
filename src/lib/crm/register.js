@@ -18,6 +18,8 @@ export const REGISTER_STATUSES = [
   { value: "open", label: "Awaiting decision" },
   { value: "approved", label: "Approved" },
   { value: "rejected", label: "Declined" },
+  { value: "part-paid", label: "Part paid" },
+  { value: "paid", label: "Paid in full" },
   { value: "expired", label: "Expired" },
   { value: "superseded", label: "Revised" },
   { value: "draft", label: "Drafts" },
@@ -58,14 +60,18 @@ const sum = (rows, pick) => rows.reduce((total, r) => total + (Number(pick(r)) |
  * @param {{status?: string, ownerId?: string|null, query?: string}} [input.filters]
  * @param {string} [input.granularity]  day | week | month
  */
-export function buildRegister({ quotations, leads, users, period, filters = {}, granularity = "day", now = new Date() }) {
+export function buildRegister({ quotations, leads, users, period, filters = {}, granularity = "day", now = new Date(), bookings = [] }) {
   const leadById = new Map((leads ?? []).map((l) => [l.id, l]));
   const userById = new Map((users ?? []).map((u) => [u.id, u]));
+  // One live record of the money per trip: the running total on its booking.
+  const bookingByQuote = new Map(bookings.filter((b) => b.quotationId).map((b) => [b.quotationId, b]));
   const { status = "all", ownerId = null, query = "" } = filters;
 
   const decorate = (q) => {
     const lead = leadById.get(q.leadId);
     const owner = userById.get(q.ownerId);
+    const booking = bookingByQuote.get(q.id);
+    const paid = Number(booking?.collected) || 0;
     return {
       id: q.id,
       leadId: q.leadId,
@@ -75,6 +81,8 @@ export function buildRegister({ quotations, leads, users, period, filters = {}, 
       destination: q.destination ?? null,
       travellers: q.travellers ?? null,
       total: q.total ?? 0,
+      paid,
+      due: booking && booking.status !== "cancelled" ? Math.max(0, (Number(q.total) || 0) - paid) : null,
       perPerson: q.perPerson ?? null,
       grossMargin: q.grossMargin ?? null,
       marginPercent: q.marginPercent ?? null,
@@ -129,6 +137,8 @@ export function buildRegister({ quotations, leads, users, period, filters = {}, 
   if (status === "draft") rows = drafts;
   else if (status === "open") rows = open;
   else if (status === "all") rows = sent;
+  else if (status === "part-paid") rows = sent.filter((r) => r.paid > 0 && r.due > 0);
+  else if (status === "paid") rows = sent.filter((r) => r.paid > 0 && r.due === 0);
   else rows = sent.filter((r) => r.status === status);
   rows = [...rows].sort((a, b) =>
     String(b.sentAt ?? b.createdAt ?? "").localeCompare(String(a.sentAt ?? a.createdAt ?? ""))
@@ -161,6 +171,8 @@ export function registerCsv(rows, { withMargin = false } = {}) {
     "Travellers",
     "Total (INR)",
     "Per person (INR)",
+    "Paid (INR)",
+    "Due (INR)",
     ...(withMargin ? ["Margin (INR)", "Margin %"] : []),
     "Valid until",
     "Decided",
@@ -186,6 +198,8 @@ export function registerCsv(rows, { withMargin = false } = {}) {
       r.travellers,
       r.total,
       r.perPerson,
+      r.paid,
+      r.due,
       ...(withMargin ? [r.grossMargin, r.marginPercent] : []),
       day(r.validUntil),
       day(r.decidedAt),

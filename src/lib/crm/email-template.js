@@ -98,7 +98,7 @@ const COPY = {
     heading: () => "Your booking is registered",
     lead: () => "Great choice. Here's what happens next.",
     rows: (p) => [["Booking", p.reference], ["Trip", p.summary]],
-    button: () => ({ label: "Chat with us on WhatsApp", url: WHATSAPP }),
+    button: (p) => (p.url ? { label: "Open your quotation to pay", url: absolute(p.url) } : { label: "Chat with us on WhatsApp", url: WHATSAPP }),
   },
   "booking.confirmed": {
     subject: (p) => `You're going! Booking ${p.reference ?? ""} confirmed`.replace(/\s+/g, " ").trim(),
@@ -130,6 +130,10 @@ const COPY = {
     lead: (p) =>
       p.kind === "refund"
         ? "We've processed your refund. Banks usually take 5 to 7 working days to show it."
+        : p.toConfirm
+          ? `Here's your receipt. ${inr(p.toConfirm)} more confirms your booking.`
+          : p.confirmedNow
+            ? "Your booking is confirmed. Here's your receipt."
         : Number(p.outstanding) > 0
           ? "Here's your receipt. Keep it for your records."
           : "Here's your receipt. Your booking is now paid in full.",
@@ -144,8 +148,12 @@ const COPY = {
         "Balance",
         p.kind === "refund" ? null : Number(p.outstanding) > 0 ? inr(p.outstanding) : "Paid in full",
       ],
+      ["Next payment", p.kind !== "refund" && p.nextDue ? `${inr(p.nextDue.amount)}, ${p.nextDue.words}` : null],
     ],
-    button: () => ({ label: "Questions? WhatsApp us", url: WHATSAPP }),
+    button: (p) =>
+      p.kind !== "refund" && p.url && Number(p.outstanding) > 0
+        ? { label: p.toConfirm ? "Pay the rest of the advance" : "See your trip and payments", url: absolute(p.url) }
+        : { label: "Questions? WhatsApp us", url: WHATSAPP },
   },
   "trip.upcoming": {
     subject: () => "Your trip is almost here",
@@ -226,7 +234,7 @@ export function renderEmailText(d) {
   if (!d.team) {
     lines.push(
       "Team YaadiGo",
-      `Call ${CONTACT.phone} · WhatsApp ${CONTACT.phone2}`,
+      `Call ${CONTACT.phone2} · WhatsApp ${CONTACT.phone}`,
       SITE_URL.replace("https://", ""),
     );
   }
@@ -268,8 +276,8 @@ export function renderEmailHtml(d) {
     ? `<p style="${font}margin:0;font-size:12px;color:${C.faint};">YaadiGo team alert</p>`
     : `<p style="${font}margin:0 0 6px;font-size:14px;color:${C.text};font-weight:600;">Team YaadiGo</p>
           <p style="${font}margin:0 0 6px;font-size:13px;color:${C.muted};">
-            Call <a href="tel:${esc(CONTACT.phoneHref)}" style="color:${C.accent};text-decoration:none;">${esc(CONTACT.phone)}</a>
-            &nbsp;·&nbsp; WhatsApp <a href="${WHATSAPP}" style="color:${C.accent};text-decoration:none;">${esc(CONTACT.phone2)}</a>
+            Call <a href="tel:${esc(CONTACT.phone2Href)}" style="color:${C.accent};text-decoration:none;">${esc(CONTACT.phone2)}</a>
+            &nbsp;·&nbsp; WhatsApp <a href="${WHATSAPP}" style="color:${C.accent};text-decoration:none;">${esc(CONTACT.phone)}</a>
           </p>
           <p style="${font}margin:0 0 14px;font-size:13px;color:${C.muted};">Reply to this email any time, it reaches a real person.</p>
           <p style="${font}margin:0;font-size:11px;color:${C.faint};">${esc(ORG_LEGAL_NAME)} · <a href="${SITE_URL}" style="color:${C.faint};">yaadigo.com</a></p>`;

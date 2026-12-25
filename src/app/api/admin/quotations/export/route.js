@@ -1,6 +1,7 @@
 import { authorise } from "@/lib/cms/auth";
 import "@/lib/crm";
 import { listQuotations } from "@/lib/crm/quotations";
+import { listRecords } from "@/lib/cms/records";
 import { listLeads } from "@/lib/crm/leads";
 import { listUsers } from "@/lib/cms/users";
 import { bookingScope, userCan } from "@/lib/crm/schema";
@@ -25,7 +26,7 @@ export async function GET(request) {
   const ownerId = scope ?? (p.get("owner") && p.get("owner") !== "any" ? p.get("owner") : null);
 
   const [quotations, leads, users] = await Promise.all([listQuotations(), listLeads(), listUsers({ includeInactive: true })]);
-  const { rows } = buildRegister({ quotations, leads, users, period, filters: { status, ownerId, query: p.get("q") ?? "" } });
+  const { rows } = buildRegister({ quotations, leads, users, bookings: await listRecords("bookings"), period, filters: { status, ownerId, query: p.get("q") ?? "" } });
 
   const csv = registerCsv(rows, { withMargin: userCan(user, "team.read") });
   const stamp = new Date().toISOString().slice(0, 10);

@@ -65,7 +65,13 @@ export async function checkBookingPayments(bookingId, { now = Date.now() } = {})
   const out = { checked: 0, recorded: 0, failed: 0 };
   const paid = new Set();
   for (const [field, look] of [
-    ["paymentLinks", async (item) => recordLink(await fetchPaymentLink(item.id), bookingId)],
+    ["paymentLinks", async (item) => {
+      const link = await fetchPaymentLink(item.id);
+      const n = await recordLink(link, bookingId);
+      // Recorded earlier by a message that did not name the link: still paid.
+      if (link?.status === "paid") paid.add(item.id);
+      return n;
+    }],
     ["paymentQrs", (item) => recordQr(item.id, bookingId, item.kind)],
   ]) {
     for (const item of (booking[field] ?? []).filter((i) => i?.id && open(i))) {

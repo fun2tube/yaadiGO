@@ -15,6 +15,8 @@ import {
   transportLabel,
 } from "@/lib/crm/brief";
 import { QUOTE_LINE_KINDS, money } from "@/lib/crm/schema";
+import { NEW_PAYMENT_SCHEDULE, advanceFromSchedule } from "@/lib/crm/quote-content";
+import { PRACTICE_SOURCE } from "@/lib/crm/practice-shared";
 import { AlertIcon, CheckIcon, ChevronIcon } from "@/components/icons";
 import { takeQuoteAsk } from "@/lib/assistant/quote-ask";
 import PdfDownloadButton from "@/components/pdf-download-button";
@@ -374,7 +376,7 @@ const firstForm = (lead, existing) => ({
     terms: existing?.terms ?? "",
 });
 
-export default function QuoteBuilder({ lead, existing, autoDraft = false, startTrip = null, suggested = [], had = null, layout = null, resell = null }) {
+export default function QuoteBuilder({ lead, existing, autoDraft = false, startTrip = null, suggested = [], had = null, layout = null, resell = null, terms = null }) {
   const [start] = useState(() => firstState({ lead, existing, startTrip }));
   const [form, setForm] = useState(start.form);
   // The day plan and the photos the customer will see.
@@ -384,6 +386,14 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false, startT
   const [applied, setApplied] = useState(start.applied);
   const [undo, setUndo] = useState(null);
   const days = plan?.days ?? [];
+
+  // What they pay first. Undefined until somebody types, so an agreed amount
+  // or an older customer's terms are never changed by opening this screen.
+  const [advance, setAdvance] = useState(undefined);
+  // Everybody has an email before a quotation goes out (lib/crm/quotations.js).
+  const emailMissing = !lead.email && lead.source !== PRACTICE_SOURCE;
+  const [email, setEmail] = useState("");
+  const emailRef = useRef(null);
 
   const [quotationId, setQuotationId] = useState(existing?.id ?? null);
   const [status, setStatus] = useState(existing?.status ?? null);
@@ -401,6 +411,8 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false, startT
     () => price(form.lines, form.travellers, form.discount, form.taxPercent),
     [form.lines, form.travellers, form.discount, form.taxPercent]
   );
+
+  const firstPart = Math.max(0, advance ?? advanceFromSchedule(totals.total, terms?.schedule ?? NEW_PAYMENT_SCHEDULE, form.travellers));
 
   const set = (patch) => setForm((prev) => ({ ...prev, ...patch }));
 
@@ -529,6 +541,7 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false, startT
       taxPercent: Number(form.taxPercent) || 0,
       terms: form.terms || null,
       startDate: form.startDate || null,
+      ...(advance === undefined ? {} : { advance }),
       itinerary: planToSave(plan),
       content: {
         heroImageId: cover?.id ?? null,
@@ -557,7 +570,7 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false, startT
         ? await fetch("/api/admin/quotations", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id, action, draft }),
+            body: JSON.stringify({ id, action, draft, ...(action === "send" && emailMissing ? { email: email.trim() } : {}) }),
           })
         : await fetch("/api/admin/quotations", {
             method: "POST",
@@ -596,14 +609,21 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false, startT
     }
   }
 
+  function canGo() {
+    setSaved(null);
+    if (!(totals.total > 0)) return void setError("Put in a price first.");
+    if (firstPart > totals.total) return void setError("The advance is more than the price.");
+    if (emailMissing && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
+      emailRef.current?.focus();
+      return void setError(`Add ${lead.name}'s email first. Receipts and tickets go there.`);
+    }
+    return true;
+  }
+
   // One tap: save what is on screen, mark it sent, open their WhatsApp with
   // the message and link ready.
   async function send() {
-    if (!(totals.total > 0)) {
-      setSaved(null);
-      setError("Put in a price first.");
-      return;
-    }
+    if (!canGo()) return;
     const draft = quotationId ? { id: quotationId } : await save("save");
     if (!draft) return;
     const done = await save("send", draft.id);
@@ -637,6 +657,7 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false, startT
 
   /** The draft without a message from here: it goes by email, or by hand. */
   async function markSent() {
+    if (!canGo()) return;
     const draft = await save("save");
     if (draft && (await save("send", draft.id))) window.location.reload();
   }
@@ -998,6 +1019,30 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false, startT
                   Change the prices
                 </button>
               </div>
+            )}
+            {totals.total > 0 && (
+              <label className="col-span-6 flex min-w-0 flex-col gap-1">
+                <span className={label}>Advance to confirm (₹)</span>
+                <input
+                  type="number"
+                  min="1"
+                  inputMode="numeric"
+                  value={advance === null ? "" : firstPart || ""}
+                  onFocus={selectAll}
+                  onChange={(e) => setAdvance(e.target.value === "" ? null : Math.round(Number(e.target.value)) || null)}
+                  placeholder={String(Math.round(totals.total / 2))}
+                  className={big}
+                />
+                <span className="text-[12.5px] text-paper-text-muted">
+                  {advance === null || firstPart === Math.round(totals.total / 2) ? "Half of the price." : `${Math.round((firstPart / totals.total) * 100)}% of the price.`} They pay it on the quotation&apos;s link.
+                </span>
+              </label>
+            )}
+            {emailMissing && (
+              <label className="col-span-6 flex min-w-0 flex-col gap-1">
+                <span className={label}>{lead.name}&apos;s email, for receipts and tickets</span>
+                <input ref={emailRef} type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className={big} />
+              </label>
             )}
           </section>
 

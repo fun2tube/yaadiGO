@@ -270,6 +270,10 @@ const TEAM_EMAIL_EVENTS = new Set([
   "booking.cancel_requested",
 ]);
 
+/** Money a customer paid on a quotation goes to the inbox as well: nobody may miss it. */
+const alsoByEmail = (event) =>
+  TEAM_EMAIL_EVENTS.has(event.type) || (event.type === "payment.received" && Number(event.amount) > 0 && !event.actorId && Boolean(event.payload?.quotationVersion));
+
 function teamEmailBody(event, text) {
   const p = event.payload ?? {};
   const contact = [p.customerName, p.customerPhone, p.customerEmail].filter(Boolean).join(" · ");
@@ -351,7 +355,7 @@ export function register() {
         )
       );
 
-      if (TEAM_EMAIL_EVENTS.has(type) && userIds.length) {
+      if (alsoByEmail(event) && userIds.length) {
         const staff = await listUsers();
         const emails = new Set(
           staff

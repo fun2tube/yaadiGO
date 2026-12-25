@@ -23,7 +23,7 @@ export function requestStatus(item, bookingPayments, now) {
     return (item.url && note.endsWith(item.url)) || (item.id && note.endsWith(`QR ${item.id}`));
   });
   if (paid) return "paid";
-  if (item.status === "expired" || item.status === "closed") return "expired";
+  if (["expired", "closed", "cancelled"].includes(item.status)) return "expired";
   if (item.expiresAt && new Date(item.expiresAt).getTime() <= now) return "expired";
   return "waiting";
 }

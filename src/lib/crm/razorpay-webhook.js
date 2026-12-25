@@ -3,6 +3,7 @@ import "server-only";
 import { getRecord, listRecords, updateRecord } from "@/lib/cms/records";
 import { BOOKINGS } from "@/lib/cms/bookings";
 import { PAYMENTS, paymentsFor, recordPayment } from "@/lib/crm/payments";
+import { emit } from "@/lib/crm/events";
 import { cancelBooking } from "@/lib/crm/cancel";
 import { customerPaid } from "@/lib/crm/cancel-shared";
 import { toRupees, methodFromRazorpay } from "@/lib/crm/razorpay";
@@ -99,6 +100,7 @@ async function moneyIn(type, event) {
       // more than expected or the booking is not confirmed yet.
       allowOverpayment: true,
       fromGateway: true,
+      ownAmount: Boolean(notes.quotationId),
     });
 
     if (result.error) {
@@ -196,6 +198,22 @@ async function paymentFailed(event) {
       },
     ],
   });
+  // On a quotation nobody may be on the phone with them, so the salesperson is
+  // told. Once for a run of tries: a second go a minute later usually works.
+  const lately = attempts.some((a) => Date.now() - new Date(a.at).getTime() < 30 * 60_000);
+  if (booking.quotationId && booking.source === "quotation" && !lately) {
+    await emit(
+      "payment.failed",
+      {
+        customerName: booking.name,
+        reference: booking.reference,
+        // They saw it fail on Razorpay's own page a second ago.
+        quietForCustomer: true,
+        summary: `₹${toRupees(payment.amount ?? 0).toLocaleString("en-IN")} by ${methodFromRazorpay(payment.method)} didn't go through · they can try again on the same link`,
+      },
+      { bookingId, leadId: booking.leadId, quotationId: booking.quotationId, ownerId: booking.salesOwnerId, amount: toRupees(payment.amount ?? 0) }
+    );
+  }
   return ok({ noted: payment.id });
 }
 

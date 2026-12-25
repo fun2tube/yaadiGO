@@ -8,6 +8,7 @@ import { getLead } from "@/lib/crm/leads";
 import { userCan, QUOTE_STATUSES, TONE_CLASSES, money } from "@/lib/crm/schema";
 import QuoteBuilder from "@/components/cms/quote-builder";
 import QuoteActions from "@/components/cms/quote-actions";
+import QuoteMoney from "@/components/cms/quote-money";
 import QuoteVersions from "@/components/cms/quote-versions";
 import QuoteToTrip from "@/components/cms/quote-to-trip";
 import QuotePresentation from "@/components/cms/quote-presentation";
@@ -15,6 +16,7 @@ import { canProposeTrip } from "@/lib/cms/trip-from-quotation";
 import { canSeeQuotation, quotationFor } from "@/lib/crm/scope";
 import { defaultContent } from "@/lib/crm/quote-content";
 import { openingText, withTripDetails } from "@/lib/crm/quote-view";
+import { deskMoney } from "@/lib/crm/quote-pay";
 import { tripStartFor } from "@/lib/crm/quote-trip-search";
 
 export const metadata = { title: "Quotation" };
@@ -51,6 +53,8 @@ export default async function QuotationPage({ params }) {
           tripStartFor({ ...lead, destination: quotation.destination || lead.destination }, { days: quotation.durationDays }),
         ])
       : [null, null];
+
+  const info = shown ? null : ["sent", "approved"].includes(quotation.status) ? await deskMoney(quotation) : null;
 
   return (
     <>
@@ -91,6 +95,7 @@ export default async function QuotationPage({ params }) {
           suggested={trips.suggested}
           had={current ? { version: current.version } : null}
           layout={{ quotation, content: { ...defaultContent(quotation), overview: openingText(quotation), ...(quotation.content ?? {}) } }}
+          terms={{ schedule: shown.content.paymentSchedule ?? null }}
           resell={canProposeTrip(user) ? { canPublish: userCan(user, "catalogue.write") } : null}
         />
       ) : (
@@ -122,6 +127,16 @@ export default async function QuotationPage({ params }) {
             )}
             {canProposeTrip(user) && <QuoteToTrip quotationId={quotation.id} canPublish={userCan(user, "catalogue.write")} />}
           </QuoteActions>
+
+          {info && (
+            <QuoteMoney
+              quotation={{ id: quotation.id, title: quotation.title, token: quotation.token, status: quotation.status }}
+              info={info}
+              customer={{ name: lead?.name ?? "", phone: lead?.phone ?? "" }}
+              canChange={userCan(user, "quotations.write")}
+              canAsk={userCan(user, "bookings.read")}
+            />
+          )}
 
           <section className="mt-3 max-w-2xl rounded-2xl border border-paper-line bg-card p-4" aria-label="Price">
             {quotation.lines.map((line, i) => (

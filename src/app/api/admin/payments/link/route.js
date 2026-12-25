@@ -6,6 +6,7 @@ import { BOOKINGS, getBookingFor } from "@/lib/cms/bookings";
 import { ledgerFor } from "@/lib/crm/payments";
 import { createPaymentLink, createPaymentQr, razorpayConfigured } from "@/lib/crm/razorpay";
 import { emit } from "@/lib/crm/events";
+import { closeQuoteLinks } from "@/lib/crm/quote-pay";
 import { bookingHoldsSeats } from "@/lib/crm/schema";
 
 /**
@@ -67,6 +68,11 @@ export async function POST(request) {
     );
   }
 
+  // One way to pay at a time: the link their quotation page opened goes first.
+  const page = await closeQuoteLinks(bookingId);
+  if (page.paid) return Response.json({ message: "They have just paid on their quotation. Reload to see it." }, { status: 409 });
+  if (page.failed) return Response.json({ message: "Razorpay didn't answer. Try again in a minute." }, { status: 502 });
+
   const ledger = await ledgerFor(bookingId);
   const outstanding = ledger?.outstanding ?? booking.total ?? 0;
 
@@ -124,7 +130,7 @@ export async function POST(request) {
   // Kept on the booking so the link can be resent without making a second one,
   // and so the desk can see one was already sent rather than sending a third.
   await updateRecord(BOOKINGS, bookingId, {
-    paymentLinks: [...(booking.paymentLinks ?? []), { ...result.link, sentAt: new Date().toISOString() }],
+    paymentLinks: [...((await getRecord(BOOKINGS, bookingId))?.paymentLinks ?? []), { ...result.link, sentAt: new Date().toISOString() }],
   });
 
   // The event spine fans this out to the customer on WhatsApp and email. This

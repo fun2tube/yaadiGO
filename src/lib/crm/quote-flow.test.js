@@ -91,7 +91,7 @@ const answer = async (token, decision, note) => {
   return { status: res.status, ...(await res.json()) };
 };
 
-const WALK_IN = { name: "Test Sharma", phone: "98111 22233", destination: "Spiti", departureDate: "2027-06-15", groupSize: "3", source: "walk-in", forQuote: true };
+const WALK_IN = { name: "Test Sharma", phone: "98111 22233", email: "sharma@example.test", destination: "Spiti", departureDate: "2027-06-15", groupSize: "3", source: "walk-in", forQuote: true };
 const DRAFT = {
   title: "Spiti, 8 nights",
   travellers: 3,
@@ -142,7 +142,7 @@ describe("adding a customer who called or walked in", () => {
   it("an admin adding a lead for the desk still leaves it to take turns", async () => {
     const { lead } = await call(leadsApi.POST, { ...WALK_IN, forQuote: false }, BOSS);
     expect([PRIYA.id, KABIR.id]).toContain(lead.ownerId);
-    const mine = await call(leadsApi.POST, { ...WALK_IN, phone: "9811122299" }, BOSS);
+    const mine = await call(leadsApi.POST, { ...WALK_IN, phone: "9811122299", email: "other@example.test" }, BOSS);
     expect(mine.lead.ownerId).toBe(BOSS.id);
   });
 
@@ -406,7 +406,7 @@ describe("a published trip fills the quotation", async () => {
   });
 
   it("writes borrowed days onto the quotation when it is sent", async () => {
-    db.leads = [{ id: "l_goa", name: "Test Rao", phone: "9811100000", destination: "Goa Beach Weekend", ownerId: PRIYA.id, status: "new", notes: [] }];
+    db.leads = [{ id: "l_goa", name: "Test Rao", phone: "9811100000", email: "rao@example.test", destination: "Goa Beach Weekend", ownerId: PRIYA.id, status: "new", notes: [] }];
     const { quotation } = await call(quotesApi.POST, { leadId: "l_goa", draft: { ...DRAFT, destination: "Goa Beach Weekend" } }, PRIYA);
     expect(quotation.itinerary).toBeNull();
     await call(quotesApi.PATCH, { id: quotation.id, action: "send" }, PRIYA);
@@ -415,7 +415,7 @@ describe("a published trip fills the quotation", async () => {
   });
 
   it("an emptied plan stays empty", async () => {
-    db.leads = [{ id: "l_goa", name: "Test Rao", phone: "9811100000", destination: "Goa Beach Weekend", ownerId: PRIYA.id, status: "new", notes: [] }];
+    db.leads = [{ id: "l_goa", name: "Test Rao", phone: "9811100000", email: "rao@example.test", destination: "Goa Beach Weekend", ownerId: PRIYA.id, status: "new", notes: [] }];
     const { quotation } = await call(quotesApi.POST, { leadId: "l_goa", draft: { ...DRAFT, itinerary: { days: [] }, content: { planKept: true } } }, PRIYA);
     await call(quotesApi.PATCH, { id: quotation.id, action: "send" }, PRIYA);
     expect(row("quotations", quotation.id).itinerary.days).toEqual([]);
