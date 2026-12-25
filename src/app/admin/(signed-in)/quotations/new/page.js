@@ -6,6 +6,7 @@ import { getCustomerDossier } from "@/lib/crm/customers";
 import { listQuotations } from "@/lib/crm/quotations";
 import { openDraft } from "@/lib/crm/quote-versions";
 import { customerCard, findForQuote } from "@/lib/crm/quote-start";
+import { tripStartFor } from "@/lib/crm/quote-trip-search";
 import { canSeeLead } from "@/lib/crm/scope";
 import { userCan } from "@/lib/crm/schema";
 import { MANUAL_SOURCES } from "@/lib/marketplace/leads-shared";
@@ -69,7 +70,8 @@ export default async function NewQuotationPage({ searchParams }) {
     );
   }
 
-  const waiting = openDraft(await listQuotations({ leadId: lead.id }));
+  const [quotations, start] = await Promise.all([listQuotations({ leadId: lead.id }), tripStartFor(lead)]);
+  const waiting = openDraft(quotations);
 
   return (
     <>
@@ -100,7 +102,7 @@ export default async function NewQuotationPage({ searchParams }) {
       )}
 
       {/* `t` changes each time the assistant is asked, so a second ask starts afresh. */}
-      <QuoteBuilder key={params.t ?? "new"} lead={lead} autoDraft={autoDraft} />
+      <QuoteBuilder key={params.t ?? "new"} lead={lead} autoDraft={autoDraft} startTrip={start.trip} suggested={start.suggested} />
     </>
   );
 }

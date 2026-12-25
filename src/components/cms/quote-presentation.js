@@ -98,7 +98,7 @@ function Rows({ rows, onChange, fields, imageCategory, imageLabel }) {
 }
 
 /** A photo strip: stay photos, transport photos. Pick many at once. */
-function Gallery({ images, onChange, category }) {
+export function Gallery({ images, onChange, category, near = "", max = 30 }) {
   const [open, setOpen] = useState(false);
   const list = images ?? [];
   return (
@@ -138,20 +138,22 @@ function Gallery({ images, onChange, category }) {
         multiple
         onClose={() => setOpen(false)}
         defaultCategory={category}
+        near={near}
         title="Add photos"
         onPick={(items) => {
           const added = items.map((item) => {
             const v = pickValue(item);
             return { id: v.id, url: v.url, alt: v.alt };
           });
-          onChange([...list, ...added]);
+          onChange([...list, ...added].slice(0, max));
         }}
       />
     </>
   );
 }
 
-export default function QuotePresentation({ quotation, initialContent }) {
+/** `coverElsewhere`: a draft's cover and trip photos are chosen in the builder. */
+export default function QuotePresentation({ quotation, initialContent, coverElsewhere = false }) {
   const [content, setContent] = useState(initialContent);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(null);
@@ -168,11 +170,15 @@ export default function QuotePresentation({ quotation, initialContent }) {
     setBusy(true);
     setError(null);
     setSaved(null);
+    const send = { ...content };
+    if (coverElsewhere) for (const key of ["heroImageId", "heroImageUrl", "tripPhotos", "dayPhotos"]) delete send[key];
+    // Untouched, it follows the pitch in the builder instead of freezing a copy.
+    if (!quotation.content?.overview && send.overview === initialContent.overview) delete send.overview;
     try {
       const response = await fetch("/api/admin/quotations", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: quotation.id, action: "presentation", content }),
+        body: JSON.stringify({ id: quotation.id, action: "presentation", content: send }),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -226,7 +232,7 @@ export default function QuotePresentation({ quotation, initialContent }) {
         />
       </label>
 
-      {detailed && (
+      {detailed && !coverElsewhere && (
         <Section title="Cover photo" hint="The big picture at the top — the destination, not a hotel lobby.">
           <ImageField
             value={asField(content, "heroImageId", "heroImageUrl")}
@@ -234,6 +240,12 @@ export default function QuotePresentation({ quotation, initialContent }) {
             category="destination"
             label="Cover photo"
           />
+        </Section>
+      )}
+
+      {detailed && !coverElsewhere && (
+        <Section title="Photos from the trip">
+          <Gallery images={content.tripPhotos} onChange={(tripPhotos) => set({ tripPhotos })} category="all" near={quotation.destination ?? ""} max={12} />
         </Section>
       )}
 

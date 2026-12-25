@@ -312,10 +312,10 @@ function describeLead(lead, itinerary) {
   if (itinerary?.days?.length) {
     lines.push(
       "",
-      "## They have already seen this itinerary from our AI planner",
+      itinerary.from ? "## The day plan for this quotation, from our published trip" : "## They have already seen this itinerary from our AI planner",
       "Quote against it. Keep the same shape, the same places and the same number of days — they have read it and will compare.",
       `Title: ${itinerary.title}`,
-      `Duration: ${itinerary.durationDays} days`,
+      itinerary.durationDays ? `Duration: ${itinerary.durationDays} days` : null,
       itinerary.estimatedCostPerPerson
         ? `We showed them an indicative ₹${itinerary.estimatedCostPerPerson.min?.toLocaleString(
             "en-IN"
@@ -325,7 +325,7 @@ function describeLead(lead, itinerary) {
         : null,
       ...itinerary.days.map(
         (day) =>
-          `Day ${day.day}: ${day.title} — ${[day.morning, day.afternoon, day.evening]
+          `Day ${day.day}: ${day.title} — ${[day.summary, day.morning, day.afternoon, day.evening]
             .filter(Boolean)
             .join(" / ")
             .slice(0, 260)}`

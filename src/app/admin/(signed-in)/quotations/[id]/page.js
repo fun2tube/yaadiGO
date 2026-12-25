@@ -14,6 +14,8 @@ import QuotePresentation from "@/components/cms/quote-presentation";
 import { canProposeTrip } from "@/lib/cms/trip-from-quotation";
 import { canSeeQuotation, quotationFor } from "@/lib/crm/scope";
 import { defaultContent } from "@/lib/crm/quote-content";
+import { openingText, withTripDetails } from "@/lib/crm/quote-view";
+import { tripStartFor } from "@/lib/crm/quote-trip-search";
 
 export const metadata = { title: "Quotation" };
 export const dynamic = "force-dynamic";
@@ -41,6 +43,15 @@ export default async function QuotationPage({ params }) {
   // the price they were shown, so revising means a new version rather than an
   // edit to the one in their inbox.
   const editable = quotation.status === "draft" && userCan(user, "quotations.write");
+  // The builder opens on what the customer would get, days and photos that
+  // come from the trip included, so nothing goes out that staff did not see.
+  const [shown, trips] =
+    editable && lead
+      ? await Promise.all([
+          withTripDetails(quotation, quotation.content ?? {}),
+          tripStartFor({ ...lead, destination: quotation.destination || lead.destination }, { days: quotation.durationDays }),
+        ])
+      : [null, null];
 
   return (
     <>
@@ -112,7 +123,8 @@ export default async function QuotationPage({ params }) {
           <div className="mt-2">
             <QuotePresentation
               quotation={quotation}
-              initialContent={{ ...defaultContent(quotation), ...(quotation.content ?? {}) }}
+              initialContent={{ ...defaultContent(quotation), overview: openingText(quotation), ...(quotation.content ?? {}) }}
+              coverElsewhere={Boolean(shown)}
             />
           </div>
         </details>
@@ -120,7 +132,7 @@ export default async function QuotationPage({ params }) {
 
       {editable && lead ? (
         <div className="mt-5">
-          <QuoteBuilder lead={lead} existing={quotation} />
+          <QuoteBuilder lead={lead} existing={{ ...shown.quotation, content: shown.content }} suggested={trips.suggested} />
         </div>
       ) : (
         <div className="mt-5 rounded-2xl border border-paper-line bg-card p-4">

@@ -1,9 +1,11 @@
+import NextImage from "next/image";
 import Img from "@/components/img";
 import BrandLogo from "@/components/brand-logo";
 import { money, QUOTE_LINE_KINDS } from "@/lib/crm/schema";
 import { paymentSchedule } from "@/lib/crm/quote-content";
 import { hasContent } from "@/lib/slot-text";
 import { plainDate } from "@/lib/plain-date";
+import { dayLabel } from "@/lib/crm/quote-trips";
 import { CONTACT, ADDRESS, REGISTRATION, ORG_LEGAL_NAME, formattedAddress } from "@/lib/site";
 
 /**
@@ -32,6 +34,15 @@ export function QuoteImage({ id, url, alt, className = "", sizes }) {
     return (
       <div className={`quote-image relative overflow-hidden ${className}`}>
         <Img id={id} fill sizes={sizes ?? "(max-width: 768px) 100vw, 720px"} className="object-cover" />
+      </div>
+    );
+  }
+
+  // Our own uploads are stored up to 2000 px wide. A card needs a third of it.
+  if (url.startsWith("/api/media/file/") && !className.includes("h-auto")) {
+    return (
+      <div className={`quote-image relative overflow-hidden ${className}`}>
+        <NextImage src={url} alt={alt ?? ""} fill sizes={sizes ?? "(max-width: 768px) 100vw, 720px"} quality={78} className="object-cover" />
       </div>
     );
   }
@@ -110,7 +121,7 @@ export function Itinerary({ days, density = "cards", images = false }) {
           {days.map((day) => (
             <li key={day.day} className="flex gap-3 text-[13.5px] leading-relaxed">
               <span className="w-[46px] shrink-0 font-mono text-[11px] font-bold text-accent-deep">
-                Day {day.day}
+                Day {dayLabel(day)}
               </span>
               <span className="min-w-0 text-paper-text">
                 <strong className="font-semibold">{day.title}</strong>
@@ -146,7 +157,7 @@ export function Itinerary({ days, density = "cards", images = false }) {
             )}
             <div className="p-4">
               <p className="font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-accent-deep">
-                Day {day.day}
+                Day {dayLabel(day)}
               </p>
               <h3 className="mt-1 font-display text-[16px] font-bold text-paper-text">
                 {day.title}
@@ -313,9 +324,14 @@ export function Costing({ quotation }) {
             <div className="min-w-0">
               <p className="text-[13.5px] font-semibold text-paper-text">{line.label}</p>
               <p className="mt-0.5 font-mono text-[10px] text-paper-text-faint">
-                {kindLabel(line.kind)}
-                {line.quantity > 1 ? ` · ×${line.quantity}` : ""}
-                {line.perPerson ? " · per person" : " · for the group"}
+                {/* "Other" says nothing under a whole trip's price. */}
+                {[
+                  line.kind && line.kind !== "other" ? kindLabel(line.kind) : null,
+                  line.quantity > 1 ? `×${line.quantity}` : null,
+                  line.perPerson ? "per person" : "for the group",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
               {line.detail && (
                 <p className="mt-1 text-[12px] leading-snug text-paper-text-muted">{line.detail}</p>

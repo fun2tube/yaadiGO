@@ -1,6 +1,7 @@
 import { getUser } from "@/lib/cms/users";
 import { CONTACT } from "@/lib/site";
-import { defaultContent } from "@/lib/crm/quote-content";
+import { defaultContent, defaultOverview } from "@/lib/crm/quote-content";
+import { planDays } from "@/lib/crm/quote-trips";
 import { getRecord, listRecords } from "@/lib/cms/records";
 const LEADS = "leads";
 import { BOOKINGS } from "@/lib/cms/bookings";
@@ -21,6 +22,7 @@ import { getImage } from "@/lib/media";
  */
 export async function customerContent(quotation) {
   const content = { ...defaultContent(quotation), ...(quotation.content ?? {}) };
+  if (quotation.status === "draft" && !quotation.content?.overview) content.overview = openingText(quotation);
   const owner = quotation.ownerId ? await getUser(quotation.ownerId) : null;
   if (owner) {
     content.owner = { name: owner.name, phone: owner.phone ?? CONTACT.phone ?? null };
@@ -28,6 +30,14 @@ export async function customerContent(quotation) {
   return content;
 }
 
+/**
+ * The first lines the customer reads: what the salesperson wrote in "the
+ * pitch", or the standard line. The pitch used to be hidden behind the
+ * standard line unless somebody typed it a second time under "How it looks".
+ */
+export function openingText(quotation) {
+  return String(quotation.summary ?? "").trim() || defaultOverview(quotation);
+}
 
 /**
  * Fill a quotation's empty day plan and photo from the trip it was made for.
@@ -39,6 +49,8 @@ export async function customerContent(quotation) {
  * title. Anything the salesperson set on the quotation wins.
  */
 export async function withTripDetails(quotation, content) {
+  // Decided on the quotation itself, by staff or by sending it.
+  if (content?.planKept) return { quotation, content };
   const hasDays = Boolean(quotation?.itinerary?.days?.length);
   const hasHero = Boolean(content?.heroImageId || content?.heroImageUrl);
   if (hasDays && hasHero) return { quotation, content };
@@ -55,17 +67,7 @@ export async function withTripDetails(quotation, content) {
   };
 }
 
-export function tripDays(tour) {
-  return (tour?.itinerary ?? [])
-    .filter((d) => d && (d.title || d.detail))
-    .map((d, i) => ({
-      day: Number(d.day) || i + 1,
-      title: d.title ?? `Day ${i + 1}`,
-      summary: d.detail ?? d.summary ?? null,
-      imageId: d.imageId ?? null,
-      imageUrl: d.imageUrl ?? null,
-    }));
-}
+export const tripDays = planDays;
 
 async function tripFor(quotation) {
   if (quotation?.leadId) {
