@@ -166,7 +166,7 @@ export async function recordPayment({
       outstanding: left,
       ...(booking.status === "requested" && nextStage !== "requested" && signed > 0 ? { confirmedNow: true } : {}),
       ...(short ? { toConfirm: booking.advance - collected } : {}),
-      ...(quotation ? { quotationVersion: quotation.version, total, url: where, nextDue: next ? { amount: next.amount, words: dueWords(next) } : null } : {}),
+      ...(quotation ? { quotationVersion: quotation.version, total, url: where, nextDue: next && !short ? { amount: next.amount, words: dueWords(next) } : null } : {}),
       summary: [
         `${kind === "refund" ? "Refund" : "Payment"} ${rupees(Math.abs(signed))} · ${method}`,
         ...(quotation && signed > 0

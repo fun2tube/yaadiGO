@@ -165,6 +165,8 @@ inspect() {
   if [ "${RUN_ASSISTANTCHECK:-0}" = 1 ]; then assistant_check; fi
   if [ "${RUN_DISK:-0}" = 1 ]; then disk_report; fi
   quote_data_check
+  retired_number_check || true
+  backup_report || true
   pdf_check
   if [ -n "$DOCKER_CLEANUP_ONCE" ] && [ ! -e "/root/docker-cleanup-$DOCKER_CLEANUP_ONCE" ]; then
     docker_cleanup_once
@@ -978,7 +980,36 @@ live_pages_check() {
     printf '%s  %4s  %s %s\n' "$code" "$links" "$path" "$robots"
   done < "$dir/result"
   echo "pages: $n, needing a look: $bad"
+  echo "pages showing the retired private number: $(for x in contact llms.txt; do get "https://yaadigo.com/$x" -o "$dir/extra-$x.html"; done; grep -lE "$(retired_number)" "$dir"/*.html | wc -l)"
   rm -rf "$dir"
+}
+
+# A private mobile that was shown as YaadiGo's until Dec 2026. Written so that
+# the number itself is not in this public file; however it is spaced, this matches.
+retired_number() { echo ODgxMDYxNTc4OA== | base64 -d | sed 's/./&[ ().-]{0,2}/g'; }
+
+# Rows that still hold it, by table. Counts only. Staff logins may keep theirs.
+retired_number_check() {
+  log "Rows holding the retired private number (table count)"
+  local t c re; re="$(retired_number)"
+  for t in $(db_sql -At -c "select tablename from pg_tables where schemaname = 'public' order by 1" 2>/dev/null); do
+    c="$(db_sql -At -c "select count(*) from \"$t\" t where t::text ~ '$re'" 2>/dev/null || echo '?')"
+    [ "$c" = 0 ] || echo "$t $c"
+  done
+  db_sql -At -c "select 'in documents: ' || collection || ' ' || count(*) from documents d where d::text ~ '$re' group by collection" 2>/dev/null || true
+  echo "done"
+}
+
+# How many backups there are, how big, and whether old ones are being cleared.
+backup_report() {
+  log "Backups in $BACKUP_DIR (kept $KEEP_DAYS days)"
+  echo "files: $(find "$BACKUP_DIR" -type f | wc -l), total: $(du -sh "$BACKUP_DIR" 2>/dev/null | cut -f1)"
+  echo "database dumps: $(find "$BACKUP_DIR" -type f -name '*.dump*' | wc -l)"
+  echo "older than $KEEP_DAYS days: $(find "$BACKUP_DIR" -type f -mtime +"$KEEP_DAYS" | wc -l)"
+  echo "oldest: $(find "$BACKUP_DIR" -type f -printf '%TY-%Tm-%Td %f\n' | sort | head -1)"
+  echo "newest: $(find "$BACKUP_DIR" -type f -printf '%TY-%Tm-%Td %f\n' | sort | tail -1)"
+  find "$BACKUP_DIR" -type f -printf '%TY-%Tm-%Td\n' | sort | uniq -c
+  grep -rhs 'yaadigo.*backup\|setup-vps.sh backup' /etc/cron.d /var/spool/cron/crontabs 2>/dev/null | sed 's/^/schedule: /' || true
 }
 
 # Public trip and guide addresses that answered 404, from the web server's own

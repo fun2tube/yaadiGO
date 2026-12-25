@@ -17,13 +17,13 @@ import { CheckIcon, AlertIcon } from "@/components/icons";
  * `state` is lib/crm/quote-pay.js moneyOn(), cut down to what may be shown.
  */
 
-const box = "no-print mt-7 rounded-2xl border p-5";
+const box = "no-print mt-7 scroll-mt-4 rounded-2xl border p-5";
 const row = "flex justify-between gap-4 text-[14px]";
 const main = "flex min-h-13 w-full items-center justify-center rounded-xl bg-accent px-5 py-3.5 text-[16px] font-bold text-white disabled:opacity-50";
 const quiet = "min-h-12 rounded-xl border border-paper-line-strong px-4 py-3 text-[14px] font-semibold text-paper-text disabled:opacity-50";
 const input = "h-13 w-full rounded-xl border border-paper-line-strong bg-paper px-3.5 text-[18px] font-bold text-paper-text outline-none focus:border-accent";
 
-export default function QuoteDecision({ token, state, checking = false, preview = false }) {
+export default function QuoteDecision({ token, state, checking = false, cameBack = false, preview = false }) {
   const router = useRouter();
   const sent = state.status === "sent";
   const [amount, setAmount] = useState(String(state.suggest || ""));
@@ -46,6 +46,7 @@ export default function QuoteDecision({ token, state, checking = false, preview 
   }, [waiting, tries, router]);
 
   async function send(path, body, name) {
+    if (preview) return;
     setBusy(name);
     setError(null);
     let stay = false;
@@ -65,6 +66,10 @@ export default function QuoteDecision({ token, state, checking = false, preview 
       if (!stay) setBusy(null);
     }
   }
+  // Back from paying: straight to the answer, not to the top of the plan.
+  useEffect(() => {
+    if (cameBack) document.getElementById("answer")?.scrollIntoView({ block: "start" });
+  }, [cameBack]);
   // Back with the browser's own button: the page comes from memory, still busy.
   useEffect(() => {
     const back = (event) => event.persisted && window.location.reload();
@@ -77,6 +82,7 @@ export default function QuoteDecision({ token, state, checking = false, preview 
   const pay = (event) => {
     event.preventDefault();
     if (wrong) return setError(wrong);
+    if (state.needEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) return setError("Add your email, so we can send the receipt.");
     return send("/pay", { amount: typed, seen: state.collected, email: email.trim() }, "pay");
   };
 
@@ -109,7 +115,7 @@ export default function QuoteDecision({ token, state, checking = false, preview 
   const after = Math.max(0, state.due - (wrong ? 0 : typed));
 
   return (
-    <div inert={preview} className={`${box} ${state.confirmed || state.why === "paid" ? "border-good/40 bg-good/5" : "border-accent/30 bg-accent/5"}`}>
+    <div id="answer" inert={preview} className={`${box} ${state.confirmed || state.why === "paid" ? "border-good/40 bg-good/5" : "border-accent/30 bg-accent/5"}`}>
       {state.collected > 0 || state.confirmed ? (
         <p className="flex items-center gap-2 text-[17px] font-bold text-paper-text">
           {(state.confirmed || state.why === "paid") && <CheckIcon size={16} />}
@@ -148,10 +154,10 @@ export default function QuoteDecision({ token, state, checking = false, preview 
       )}
 
       {canPay && !waiting && (
-        <form onSubmit={pay} className="mt-4 flex flex-col gap-3">
+        <form noValidate onSubmit={pay} className="mt-4 flex flex-col gap-3">
           <label className="block">
             <span className="text-[14px] font-semibold text-paper-text">{state.toConfirm > 0 ? "Pay now (₹)" : "Pay towards the balance (₹)"}</span>
-            <input type="number" inputMode="numeric" min="1" max={state.due} step="1" value={amount} onChange={(e) => { setAmount(e.target.value); setError(null); }} className={`${input} mt-1`} />
+            <input type="number" inputMode="numeric" min="1" max={state.due} step="1" value={amount} onFocus={(e) => e.target.select()} onChange={(e) => { setAmount(e.target.value); setError(null); }} className={`${input} mt-1`} />
           </label>
           {state.toConfirm > 0 && (
             <p className="-mt-1.5 text-[13.5px] leading-relaxed text-paper-text-muted">
@@ -160,8 +166,8 @@ export default function QuoteDecision({ token, state, checking = false, preview 
                 : `${money(state.toConfirm)} confirms your booking. You can type another amount.`}
             </p>
           )}
-          <p className="text-[14px] text-paper-text">
-            {after > 0 ? <>Left after this: <strong>{money(after)}</strong>{state.later.length > 1 ? `, the next part ${state.later[0].words}` : state.later.length ? `, ${state.later[0].words}` : ""}.</> : "Nothing is left to pay after this."}
+          <p className="text-[14px] text-paper-text empty:hidden">
+            {wrong ? null : after > 0 ? <>Left after this: <strong>{money(after)}</strong>{state.later.length > 1 ? `, the next part ${state.later[0].words}` : state.later.length ? `, ${state.later[0].words}` : ""}.</> : "Nothing is left to pay after this."}
           </p>
           {state.needEmail && (
             <label className="block">

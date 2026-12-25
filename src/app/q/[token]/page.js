@@ -6,6 +6,7 @@ import "@/lib/crm";
 import { customerContent, withTripDetails } from "@/lib/crm/quote-view";
 import { payPanel } from "@/lib/crm/quote-pay";
 import QuotationDocument from "@/components/quote/templates";
+import { money } from "@/lib/crm/schema";
 import QuoteDecision from "@/components/cms/quote-decision";
 import PdfDownloadButton from "@/components/pdf-download-button";
 
@@ -36,7 +37,13 @@ export default async function CustomerQuotationPage({ params, searchParams }) {
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-8 sm:px-8 sm:py-12 print:max-w-none print:px-0 print:py-0">
-      <div className="no-print mb-4 flex justify-end">
+      <div className="no-print mb-4 flex items-center justify-between gap-3">
+        {/* The plan is long. Somebody who has decided should not have to hunt for the button. */}
+        {panel && !panel.newer && panel.state.due > 0 ? (
+          <a href="#answer" className="flex min-h-11 items-center rounded-xl bg-accent px-4 text-[14px] font-bold text-white">
+            {q.status === "sent" ? "Approve or ask for changes" : panel.state.why || (back && panel.state.unsettled) ? "Your booking" : `Pay ${money(panel.state.suggest)}`}
+          </a>
+        ) : <span />}
         {/* A real file from the server, not the print dialog — see
             docs/design/pdf-downloads.md. */}
         <PdfDownloadButton
@@ -69,7 +76,7 @@ export default async function CustomerQuotationPage({ params, searchParams }) {
 
       <QuotationDocument quotation={shown.quotation} content={content}>
         {/* The key starts the box again on the new figures once money arrives. */}
-        {panel && <QuoteDecision key={panel.state.collected} token={token} state={panel.state} checking={back && panel.state.unsettled} />}
+        {panel && <QuoteDecision key={panel.state.collected} token={token} state={panel.state} checking={back && panel.state.unsettled} cameBack={back} />}
 
         {q.status === "rejected" && (
           <div className="mt-7 rounded-2xl border border-paper-line bg-paper-dim p-5">
