@@ -7,6 +7,7 @@ import { HOLD_HOURS } from "@/lib/inventory";
 import { DEPARTURE_STATUS } from "@/components/cms/departure-board";
 import { AlertIcon, CheckIcon, WhatsAppIcon } from "@/components/icons";
 import { whatsappTo } from "@/lib/crm/messages";
+import { BOOKING_STAGES } from "@/lib/crm/schema";
 
 /**
  * One departure, worked from a phone: its seats, the people on it, the seats
@@ -24,14 +25,17 @@ const ghost =
 
 const money = (n) => `₹${Number(n ?? 0).toLocaleString("en-IN")}`;
 const when = (iso) =>
-  iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+  iso ? new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "";
+const date = (iso) =>
+  iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }) : "";
+const stage = (value) => BOOKING_STAGES.find((s) => s.value === value)?.label ?? value;
 // One normaliser for every WhatsApp link (lib/crm/messages.js) — it also
 // drops the 0 trunk prefix this local copy missed.
 const wa = (phone, text) => whatsappTo(phone, text);
 
-function Section({ title, children, action }) {
+function Section({ id, title, children, action }) {
   return (
-    <section className="rounded-2xl border border-paper-line bg-card p-4 sm:p-5">
+    <section id={id} className="scroll-mt-20 rounded-2xl border border-paper-line bg-card p-4 sm:p-5">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-[15px] font-bold text-paper-text">{title}</h2>
         {action}
@@ -57,6 +61,13 @@ export default function DepartureDesk({ trip, departure: d, bookings, holds, wai
   const waiting = waitlist.filter((w) => w.status === "waiting" || w.status === "offered");
   const filled = d.capacity ? Math.min(100, Math.round(((d.booked + d.held) / d.capacity) * 100)) : 0;
   const minMark = d.capacity && d.minToRun ? Math.min(100, Math.round((d.minToRun / d.capacity) * 100)) : null;
+
+  /** Someone on the waitlist gets seats: their details are already here. */
+  function holdFor(w) {
+    setForm({ seats: w.travellers, name: w.name, phone: w.phone ?? "", note: "From the waitlist" });
+    setHolding(true);
+    setTimeout(() => document.getElementById("hold")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  }
 
   async function post(action, body, ok) {
     setBusy(action);
@@ -98,7 +109,7 @@ export default function DepartureDesk({ trip, departure: d, bookings, holds, wai
         <p className="mt-0.5 text-[12.5px] text-paper-text-faint">
           {d.status === "closed" || d.status === "completed" || d.status === "cancelled"
             ? "Not taking bookings."
-            : `Bookings close ${d.cutoffDate}.`}
+            : `Bookings close ${date(d.cutoffDate)}.`}
         </p>
       </header>
 
@@ -135,14 +146,16 @@ export default function DepartureDesk({ trip, departure: d, bookings, holds, wai
         )}
         <div className="mt-3 flex flex-wrap gap-2">
           <Link href={`/admin/departures/${trip.slug}/${d.id}/manifest`} className={ghost}>
-            Traveller list (print)
+            Traveller list
           </Link>
-          <Link href={`/admin/trips/${trip.slug}`} className={ghost}>
-            Edit trip & batch size
-          </Link>
+          {canManage && (
+            <Link href={`/admin/trips/${trip.slug}`} className={ghost}>
+              Change seats or price
+            </Link>
+          )}
           {trip.listed && (
             <Link href={`/group-tours/${trip.slug}`} target="_blank" className={ghost}>
-              Public page ↗
+              See it on the website ↗
             </Link>
           )}
         </div>
@@ -150,10 +163,11 @@ export default function DepartureDesk({ trip, departure: d, bookings, holds, wai
 
       {/* Holds */}
       <Section
+        id="hold"
         title={`Seats on hold (${activeHolds.reduce((n, h) => n + h.seats, 0)})`}
         action={
           canSell && d.bookable && !holding ? (
-            <button type="button" className={ghost} onClick={() => setHolding(true)}>
+            <button type="button" className="min-h-11 rounded-xl bg-accent px-4 text-[13.5px] font-bold text-white" onClick={() => setHolding(true)}>
               + Hold seats
             </button>
           ) : null
@@ -176,8 +190,7 @@ export default function DepartureDesk({ trip, departure: d, bookings, holds, wai
             }}
           >
             <p className="text-[12.5px] text-paper-text-muted">
-              Takes the seats off sale for {HOLD_HOURS} hours. They come back on their own if the hold
-              is not confirmed.
+              Nobody else can book them for {HOLD_HOURS} hours. After that they go back on sale.
             </p>
             <div className="grid grid-cols-[80px_1fr] gap-2">
               <input aria-label="Seats" type="number" min={1} max={Math.max(1, d.seatsLeft)} inputMode="numeric" className={input} value={form.seats} onChange={(e) => setForm({ ...form, seats: e.target.value })} />
@@ -198,7 +211,7 @@ export default function DepartureDesk({ trip, departure: d, bookings, holds, wai
 
         {activeHolds.length === 0 && !holding && (
           <p className="text-[13px] text-paper-text-muted">
-            No seats held. Hold seats for a lead who is deciding, so nobody else books them meanwhile.
+            None. Hold seats for someone who is still deciding.
           </p>
         )}
         <ul className="flex flex-col gap-2">
@@ -248,7 +261,7 @@ export default function DepartureDesk({ trip, departure: d, bookings, holds, wai
               <Link href={`/admin/bookings/${b.id}`} className="flex items-center justify-between gap-3 rounded-xl bg-paper-dim px-3 py-2.5 text-[13px]">
                 <span className="min-w-0">
                   <span className="block truncate font-bold text-paper-text">{b.name ?? "—"} · {b.travellers}</span>
-                  <span className="text-paper-text-muted">{b.reference} · {b.status}</span>
+                  <span className="text-paper-text-muted">{b.reference} · {stage(b.status)}</span>
                 </span>
                 <span className="shrink-0 text-right text-[12px] text-paper-text-muted">
                   {money(b.collected)} of {money(b.total)}
@@ -269,7 +282,7 @@ export default function DepartureDesk({ trip, departure: d, bookings, holds, wai
       <Section title={`Waitlist (${waiting.length})`}>
         {waiting.length === 0 ? (
           <p className="text-[13px] text-paper-text-muted">
-            Nobody waiting. When this batch is full, the trip page offers a waitlist and names land here.
+            Nobody waiting. When the trip is full, people who join from the website show here.
           </p>
         ) : (
           <ol className="flex flex-col gap-2">
@@ -284,21 +297,18 @@ export default function DepartureDesk({ trip, departure: d, bookings, holds, wai
                   <p className="text-[12px] text-paper-text-muted">{w.phone} · joined {when(w.createdAt)}</p>
                   {canSell && (
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {link && (
-                        <a href={link} target="_blank" rel="noopener noreferrer" className={`${ghost} inline-flex items-center gap-1`}>
-                          <WhatsAppIcon size={12} /> Offer the seat
-                        </a>
-                      )}
-                      {w.status === "waiting" && (
-                        <button type="button" disabled={Boolean(busy)} className={ghost} onClick={() => post("waitlist", { id: w.id, status: "offered" }, `Marked ${w.name} as offered.`)}>
-                          Mark offered
+                      {d.bookable && d.seatsLeft >= w.travellers && (
+                        <button type="button" className={ghost} onClick={() => holdFor(w)}>
+                          Hold {w.travellers} seat{w.travellers === 1 ? "" : "s"} for them
                         </button>
                       )}
-                      <button type="button" disabled={Boolean(busy)} className={ghost} onClick={() => post("waitlist", { id: w.id, status: "booked" }, `${w.name} marked as booked.`)}>
-                        Booked
-                      </button>
+                      {link && d.seatsLeft > 0 && (
+                        <a href={link} target="_blank" rel="noopener noreferrer" onClick={() => w.status === "waiting" && post("waitlist", { id: w.id, status: "offered" }, `Marked ${w.name} as offered.`)} className={`${ghost} inline-flex items-center gap-1`}>
+                          <WhatsAppIcon size={12} /> Offer on WhatsApp
+                        </a>
+                      )}
                       <button type="button" disabled={Boolean(busy)} className={ghost} onClick={() => post("waitlist", { id: w.id, status: "removed" }, `${w.name} removed from the waitlist.`)}>
-                        Remove
+                        Take off the list
                       </button>
                     </div>
                   )}
@@ -309,14 +319,14 @@ export default function DepartureDesk({ trip, departure: d, bookings, holds, wai
         )}
         {waiting.length > 0 && (
           <p className="mt-2 text-[11.5px] text-paper-text-faint">
-            First come, first offered. To give someone a seat, hold it for them above, then confirm.
+            First come, first offered. Once you confirm their seats as a booking, they leave this list.
           </p>
         )}
       </Section>
 
       {/* The batch itself */}
       {canManage && d.status !== "completed" && d.status !== "cancelled" && (
-        <Section title="This batch">
+        <Section title="Stop or cancel">
           <div className="flex flex-wrap gap-2">
             {d.closed ? (
               <button type="button" disabled={Boolean(busy)} className={ghost} onClick={() => post("reopen", {}, "Bookings reopened.")}>
@@ -333,7 +343,7 @@ export default function DepartureDesk({ trip, departure: d, bookings, holds, wai
               </button>
             ) : (
               <span className="flex flex-wrap items-center gap-2 text-[12.5px]">
-                <span className="text-paper-text-muted">Call off this batch? It disappears from the site.</span>
+                <span className="text-paper-text-muted">Cancel this date? It comes off the website.</span>
                 <button type="button" disabled={Boolean(busy)} className="font-bold text-danger underline" onClick={async () => { if (await post("cancel", {}, "Departure cancelled.")) setConfirmCancel(false); }}>
                   Yes, cancel it
                 </button>
@@ -344,8 +354,8 @@ export default function DepartureDesk({ trip, departure: d, bookings, holds, wai
             )}
           </div>
           <p className="mt-2 text-[11.5px] text-paper-text-faint">
-            A batch with anyone booked or held cannot be cancelled — move or cancel them first.
-            Bookings also close by themselves {d.cutoffDays} days before departure.
+            Bookings close by themselves {d.cutoffDays} days before the trip. A date with people on it
+            can&apos;t be cancelled until they are moved.
           </p>
         </Section>
       )}

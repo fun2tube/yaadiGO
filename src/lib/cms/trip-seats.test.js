@@ -169,6 +169,17 @@ describe("holds", () => {
     const after = await seats(batch.id);
     expect(after).toMatchObject({ held: 0, booked: batch.seatsLeft, seatsLeft: 0 });
   });
+
+  it("takes somebody off the waitlist when their held seats become a booking", async () => {
+    const m = await load();
+    const batch = await aBatch(m);
+    const spot = { tripSlug: SLUG, departureId: batch.id };
+    await m.joinWaitlist({ ...spot, travellers: 1, name: "Meera", phone: "+91 98765 00011" });
+    await m.joinWaitlist({ ...spot, travellers: 1, name: "Dev", phone: "9876500022" });
+    const { hold } = await m.createHold({ ...spot, seats: 1, name: "Meera", phone: "9876500011" });
+    await m.convertHold(hold.id, { makeBooking: (h) => m.createBookingRequest({ ...spot, travellers: h.seats, leadId: "lead_1", fromHold: true }) });
+    expect((await m.listWaitlist(spot)).map((w) => [w.name, w.status])).toEqual([["Meera", "booked"], ["Dev", "waiting"]]);
+  });
 });
 
 describe("the waitlist", () => {

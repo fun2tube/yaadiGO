@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPaymentRegister, paymentCsv, refundable, requestStatus } from "@/lib/crm/payment-register";
+import { buildPaymentRegister, paymentPeriod, paymentCsv, refundable, requestStatus } from "@/lib/crm/payment-register";
 import { customerMessage } from "@/lib/customer-whatsapp";
 
 const at = "2026-12-23T10:00:00Z";
@@ -53,5 +53,16 @@ describe("the traveller's WhatsApp message", () => {
       "Hi YaadiGo, I have booked Manali and paid online.\nBooking: YG26-1\nTravellers: 2\nName: Asha"
     );
     expect(customerMessage({ name: "Asha" })).toBe("Hi YaadiGo, I have sent you an enquiry.\nName: Asha");
+  });
+});
+
+describe("the dates a search looks at", () => {
+  it("looks at every payment when only a name is given, and at 30 days when nothing is", () => {
+    expect(paymentPeriod({ q: "Asha" }).key).toBe("any");
+    expect(paymentPeriod({ q: "Asha", period: "today" }).key).toBe("today");
+    expect(paymentPeriod({}).key).toBe("30d");
+    const old = [{ id: "p1", bookingId: "b1", amount: 100, method: "UPI", receivedAt: "2025-01-05T05:00:00Z" }];
+    const theirs = [{ id: "b1", reference: "YG1", name: "Asha" }];
+    expect(buildPaymentRegister({ payments: old, bookings: theirs, period: paymentPeriod({ q: "asha" }), query: "asha" }).rows).toHaveLength(1);
   });
 });
