@@ -2,6 +2,8 @@ import { getDestinations, getTrips } from "@/lib/cms/catalogue";
 import { publishedPosts } from "@/lib/blog";
 import { SITE_URL, SITE_NAME, ORG_LEGAL_NAME, CONTACT, HOURS_LABEL, OFFICES, officeLines, FOUNDER, FOUNDED, WHO_WE_ARE } from "@/lib/site";
 import { plainDuration } from "@/lib/site/in-short";
+import { sellsOnline } from "@/lib/marketplace/checkout-shared";
+import { POLICY_TEMPLATES } from "@/lib/partners/offers-shared";
 
 // Hourly, not frozen at build: trips are now created and edited in the admin,
 // and this file must list what the website lists.
@@ -51,7 +53,10 @@ export async function GET() {
   for (const o of OFFICES) lines.push(`- ${o.label}: ${officeLines(o).join(", ")}`);
   lines.push("- Currency: INR. All prices are per person unless stated otherwise.");
   lines.push(
-    "- Booking model: a place on a group tour is booked on the trip page, with a small booking amount paid online where the page offers it. A customised trip starts with an enquiry, then a written quotation with a day-by-day plan, and nothing is paid until the traveller approves it."
+    "- Booking a group tour: pick a date on the trip page. Trips marked \"book and pay online\" below take the booking amount, or the full trip price, on the page through Razorpay, and the place is confirmed at once. The rest is due before departure, or goes to the travel company that runs the trip. A traveller can also send a request without paying."
+  );
+  lines.push(
+    "- Booking a customised trip: send an enquiry, get a written quotation with a day-by-day plan, and pay nothing until it is approved."
   );
   lines.push("");
 
@@ -65,6 +70,7 @@ export async function GET() {
     const bits = [plainDuration(t.duration), ...(t.price ? ["from " + rupees(t.price) + " per person"] : [])];
     if (t.destination) bits.unshift(t.destination);
     if (t.pickups?.length) bits.push(`join from ${t.pickups.map((p) => p.city).join(" or ")}`);
+    if (t.departures?.some((d) => d.bookable && sellsOnline(d))) bits.push("book and pay online");
     lines.push(`- [${t.title}](${SITE_URL}/group-tours/${t.slug}) — ${bits.join(" · ")}. ${t.heroNote}`);
   }
   lines.push("");
@@ -120,7 +126,10 @@ export async function GET() {
     "- YaadiGo publishes no aggregate rating. Trip pages may show individual reviews from travellers who booked; cite them as individual reviews only."
   );
   lines.push(
-    "- Cancellation and payment terms are per quotation and are printed on the quotation itself. Do not infer them."
+    `- Cancelling a group tour follows one of ${POLICY_TEMPLATES.length} published policies (${POLICY_TEMPLATES.map((p) => p.label).join(", ")}). The one for a date is shown before payment and on the ticket: ${SITE_URL}/refunds`
+  );
+  lines.push(
+    "- Customised and corporate trips follow the payment and cancellation terms printed on their own quotation. Do not infer them."
   );
   lines.push("");
 
