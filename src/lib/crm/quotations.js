@@ -8,6 +8,7 @@ import { QUOTE_LINE_KIND_VALUES, QUOTE_STATUS_VALUES } from "@/lib/crm/schema";
 import { emit } from "@/lib/crm/events";
 import { seatedTravellers } from "@/lib/crm/brief";
 import { LEADS, getLead } from "@/lib/crm/leads";
+import { openingText, withTripDetails } from "@/lib/crm/quote-view";
 
 /**
  * Quotations.
@@ -241,10 +242,32 @@ export async function updateDraft(id, patch, { actor } = {}) {
     terms: patch.terms ?? quotation.terms,
     itinerary: patch.itinerary ?? quotation.itinerary,
     validUntil: patch.validUntil ?? quotation.validUntil,
+    ...(patch.content ? { content: { ...(quotation.content ?? {}), ...patch.content } } : {}),
     ...priced,
   });
 
   return { quotation: updated };
+}
+
+/**
+ * What the customer is about to see, written onto the quotation itself.
+ *
+ * Days and a cover missing from a quotation are borrowed from the matching
+ * trip when it is shown, so editing that trip on the website used to change a
+ * quotation somebody already had.
+ */
+async function asShown(quotation) {
+  try {
+    const shown = await withTripDetails(quotation, quotation.content ?? {});
+    const overview = quotation.content?.overview || openingText(quotation);
+    return {
+      itinerary: shown.quotation.itinerary ?? null,
+      content: { ...shown.content, ...(overview ? { overview } : {}), planKept: true },
+    };
+  } catch (error) {
+    console.error(`[quotations] ${quotation.id} sent without keeping its trip details:`, error?.message ?? error);
+    return {};
+  }
 }
 
 /** Send it. This is the point after which the numbers are frozen. */
@@ -256,6 +279,7 @@ export async function sendQuotation(id, { actor } = {}) {
 
   const lead = await getLead(quotation.leadId);
   const sent = await updateRecord(QUOTATIONS, id, {
+    ...(await asShown(quotation)),
     status: "sent",
     sentAt: new Date().toISOString(),
   });
@@ -489,6 +513,8 @@ export async function setPresentation(id, content, { actor } = {}) {
     "overview",
     "heroImageId",
     "heroImageUrl",
+    "tripPhotos",
+    "dayPhotos",
     // Missing until 2026-10-14: the attractions block could be rendered but
     // never saved from the editor.
     "highlights",

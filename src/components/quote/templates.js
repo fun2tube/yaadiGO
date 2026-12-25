@@ -104,7 +104,10 @@ function Modern({ quotation, content, children }) {
       <Title quotation={quotation} content={content} />
       <AtAGlance quotation={quotation} />
       <Highlights highlights={content?.highlights} />
-      <Itinerary days={quotation.itinerary?.days} density="cards" />
+      <Gallery title="Photos from the trip" images={content?.tripPhotos} />
+      {/* Day photos were a Detailed extra. They show here only when somebody
+          chose them beside the day plan, so older quotations look the same. */}
+      <Itinerary days={quotation.itinerary?.days} density="cards" images={Boolean(content?.dayPhotos)} />
       <Hotels hotels={content?.hotels} />
       <Flights flights={content?.flights} />
       <Costing quotation={quotation} />
@@ -148,6 +151,7 @@ function Detailed({ quotation, content, children }) {
       <Title quotation={quotation} content={content} />
       <AtAGlance quotation={quotation} />
       <Highlights highlights={content?.highlights} />
+      <Gallery title="Photos from the trip" images={content?.tripPhotos} />
       <RouteMap content={content} />
       <Itinerary days={quotation.itinerary?.days} density="cards" images />
       <Hotels hotels={content?.hotels} detailed />

@@ -21,6 +21,9 @@ import PdfDownloadButton from "@/components/pdf-download-button";
 import HotelLinePicker from "@/components/cms/hotel-line-picker";
 import { quotationMessage, whatsappLink } from "@/lib/crm/whatsapp-link";
 import { onKeepQuoteEdits } from "@/lib/crm/quote-edits";
+import { lastDay, websitePriceLine } from "@/lib/crm/quote-trips";
+import QuotePlan from "@/components/cms/quote-plan";
+import QuoteTripPicker from "@/components/cms/quote-trip-picker";
 
 /**
  * The quotation builder.
@@ -328,8 +331,62 @@ function BriefRecap({ lead }) {
   );
 }
 
-export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
-  const [form, setForm] = useState(() => ({
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const isBlank = (line) => !line.label && !line.unitPrice && !line.unitCost;
+
+/**
+ * Put a published trip into the builder. The days and photos are the trip's.
+ * Everything else is filled only where it is empty or still what an earlier
+ * trip put there, so a title, a price or a list somebody typed stays.
+ */
+function withTrip(state, trip, last, lead) {
+  const { form } = state;
+  const line = websitePriceLine(trip, form.taxPercent);
+  const priceFree = form.lines.every(isBlank) || (last?.line && same(form.lines, [last.line]));
+  const starter = `${lead.destination ?? "Custom trip"} — proposal`;
+  const next = {
+    form: {
+      ...form,
+      title: !form.title || form.title === starter || form.title === last?.title ? trip.title : form.title,
+      summary: !form.summary || form.summary === last?.summary ? trip.summary : form.summary,
+      destination: form.destination || trip.destination || "",
+      durationDays: !form.durationDays || form.durationDays === last?.durationDays ? trip.durationDays : form.durationDays,
+      inclusions: !form.inclusions.length || same(form.inclusions, last?.inclusions) ? trip.inclusions : form.inclusions,
+      exclusions: !form.exclusions.length || same(form.exclusions, last?.exclusions) ? trip.exclusions : form.exclusions,
+      lines: line && priceFree ? [line] : form.lines,
+    },
+    plan: { title: trip.title, from: { kind: trip.kind, slug: trip.slug, title: trip.title }, days: trip.days },
+    cover: trip.cover,
+    photos: trip.photos,
+  };
+  return { ...next, applied: { ...trip, line: line && priceFree ? line : null, priced: Boolean(line && priceFree) } };
+}
+
+/** The day plan as it is stored: a row nobody wrote anything in is left out. */
+function planToSave(plan) {
+  const days = (plan?.days ?? [])
+    .filter((d) => [d.title, d.summary, d.morning, d.afternoon, d.evening].some((t) => String(t ?? "").trim()) || d.imageId || d.imageUrl)
+    .map((d) => ({ ...d, title: String(d.title ?? "").trim() || `Day ${d.day}` }));
+  return {
+    ...(plan?.title ? { title: String(plan.title).slice(0, 160) } : {}),
+    ...(plan?.from ? { from: plan.from } : {}),
+    days,
+  };
+}
+
+function firstState({ lead, existing, startTrip }) {
+  const saved = existing?.content ?? {};
+  const state = {
+    form: firstForm(lead, existing),
+    plan: existing ? existing.itinerary ?? null : lead.itinerary ?? null,
+    cover: saved.heroImageId || saved.heroImageUrl ? { id: saved.heroImageId ?? null, url: saved.heroImageUrl ?? null, alt: "" } : null,
+    photos: saved.tripPhotos ?? [],
+    applied: null,
+  };
+  return !existing && startTrip ? withTrip(state, startTrip, null, lead) : state;
+}
+
+const firstForm = (lead, existing) => ({
     title: existing?.title ?? `${lead.destination ?? "Custom trip"} — proposal`,
     summary: existing?.summary ?? "",
     destination: existing?.destination ?? lead.destination ?? "",
@@ -350,7 +407,18 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
     inclusions: existing?.inclusions ?? [],
     exclusions: existing?.exclusions ?? [],
     terms: existing?.terms ?? "",
-  }));
+});
+
+export default function QuoteBuilder({ lead, existing, autoDraft = false, startTrip = null, suggested = [] }) {
+  const [start] = useState(() => firstState({ lead, existing, startTrip }));
+  const [form, setForm] = useState(start.form);
+  // The day plan and the photos the customer will see.
+  const [plan, setPlan] = useState(start.plan);
+  const [cover, setCover] = useState(start.cover);
+  const [photos, setPhotos] = useState(start.photos);
+  const [applied, setApplied] = useState(start.applied);
+  const [undo, setUndo] = useState(null);
+  const days = plan?.days ?? [];
 
   const [quotationId, setQuotationId] = useState(existing?.id ?? null);
   const [status, setStatus] = useState(existing?.status ?? null);
@@ -379,20 +447,47 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
     }));
   }
 
-  // The day plan the AI wrote. Kept apart from the form because nothing here
-  // edits it; without it a saved quotation had prices and no days.
-  const [plan, setPlan] = useState(null);
+  function takeTrip(trip) {
+    setUndo({ form, plan, cover, photos, applied });
+    const next = withTrip({ form }, trip, applied, lead);
+    setForm(next.form);
+    setPlan(next.plan);
+    setCover(next.cover);
+    setPhotos(next.photos);
+    setApplied(next.applied);
+  }
+
+  function undoTrip() {
+    setForm(undo.form);
+    setPlan(undo.plan);
+    setCover(undo.cover);
+    setPhotos(undo.photos);
+    setApplied(undo.applied);
+    setUndo(null);
+  }
+
+  // Days follows the plan while the two agree, so dropping a day is one tap.
+  function changeDays(next) {
+    const before = lastDay(days);
+    setPlan({ ...(plan ?? {}), days: next });
+    if (!form.durationDays || form.durationDays === before) set({ durationDays: lastDay(next) || null });
+    setUndo(null);
+  }
+
   const [asked, setAsked] = useState(null);
 
   async function draftWithAI(ask = asked) {
     setAsked(ask);
+    const elsewhere = ask?.destination && ask.destination.toLowerCase() !== String(lead.destination ?? "").toLowerCase();
+    const kept = days.length && !elsewhere ? planToSave(plan) : null;
     setDrafting(true);
     setError(null);
     try {
       const response = await fetch("/api/admin/quotations/draft", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ leadId: lead.id, ...(ask ?? {}) }),
+        // It prices the plan on the screen. It never rewrites one.
+        body: JSON.stringify({ leadId: lead.id, ...(ask ?? {}), ...(kept ? { itinerary: { ...kept, durationDays: form.durationDays } } : {}) }),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -403,15 +498,23 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
       set({
         title: d.title,
         summary: d.summary,
-        durationDays: d.durationDays,
+        durationDays: kept ? form.durationDays ?? d.durationDays : d.durationDays,
         lines: d.lines.map((l) => ({ ...l, detail: l.detail ?? "" })),
         inclusions: d.inclusions,
         exclusions: d.exclusions,
         ...(ask?.destination ? { destination: ask.destination } : {}),
         ...(ask?.travellers ? { travellers: ask.travellers } : {}),
       });
-      // A plan the customer already saw is on the lead, and the server keeps it.
-      setPlan(d.itinerary && d.itinerary.days !== lead.itinerary?.days && (!lead.itinerary || ask?.destination) ? d.itinerary : null);
+      if (!kept && d.itinerary?.days?.length) {
+        setPlan(d.itinerary);
+        // The AI wrote these for another place than the trip that was here.
+        if (elsewhere) {
+          setCover(null);
+          setPhotos([]);
+        }
+        setApplied(null);
+      }
+      setUndo(null);
       setAssumptions(d.assumptions ?? []);
       setGrounding(data.grounding ?? null);
       setQuestion(d.clarifyingQuestion ?? null);
@@ -454,7 +557,15 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
       taxPercent: Number(form.taxPercent) || 0,
       terms: form.terms || null,
       startDate: form.startDate || null,
-      ...(plan ? { itinerary: plan } : {}),
+      itinerary: planToSave(plan),
+      content: {
+        heroImageId: cover?.id ?? null,
+        heroImageUrl: cover?.id ? null : cover?.url ?? null,
+        tripPhotos: photos.map(({ id, url, alt }) => ({ id: id ?? null, url: id ? null : url ?? null, alt: alt ?? null })),
+        dayPhotos: days.some((d) => d.imageId || d.imageUrl),
+        // What is on this screen is the plan, even when it is empty.
+        planKept: true,
+      },
     };
 
     try {
@@ -541,6 +652,18 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
           whether a seven-year-old was travelling. Both change the price. */}
       <BriefRecap lead={lead} />
 
+      {!sent && (
+        <QuoteTripPicker
+          place={form.destination || lead.destination}
+          days={form.durationDays}
+          suggested={suggested}
+          applied={applied}
+          hasPlan={days.length > 0}
+          onPick={takeTrip}
+          onUndo={undo ? undoTrip : null}
+        />
+      )}
+
       {/* AI draft — the two-minute promise */}
       <div className="rounded-2xl border border-accent/30 bg-accent/5 p-4">
         <div className="flex items-start justify-between gap-3">
@@ -549,9 +672,9 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
               <SparkleIcon size={15} className="text-accent-deep" /> Draft from the enquiry
             </p>
             <p className="mt-1 text-[12.5px] leading-relaxed text-paper-text-muted">
-              Fills the lines, inclusions and exclusions from what {lead.name} told us
-              {lead.itinerary ? ", including the itinerary they saw" : ""}. Check every price
-              before sending.
+              Fills the lines, inclusions and exclusions from what {lead.name} told us.{" "}
+              {days.length ? "It prices the day plan below and leaves it as it is." : "It writes the day plan too."}{" "}
+              Check every price before sending.
             </p>
           </div>
           <button
@@ -715,10 +838,9 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
               onClose={() => setPickingHotel(false)}
               onAdd={(line) => {
                 // Replace the untouched starter line rather than leave a blank under it.
-                const blank = (l) => !l.label && !l.unitPrice && !l.unitCost;
                 setForm((prev) => ({
                   ...prev,
-                  lines: [...prev.lines.filter((l) => !blank(l)), line],
+                  lines: [...prev.lines.filter((l) => !isBlank(l)), line],
                 }));
                 setPickingHotel(false);
               }}
@@ -850,11 +972,24 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
               sent ? "mt-3 rounded-xl border border-accent/40 px-4 py-3" : "mt-2"
             }`}
           >
-            {sent ? "Open this quotation: change it or follow up" : "Add photos or see it as the customer will"}{" "}
+            {sent ? "Open this quotation: change it or follow up" : "See it as the customer will, or change the layout"}{" "}
             <ChevronIcon size={11} />
           </Link>
         )}
       </div>
+
+      {!sent && (
+        <QuotePlan
+          days={days}
+          onDays={changeDays}
+          durationDays={form.durationDays}
+          cover={cover}
+          onCover={setCover}
+          photos={photos}
+          onPhotos={setPhotos}
+          near={form.destination || lead.destination || ""}
+        />
+      )}
 
       {/* Inclusions / exclusions */}
       <div className="grid gap-4 sm:grid-cols-2">

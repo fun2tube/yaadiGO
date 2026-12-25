@@ -24,6 +24,7 @@ export async function GET(request) {
   const items = await listMedia({
     category: params.get("category") || "all",
     query: params.get("q") || "",
+    near: (params.get("near") || "").slice(0, 200),
     uploadsOnly: params.get("uploads") === "1",
     includeArchived: params.get("archived") === "1",
   });

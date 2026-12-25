@@ -4,6 +4,7 @@ import { createRecord, getRecord, listRecords, updateRecord } from "@/lib/cms/re
 import { media as BUILTIN } from "@/lib/media";
 import { saveImage } from "@/lib/media-store";
 import { compressImage } from "@/lib/image-compress";
+import { nearestFirst } from "@/lib/crm/quote-trips";
 import {
   MAX_UPLOAD_BYTES,
   MEDIA_CATEGORY_VALUES,
@@ -53,14 +54,16 @@ function builtinItems() {
  * @param {string} [o.query]      free text
  * @param {boolean} [o.uploadsOnly]
  * @param {boolean} [o.includeArchived]
+ * @param {string} [o.near]       a place: photos that name it come first
  */
-export async function listMedia({ category = "all", query = "", uploadsOnly = false, includeArchived = false } = {}) {
+export async function listMedia({ category = "all", query = "", near = "", uploadsOnly = false, includeArchived = false } = {}) {
   const uploads = ((await listRecords(MEDIA_LIBRARY)) ?? [])
     .filter((m) => includeArchived || !m.archived)
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const all = uploadsOnly ? uploads : [...uploads, ...builtinItems()];
-  return all.filter(
-    (item) => (category === "all" || item.category === category) && matchesQuery(item, query)
+  return nearestFirst(
+    all.filter((item) => (category === "all" || item.category === category) && matchesQuery(item, query)),
+    near
   );
 }
 

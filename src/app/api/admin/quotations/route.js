@@ -44,8 +44,9 @@ const DraftSchema = z.object({
   discount: z.number().min(0).optional(),
   taxPercent: z.number().min(0).max(40).optional(),
   lines: z.array(LineSchema).min(1).max(40),
-  inclusions: z.array(z.string().max(200)).max(30).optional(),
-  exclusions: z.array(z.string().max(200)).max(30).optional(),
+  // As long as a trip on the website may have, since they are copied from one.
+  inclusions: z.array(z.string().max(400)).max(40).optional(),
+  exclusions: z.array(z.string().max(400)).max(40).optional(),
   terms: z.string().max(4000).nullable().optional(),
   validUntil: z.string().max(40).nullable().optional(),
   // The day-by-day, from the AI planner or the quote drafter. It MUST be
@@ -62,19 +63,37 @@ const DraftSchema = z.object({
           z
             .object({
               day: z.number().int().min(1).max(60),
+              // "Days 2–3" on a customised trip.
+              to: z.number().int().min(1).max(60).optional(),
               title: z.string().max(160).optional(),
-              summary: z.string().max(400).optional(),
-              morning: z.string().max(400).optional(),
-              afternoon: z.string().max(400).optional(),
-              evening: z.string().max(400).optional(),
+              summary: z.string().max(1500).nullable().optional(),
+              morning: z.string().max(1500).nullable().optional(),
+              afternoon: z.string().max(1500).nullable().optional(),
+              evening: z.string().max(1500).nullable().optional(),
               imageId: z.string().max(120).nullable().optional(),
               imageUrl: z.string().max(600).nullable().optional(),
             })
             .passthrough()
         )
         .max(60),
+      // The published trip it was copied from.
+      from: z.object({ kind: z.string().max(20), slug: z.string().max(120), title: z.string().max(160) }).nullable().optional(),
     })
     .nullable()
+    .optional(),
+  // The photos chosen beside the day plan. Nothing else of the presentation
+  // is written from the price form.
+  content: z
+    .object({
+      heroImageId: z.string().max(120).nullable().optional(),
+      heroImageUrl: z.string().max(600).nullable().optional(),
+      tripPhotos: z
+        .array(z.object({ id: z.string().max(120).nullable().optional(), url: z.string().max(600).nullable().optional(), alt: z.string().max(300).nullable().optional() }))
+        .max(12)
+        .optional(),
+      dayPhotos: z.boolean().optional(),
+      planKept: z.boolean().optional(),
+    })
     .optional(),
 });
 

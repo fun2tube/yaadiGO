@@ -372,3 +372,52 @@ describe("the trip after the sale", () => {
     expect((await call(tripApi.PATCH, { id: db.bookings[0].id, status: "in-progress" }, ARUN)).status).toBe(409);
   });
 });
+
+describe("a published trip fills the quotation", async () => {
+  const trips = await import("@/app/api/admin/quotations/trips/route");
+  const get = async (query, as = PRIYA) => {
+    me = as;
+    const res = await trips.GET(new Request(`http://localhost/x?${query}`));
+    return { status: res.status, ...(await res.json()) };
+  };
+  const planOf = (trip) => ({ title: trip.title, from: { kind: trip.kind, slug: trip.slug, title: trip.title }, days: trip.days });
+
+  it("is found by place, and only by people who quote", async () => {
+    expect((await get("q=Gulmarg")).trips.map((t) => t.slug)).toContain("kashmir-valley-escape");
+    expect((await get("q=Iceland")).trips).toEqual([]);
+    expect((await get("q=Gulmarg", ARUN)).status).toBe(403);
+    expect((await get("kind=group&slug=no-such-trip")).status).toBe(404);
+  });
+
+  it("changes for one customer, keeps the photos, and stays as sent", async () => {
+    const { trip } = await get("kind=group&slug=kashmir-valley-escape");
+    const { quotation } = await quoted();
+    const days = trip.days.map((d, i) => (i ? d : { ...d, title: "Late arrival in Srinagar" }));
+    const draft = { ...DRAFT, itinerary: { ...planOf(trip), days }, content: { heroImageId: trip.cover.id, tripPhotos: [], dayPhotos: true, planKept: true } };
+    const { quotation: v2 } = await call(quotesApi.PATCH, { id: quotation.id, action: "revise" }, PRIYA);
+    const sent = await call(quotesApi.PATCH, { id: v2.id, action: "send", draft }, PRIYA);
+    expect(sent.message).toBeUndefined();
+    const kept = row("quotations", v2.id);
+    expect(kept.itinerary.days).toHaveLength(7);
+    expect(kept.itinerary.days[0].title).toBe("Late arrival in Srinagar");
+    expect(kept.itinerary.from.slug).toBe("kashmir-valley-escape");
+    expect(kept.content).toMatchObject({ heroImageId: "kashmir-valley-escape", dayPhotos: true, planKept: true });
+    expect((await get("kind=group&slug=kashmir-valley-escape")).trip.days[0].title).not.toBe("Late arrival in Srinagar");
+  });
+
+  it("writes borrowed days onto the quotation when it is sent", async () => {
+    db.leads = [{ id: "l_goa", name: "Test Rao", phone: "9811100000", destination: "Goa Beach Weekend", ownerId: PRIYA.id, status: "new", notes: [] }];
+    const { quotation } = await call(quotesApi.POST, { leadId: "l_goa", draft: { ...DRAFT, destination: "Goa Beach Weekend" } }, PRIYA);
+    expect(quotation.itinerary).toBeNull();
+    await call(quotesApi.PATCH, { id: quotation.id, action: "send" }, PRIYA);
+    expect(row("quotations", quotation.id).itinerary.days).toHaveLength(4);
+    expect(row("quotations", quotation.id).content).toMatchObject({ planKept: true, heroImageId: "goa-beach-weekend" });
+  });
+
+  it("an emptied plan stays empty", async () => {
+    db.leads = [{ id: "l_goa", name: "Test Rao", phone: "9811100000", destination: "Goa Beach Weekend", ownerId: PRIYA.id, status: "new", notes: [] }];
+    const { quotation } = await call(quotesApi.POST, { leadId: "l_goa", draft: { ...DRAFT, itinerary: { days: [] }, content: { planKept: true } } }, PRIYA);
+    await call(quotesApi.PATCH, { id: quotation.id, action: "send" }, PRIYA);
+    expect(row("quotations", quotation.id).itinerary.days).toEqual([]);
+  });
+});

@@ -25,6 +25,8 @@ export async function POST(request) {
       // Said to the assistant, and not on the enquiry.
       destination: z.string().trim().min(2).max(120).optional(),
       travellers: z.number().int().min(1).max(60).optional(),
+      // The day plan already on the screen. It is priced, never rewritten.
+      itinerary: z.object({ days: z.array(z.object({ day: z.number() }).passthrough()).min(1).max(60) }).passthrough().optional(),
     })
     .safeParse(await request.json().catch(() => ({})));
 
@@ -36,7 +38,7 @@ export async function POST(request) {
   if (!canSeeLead(user, lead)) return Response.json({ message: "No such lead." }, { status: 404 });
 
   try {
-    const { instruction, destination, travellers } = parsed.data;
+    const { instruction, destination, travellers, itinerary } = parsed.data;
     const elsewhere = destination && destination.toLowerCase() !== String(lead.destination ?? "").toLowerCase();
     const result = await draftQuotation({
       lead: {
@@ -45,6 +47,7 @@ export async function POST(request) {
         // The plan they saw was for another place.
         ...(elsewhere ? { destination, itinerary: null } : {}),
       },
+      itinerary: elsewhere ? undefined : itinerary,
       instruction,
     });
     if (result.error) return Response.json({ message: result.error }, { status: 502 });

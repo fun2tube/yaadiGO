@@ -21,7 +21,7 @@ import { AlertIcon, CheckIcon, ImageIcon, UploadIcon } from "@/components/icons"
 const CHIP =
   "shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-colors";
 
-export function useMediaLibrary(open, { category, query }) {
+export function useMediaLibrary(open, { category, query, near = "" }) {
   const [items, setItems] = useState([]);
   const [storage, setStorage] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -35,7 +35,7 @@ export function useMediaLibrary(open, { category, query }) {
       setLoading(true);
       setError(null);
       try {
-        const params = new URLSearchParams({ category: category || "all", q: query || "" });
+        const params = new URLSearchParams({ category: category || "all", q: query || "", ...(near ? { near } : {}) });
         const response = await fetch(`/api/admin/media?${params}`, { signal: controller.signal });
         const data = await response.json();
         if (!response.ok) throw new Error(data.message ?? "Could not load the library.");
@@ -51,19 +51,19 @@ export function useMediaLibrary(open, { category, query }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [open, category, query, version]);
+  }, [open, category, query, near, version]);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   return { items, storage, loading, error, reload };
 }
 
-export default function MediaPicker({ open, onClose, onPick, multiple = false, defaultCategory = "all", title = "Choose a photo" }) {
+export default function MediaPicker({ open, onClose, onPick, multiple = false, defaultCategory = "all", near = "", title = "Choose a photo" }) {
   const [category, setCategory] = useState(defaultCategory);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState([]);
   const [uploads, setUploads] = useState([]);
   const fileInput = useRef(null);
-  const { items, storage, loading, error, reload } = useMediaLibrary(open, { category, query });
+  const { items, storage, loading, error, reload } = useMediaLibrary(open, { category, query, near });
 
   useEffect(() => {
     if (!open) return undefined;
@@ -214,6 +214,12 @@ export default function MediaPicker({ open, onClose, onPick, multiple = false, d
               <p className="mt-1 text-[12px] text-paper-text-faint">Upload one from your phone or computer.</p>
             </div>
           ) : (
+            <>
+            {near.trim() && !query && (
+              <p className="mb-2 text-[12px] text-paper-text-muted">
+                {items[0]?.near ? "Photos that name this place come first." : "No photo here names this place yet. These show other places."}
+              </p>
+            )}
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
               {items.map((item) => (
                 <button
@@ -244,6 +250,7 @@ export default function MediaPicker({ open, onClose, onPick, multiple = false, d
                 </button>
               ))}
             </div>
+            </>
           )}
         </div>
 
@@ -276,7 +283,7 @@ export default function MediaPicker({ open, onClose, onPick, multiple = false, d
  * `value` is { id?, url?, alt? } — a built-in photo by id, anything else by
  * URL (lib/media-rules.js pickValue).
  */
-export function ImageField({ value, onChange, category = "all", label = "Photo" }) {
+export function ImageField({ value, onChange, category = "all", label = "Photo", near = "" }) {
   const [open, setOpen] = useState(false);
   const [pasting, setPasting] = useState(false);
   const src = value?.url || (value?.id ? getImage(value.id)?.src : null);
@@ -318,6 +325,7 @@ export function ImageField({ value, onChange, category = "all", label = "Photo" 
         open={open}
         onClose={() => setOpen(false)}
         defaultCategory={category}
+        near={near}
         title={`Choose ${label.toLowerCase()}`}
         onPick={([item]) => onChange(pickValue(item))}
       />

@@ -172,6 +172,11 @@ export async function renderPdf({ origin, path, inject = null, title = "YaadiGo"
       } catch {
         return req.abort();
       }
+      // Chromium copies a JPEG into the PDF as it is, and unpacks WebP into
+      // something six times bigger: two photos made a 1.7 MB quotation.
+      if (sameOrigin && url.includes("/_next/image")) {
+        return req.continue({ headers: { ...req.headers(), accept: "image/jpeg,image/png,*/*;q=0.8" } });
+      }
       if (sameOrigin) return req.continue();
       const type = req.resourceType();
       if (type === "image" || type === "font" || type === "stylesheet") return req.continue();
