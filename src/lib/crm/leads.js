@@ -99,7 +99,7 @@ const DUPLICATE_WINDOW_DAYS = 90;
  * Closed leads are excluded on purpose: someone who enquired, went quiet and
  * came back six weeks later is a fresh opportunity, not an old one reopened.
  */
-async function findRecentDuplicate(enquiry) {
+export async function findOpenLead(enquiry) {
   const key = phoneKey(enquiry.phone);
   const email = String(enquiry.email ?? "").trim().toLowerCase() || null;
   if (!key && !email) return null;
@@ -183,10 +183,12 @@ export function estimateLeadValue(enquiry) {
   return forGroup ? Math.round(stated) : Math.round(stated) * heads;
 }
 
-export async function captureLead(enquiry, { ownerId: givenOwner = null, quietForCustomer = false } = {}) {
+export async function captureLead(enquiry, { ownerId: givenOwner = null, quietForCustomer = false, actor = null } = {}) {
   // The website visit this enquiry came from, if any: what ties the lead (and
   // later the booking's money) to the channel that brought the customer.
-  const visitId = enquiry.visitId ?? (await currentVisitId());
+  // `null` means "there was none": a walk-in typed in by staff was being
+  // credited to whatever ad had last brought that staff member to the site.
+  const visitId = enquiry.visitId === undefined ? await currentVisitId() : enquiry.visitId;
   const source = enquiry.source ?? "unknown";
 
   // The person behind it. Never allowed to lose the lead: a customer that
@@ -200,7 +202,7 @@ export async function captureLead(enquiry, { ownerId: givenOwner = null, quietFo
 
   // A repeat enquiry becomes an interaction on the lead that already exists,
   // never a second lead.
-  const duplicate = await findRecentDuplicate(enquiry);
+  const duplicate = await findOpenLead(enquiry);
   if (duplicate) {
     await trackServerEvent(visitId, "enquiry_submitted", { form: source, repeat: true });
     const summary = [enquiry.destination, enquiry.dates, enquiry.message]
@@ -214,8 +216,8 @@ export async function captureLead(enquiry, { ownerId: givenOwner = null, quietFo
         {
           body: `Enquired again via ${enquiry.source ?? "the website"}${summary ? ` — ${summary}` : ""}`,
           at: new Date().toISOString(),
-          byId: null,
-          byName: "Website",
+          byId: actor?.id ?? null,
+          byName: actor ? (actor.name ?? actor.email ?? null) : "Website",
         },
       ],
       // A second enquiry is a buying signal, so it goes back to the top of the
@@ -226,6 +228,11 @@ export async function captureLead(enquiry, { ownerId: givenOwner = null, quietFo
       customerId: duplicate.customerId ?? customerId,
       email: duplicate.email ?? enquiry.email ?? null,
       phone: duplicate.phone ?? enquiry.phone ?? null,
+      // What the first enquiry left blank, so nobody types it a second time.
+      destination: duplicate.destination || enquiry.destination || null,
+      dates: duplicate.dates || enquiry.dates || null,
+      groupSize: duplicate.groupSize ?? enquiry.groupSize ?? null,
+      departureDate: duplicate.departureDate ?? enquiry.departureDate ?? null,
     });
 
     await emit(
@@ -236,7 +243,7 @@ export async function captureLead(enquiry, { ownerId: givenOwner = null, quietFo
         destination: enquiry.destination ?? null,
         summary: `Enquired again — ${summary || "no details"}`,
       },
-      { leadId: updated.id, ownerId: updated.ownerId ?? null }
+      { leadId: updated.id, ownerId: updated.ownerId ?? null, actorId: actor?.id ?? null, actorName: actor?.name ?? null }
     );
 
     return updated;
@@ -282,11 +289,11 @@ export async function captureLead(enquiry, { ownerId: givenOwner = null, quietFo
         "Thanks — we have your enquiry. A travel expert will be in touch shortly with options.",
       hasItinerary: Boolean(lead.itinerary),
     },
-    { leadId: lead.id, ownerId }
+    { leadId: lead.id, ownerId, actorId: actor?.id ?? null, actorName: actor?.name ?? null }
   );
 
   if (ownerId) {
-    await emit("lead.assigned", contactOf(lead), { leadId: lead.id, ownerId });
+    await emit("lead.assigned", contactOf(lead), { leadId: lead.id, ownerId, actorId: actor?.id ?? null, actorName: actor?.name ?? null });
   }
 
   await trackServerEvent(visitId, "enquiry_submitted", { form: source, leadId: lead.id });

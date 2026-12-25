@@ -3,7 +3,8 @@ import { canSeeLead } from "@/lib/crm/scope";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import "@/lib/crm";
-import { addNote, captureLead, logCall, setFollowUp, setStage, transfer } from "@/lib/crm/leads";
+import { addNote, captureLead, findOpenLead, logCall, setFollowUp, setStage, transfer } from "@/lib/crm/leads";
+import { listUsers } from "@/lib/cms/users";
 import { MANUAL_SOURCES } from "@/lib/marketplace/leads-shared";
 import { filterLeads } from "@/lib/crm/workspace";
 import {
@@ -12,6 +13,7 @@ import {
   LOST_REASONS,
   seesEveryLead,
   seesSaleMoney,
+  userCan,
 } from "@/lib/crm/schema";
 
 export const dynamic = "force-dynamic";
@@ -157,6 +159,11 @@ const AddSchema = z
     groupSize: z.union([z.number(), z.string()]).optional(),
     message: z.string().trim().max(2000).optional().default(""),
     source: z.enum(MANUAL_SOURCES.map((s) => s.value)),
+    departureDate: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2027-06-15.")]).optional().default(""),
+    // Added from the New quotation screen: whoever is quoting keeps the lead.
+    forQuote: z.boolean().optional().default(false),
+    // Theirs is a colleague's customer, and they chose to pass the message on.
+    tellOwner: z.boolean().optional().default(false),
   })
   .refine((v) => v.phone.replace(/\D/g, "").length >= 10 || v.email.includes("@"), {
     message: "Add a phone number or an email.",
@@ -166,6 +173,10 @@ const AddSchema = z
  * A lead staff add by hand: a phone call, a walk-in, an Instagram DM, a
  * referral or a Meta lead sheet. It goes through the same capture as the
  * website, so a repeat merges into the lead already there.
+ *
+ * Whoever adds it keeps it when they only see their own leads: it used to go
+ * to the next person in turn, and the one who took the call was sent back to
+ * the list, unable to open what they had just typed.
  */
 export async function POST(request) {
   const { user, denied } = await authorise("leads.write");
@@ -176,6 +187,18 @@ export async function POST(request) {
   }
   const v = parsed.data;
   const size = Number.parseInt(String(v.groupSize ?? ""), 10);
+
+  const open = await findOpenLead(v);
+  const theirs = open && !canSeeLead(user, open);
+  if (theirs && !v.tellOwner) {
+    const holder = (await listUsers()).find((u) => u.id === open.ownerId);
+    return Response.json(
+      { message: `${holder?.name ?? "A colleague"} already has an open enquiry from this customer.`, heldBy: holder?.name ?? "a colleague" },
+      { status: 409 }
+    );
+  }
+
+  const keeps = (v.forQuote && userCan(user, "quotations.write")) || !seesEveryLead(user);
   const lead = await captureLead({
     name: v.name,
     phone: v.phone || null,
@@ -185,7 +208,15 @@ export async function POST(request) {
     groupSize: Number.isInteger(size) && size > 0 && size <= 500 ? size : null,
     message: [v.message, `Added by ${user.name ?? user.email}`].filter(Boolean).join("\n"),
     source: v.source,
+    departureDate: v.departureDate || null,
     visitId: null,
+  }, {
+    ownerId: keeps ? user.id : null,
+    // They are on the phone with us or at the desk, and the quotation is the
+    // next thing they get. "We have your enquiry" on top of it is noise.
+    quietForCustomer: v.forQuote,
+    actor: user,
   });
-  return Response.json({ lead });
+  if (theirs) return Response.json({ passedOn: true });
+  return Response.json({ lead, existed: Boolean(open) });
 }

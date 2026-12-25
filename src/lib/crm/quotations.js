@@ -3,10 +3,11 @@ import { SITE_URL } from "@/lib/site";
 
 import crypto from "node:crypto";
 import { createRecord, getRecord, listRecords, updateRecord } from "@/lib/cms/records";
+import { currentVersion } from "@/lib/crm/quote-versions";
 import { QUOTE_LINE_KIND_VALUES, QUOTE_STATUS_VALUES } from "@/lib/crm/schema";
 import { emit } from "@/lib/crm/events";
 import { seatedTravellers } from "@/lib/crm/brief";
-import { getLead } from "@/lib/crm/leads";
+import { LEADS, getLead } from "@/lib/crm/leads";
 
 /**
  * Quotations.
@@ -134,7 +135,7 @@ export async function createQuotation({ leadId, draft, actor }) {
   if (invalid) return { error: invalid };
 
   const existing = (await listRecords(QUOTATIONS)).filter((q) => q.leadId === leadId);
-  const version = existing.length + 1;
+  const version = Math.max(0, ...existing.map((q) => Number(q.version) || 0)) + 1;
 
   // The confirmed head count beats `groupSize`, which is whatever the website
   // form collected and cannot tell an adult from a four-year-old. Infants are
@@ -156,7 +157,10 @@ export async function createQuotation({ leadId, draft, actor }) {
     title: draft.title?.trim() || `${lead.destination ?? "Custom trip"} — proposal`,
     destination: draft.destination ?? lead.destination ?? null,
     durationDays: draft.durationDays ?? null,
-    startDate: draft.startDate ?? null,
+    // The date confirmed on the lead, unless this quotation says otherwise. It
+    // follows the quotation onto the booking; without it operations was handed
+    // a trip with "no date set".
+    startDate: draft.startDate === undefined ? lead.departureDate ?? null : draft.startDate || null,
     summary: draft.summary ?? null,
     itinerary: draft.itinerary ?? lead.itinerary ?? null,
     inclusions: draft.inclusions ?? [],
@@ -231,7 +235,7 @@ export async function updateDraft(id, patch, { actor } = {}) {
     summary: patch.summary ?? quotation.summary,
     destination: patch.destination ?? quotation.destination,
     durationDays: patch.durationDays ?? quotation.durationDays,
-    startDate: patch.startDate ?? quotation.startDate,
+    startDate: patch.startDate === undefined ? quotation.startDate : patch.startDate || null,
     inclusions: patch.inclusions ?? quotation.inclusions,
     exclusions: patch.exclusions ?? quotation.exclusions,
     terms: patch.terms ?? quotation.terms,
@@ -248,6 +252,7 @@ export async function sendQuotation(id, { actor } = {}) {
   const quotation = await getRecord(QUOTATIONS, id);
   if (!quotation) return { error: "No such quotation." };
   if (quotation.status !== "draft") return { error: "Only a draft can be sent." };
+  if (!(Number(quotation.total) > 0)) return { error: "Add a price before you send it. The total is ₹0." };
 
   const lead = await getLead(quotation.leadId);
   const sent = await updateRecord(QUOTATIONS, id, {
@@ -272,7 +277,7 @@ export async function sendQuotation(id, { actor } = {}) {
       title: sent.title,
       version: sent.version,
       summary: `v${sent.version} · ₹${Number(sent.total).toLocaleString("en-IN")}`,
-      customerMessage: `Your quotation for ${sent.title} is ready: ₹${Number(
+      customerMessage: `Your ${sent.version > 1 ? "updated quotation" : "quotation"} for ${sent.title} is ready: ₹${Number(
         sent.total
       ).toLocaleString("en-IN")} for ${sent.travellers} travellers. View it here: ${SITE_URL}/q/${sent.token}`,
       url: `${SITE_URL}/q/${sent.token}`,
@@ -305,13 +310,32 @@ export async function decide(id, decision, { actor, note } = {}) {
 
   const lead = await getLead(quotation.leadId);
 
+  // What the customer asked us to change. It was saved on the quotation and
+  // shown on no screen, so the desk had to ring and ask again. Now it is on
+  // the lead's notes too, and the lead is due today.
+  const asked = decision === "rejected" ? String(note ?? "").trim() : "";
+  if (lead && asked) {
+    await updateRecord(LEADS, lead.id, {
+      followUpAt: new Date().toISOString(),
+      notes: [
+        ...(lead.notes ?? []),
+        {
+          body: `Asked for changes to quotation v${updated.version}: ${asked}`,
+          at: new Date().toISOString(),
+          byId: actor?.id ?? null,
+          byName: actor?.name ?? lead.name ?? "Customer",
+        },
+      ],
+    });
+  }
+
   await emit(
     decision === "approved" ? "quotation.approved" : "quotation.rejected",
     {
       customerName: lead?.name ?? null,
       title: updated.title,
       version: updated.version,
-      summary: `v${updated.version} ${decision}`,
+      summary: asked ? `v${updated.version} · wants changes: “${asked.slice(0, 160)}”` : `v${updated.version} ${decision}`,
     },
     {
       leadId: updated.leadId,
@@ -381,7 +405,7 @@ export async function discardDraft(id, { actor } = {}) {
   return { quotation: updated };
 }
 
-export async function reviseQuotation(id, { actor } = {}) {
+export async function reviseQuotation(id, { actor, startDate } = {}) {
   const previous = await getRecord(QUOTATIONS, id);
   if (!previous) return { error: "No such quotation." };
   if (previous.status === "draft") {
@@ -394,7 +418,10 @@ export async function reviseQuotation(id, { actor } = {}) {
   const siblings = await listQuotations({ leadId: previous.leadId });
   const openDraft = siblings.find((q) => q.status === "draft");
   if (openDraft) {
-    return { error: `There is already an unsent draft (v${openDraft.version}). Finish or discard it first.` };
+    return {
+      error: `There is already an unsent draft (v${openDraft.version}). Finish or discard it first.`,
+      draftId: openDraft.id,
+    };
   }
 
   const version = Math.max(...siblings.map((q) => q.version)) + 1;
@@ -410,6 +437,13 @@ export async function reviseQuotation(id, { actor } = {}) {
     sentAt: null,
     decidedAt: null,
     decisionNote: null,
+    // Its own clock: the old version's reminders were copied along, so a
+    // second version was never chased, and an old "valid to" date would have
+    // expired the new one the hour it was sent.
+    reminders: [],
+    coldFlaggedAt: null,
+    validUntil: previous.validUntil && new Date(previous.validUntil) > new Date() ? previous.validUntil : null,
+    startDate: startDate ?? previous.startDate ?? null,
     revisionOf: previous.id,
     createdById: actor?.id ?? null,
     createdByName: actor?.name ?? null,
@@ -507,5 +541,17 @@ export async function getByToken(token) {
   if (!quotation) return null;
   // A draft has not been sent; its link must not work yet.
   if (!QUOTE_STATUS_VALUES.includes(quotation.status) || quotation.status === "draft") return null;
+  // A draft thrown away before it was sent was never shown to anyone.
+  if (quotation.status === "superseded" && !quotation.sentAt) return null;
   return quotation;
+}
+
+/**
+ * The version that replaced this one, for a customer who opened an old link.
+ * Null while theirs is still the one on the table.
+ */
+export async function newerVersionOf(quotation) {
+  if (quotation?.status !== "superseded") return null;
+  const now = currentVersion(await listQuotations({ leadId: quotation.leadId }));
+  return now && now.id !== quotation.id && now.status !== "superseded" ? now : null;
 }

@@ -3,13 +3,14 @@ import "server-only";
 import { captureLead } from "@/lib/crm/leads";
 import { createRecord } from "@/lib/cms/records";
 import { isPractice, PRACTICE_SOURCE } from "@/lib/crm/practice-shared";
-import { userCan } from "@/lib/crm/schema";
+import { seesEveryLead } from "@/lib/crm/schema";
 
 /**
  * Save a lead the person dictated and approved.
  *
  * The same capture as the Add lead form, so a repeat joins the lead already
- * there. The person who brought it in keeps it, unless they are not in sales.
+ * there. The person who brought it in keeps it, unless they run the whole
+ * desk: then it takes its turn like any other.
  */
 export async function saveNewLead(input, { actor }) {
   const { quote, note, ...details } = input;
@@ -28,5 +29,5 @@ export async function saveNewLead(input, { actor }) {
     const now = new Date().toISOString();
     return createRecord("leads", { ...enquiry, name: `${enquiry.name} (Practice)`, source: PRACTICE_SOURCE, status: "new", ownerId: actor.id, notes: [], followUpAt: now, receivedAt: now });
   }
-  return captureLead(enquiry, { ownerId: actor.role === "sales" && userCan(actor, "leads.write") ? actor.id : null });
+  return captureLead(enquiry, { ownerId: seesEveryLead(actor) ? null : actor.id, actor });
 }

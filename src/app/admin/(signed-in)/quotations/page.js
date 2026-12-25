@@ -72,6 +72,9 @@ export default async function QuotationsPage({ searchParams }) {
     filters: { status, ownerId, query: params.q ?? "" },
   });
 
+  const leadName = new Map(leads.map((l) => [l.id, l.name]));
+  const drafts = canWrite ? quotations.filter((q) => q.status === "draft" && (!scope || q.ownerId === scope)) : [];
+
   const sellers = users.filter((u) => quotations.some((q) => q.ownerId === u.id));
 
   // Leads worth quoting: spoken to, not yet won or lost, no quotation out.
@@ -108,10 +111,37 @@ export default async function QuotationsPage({ searchParams }) {
             Every quotation sent — to whom, by whom, for how much, and what happened. {seesTeam ? "Whole desk." : "Yours."}
           </p>
         </div>
-        <a href={csvHref} className="rounded-xl border border-paper-line-strong px-3.5 py-2 text-[12.5px] font-bold text-paper-text">
-          Download CSV
-        </a>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          {canWrite && (
+            <Link href="/admin/quotations/new" className="flex h-11 flex-1 items-center justify-center rounded-xl bg-accent px-5 text-[14px] font-bold text-white sm:flex-none">
+              + New quotation
+            </Link>
+          )}
+          <a href={csvHref} className="flex h-11 items-center rounded-xl border border-paper-line-strong px-3.5 text-[12.5px] font-bold text-paper-text">
+            Download CSV
+          </a>
+        </div>
       </header>
+
+      {/* Not sent yet, so they are in none of the "sent" lists below: a saved
+          draft looked lost unless you knew to pick the Drafts filter. */}
+      {drafts.length > 0 && (
+        <section className="mb-4">
+          <h2 className="text-[13px] font-semibold text-paper-text-muted">Not sent yet ({drafts.length})</h2>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {drafts.slice(0, 6).map((q) => (
+              <Link key={q.id} href={`/admin/quotations/${q.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-paper-line bg-card px-4 py-3 hover:border-accent">
+                <span className="min-w-0">
+                  <span className="block truncate text-[14px] font-bold text-paper-text">{leadName.get(q.leadId) ?? "Customer"}</span>
+                  <span className="block truncate text-[12.5px] text-paper-text-muted">{q.title} · v{q.version}</span>
+                </span>
+                <span className="shrink-0 text-right text-[13px] font-bold text-accent-deep">{money(q.total)}<br />Finish</span>
+              </Link>
+            ))}
+          </div>
+          {drafts.length > 6 && <Link href="?status=draft" className="mt-2 inline-block text-[13px] font-semibold text-accent-deep">All {drafts.length} drafts</Link>}
+        </section>
+      )}
 
       {/* Period */}
       <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">

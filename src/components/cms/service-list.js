@@ -170,7 +170,7 @@ function ServiceRow({ service, onPatch, onRemove, busy, canEdit }) {
   );
 }
 
-export default function ServiceList({ bookingId, initialServices, canEdit }) {
+export default function ServiceList({ bookingId, initialServices, canEdit, quoted = false }) {
   const [services, setServices] = useState(initialServices ?? []);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState({ kind: "hotel", title: "" });
@@ -195,6 +195,29 @@ export default function ServiceList({ bookingId, initialServices, canEdit }) {
         return;
       }
       setServices((prev) => prev.map((s) => (s.id === id ? data.service : s)));
+    } catch {
+      setError("Couldn't reach the server.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** What was sold, listed as what has to be arranged, so nobody types it again. */
+  async function bringQuoted() {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/admin/operations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId, fromQuotation: true }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(data.message ?? "That didn't work. Try again.");
+        return;
+      }
+      setServices((prev) => [...prev, ...data.services]);
     } catch {
       setError("Couldn't reach the server.");
     } finally {
@@ -228,8 +251,11 @@ export default function ServiceList({ bookingId, initialServices, canEdit }) {
 
   async function remove(id) {
     setBusy(true);
-    await fetch(`/api/admin/operations?id=${id}`, { method: "DELETE" }).catch(() => {});
-    setServices((prev) => prev.filter((s) => s.id !== id));
+    setError(null);
+    // Gone from the screen only once it is gone from the trip.
+    const response = await fetch(`/api/admin/operations?id=${id}`, { method: "DELETE" }).catch(() => null);
+    if (response?.ok) setServices((prev) => prev.filter((s) => s.id !== id));
+    else setError("That wasn't removed. Check the connection and try again.");
     setBusy(false);
   }
 
@@ -280,6 +306,17 @@ export default function ServiceList({ bookingId, initialServices, canEdit }) {
         <p className="mt-2.5 flex items-start gap-1.5 text-[12.5px] font-semibold text-danger">
           <AlertIcon size={13} /> {error}
         </p>
+      )}
+
+      {canEdit && quoted && (
+        <button
+          type="button"
+          onClick={bringQuoted}
+          disabled={busy}
+          className="mt-3 w-full rounded-xl border border-accent px-4 py-3 text-[13.5px] font-bold text-accent-deep disabled:opacity-40"
+        >
+          {services.length ? "Add anything new from the quotation" : "List everything on the quotation"}
+        </button>
       )}
 
       {canEdit &&

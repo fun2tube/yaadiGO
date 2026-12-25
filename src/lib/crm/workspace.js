@@ -185,7 +185,10 @@ export async function filterLeads({
 
   if (search?.trim()) {
     const needle = search.trim().toLowerCase();
+    // "98765 43210", "+91 98765-43210" and "9876543210" are one number.
+    const digits = /[a-z]/.test(needle) ? "" : needle.replace(/\D/g, "").slice(-10);
     rows = rows.filter((l) =>
+      (digits.length >= 4 && String(l.phone ?? "").replace(/\D/g, "").includes(digits)) ||
       `${l.name ?? ""} ${l.phone ?? ""} ${l.email ?? ""} ${l.destination ?? ""} ${l.company ?? ""}`
         .toLowerCase()
         .includes(needle)
