@@ -52,7 +52,7 @@ export default async function ManifestPage({ params }) {
         </p>
         <p className="mt-1 text-[12px] text-paper-text-faint">
           Trip leader: ______________________ · Vehicle: ______________________ · Printed{" "}
-          {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+          {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}
         </p>
       </header>
 
@@ -67,35 +67,34 @@ export default async function ManifestPage({ params }) {
             <tr className="border-b border-paper-line-strong font-mono text-[9.5px] uppercase tracking-[0.08em] text-paper-text-faint">
               <th className="py-2 pr-2">#</th>
               <th className="py-2 pr-2">Lead traveller</th>
-              <th className="py-2 pr-2">Phone</th>
               <th className="py-2 pr-2 text-center">Pax</th>
               <th className="py-2 pr-2">Room</th>
               <th className="py-2 pr-2">Joins at</th>
-              <th className="py-2 pr-2 text-right">Balance due</th>
-              <th className="py-2">Ref</th>
+              <th className="py-2 text-right">Balance due</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((b, i) => (
               <tr key={b.id} className="border-b border-paper-line align-top">
                 <td className="py-2 pr-2 text-paper-text-faint">{i + 1}</td>
-                <td className="py-2 pr-2 font-semibold text-paper-text">{b.name ?? "—"}</td>
-                <td className="py-2 pr-2 text-paper-text-muted">{b.phone ?? "—"}</td>
+                <td className="py-2 pr-2">
+                  <span className="block font-semibold text-paper-text">{b.name ?? "—"}</span>
+                  {b.phone && <a href={`tel:${b.phone.replace(/[^\d+]/g, "")}`} className="block py-0.5 text-paper-text-muted">{b.phone}</a>}
+                  <span className="block font-mono text-[10.5px] text-paper-text-faint">{b.reference ?? ""}</span>
+                </td>
                 <td className="py-2 pr-2 text-center font-semibold">{b.travellers}</td>
                 <td className="py-2 pr-2 text-paper-text-muted">{b.sharing ?? "—"}</td>
                 <td className="py-2 pr-2 text-paper-text-muted">{b.pickup ?? "—"}</td>
-                <td className="py-2 pr-2 text-right font-semibold">{money(Math.max(0, (b.total ?? 0) - (b.collected ?? 0)))}</td>
-                <td className="py-2 font-mono text-[11px] text-paper-text-faint">{b.reference ?? ""}</td>
+                <td className="py-2 text-right font-semibold">{money(Math.max(0, (b.total ?? 0) - (b.collected ?? 0)))}</td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr className="font-bold">
-              <td colSpan={3} className="py-2 pr-2">Total</td>
+              <td colSpan={2} className="py-2 pr-2">Total</td>
               <td className="py-2 pr-2 text-center">{travellers}</td>
               <td colSpan={2} />
-              <td className="py-2 pr-2 text-right">{money(due)}</td>
-              <td />
+              <td className="py-2 text-right">{money(due)}</td>
             </tr>
           </tfoot>
         </table>

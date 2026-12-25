@@ -2,8 +2,7 @@ import { authorise } from "@/lib/cms/auth";
 import { listBookingsFor } from "@/lib/cms/bookings";
 import { listRecords } from "@/lib/cms/records";
 import { PAYMENTS } from "@/lib/crm/payments";
-import { PAYMENT_VIEWS, buildPaymentRegister, paymentCsv } from "@/lib/crm/payment-register";
-import { resolvePeriod } from "@/lib/crm/periods";
+import { PAYMENT_VIEWS, buildPaymentRegister, paymentCsv, paymentPeriod } from "@/lib/crm/payment-register";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +11,7 @@ export async function GET(request) {
   const { user, denied } = await authorise("bookings.read");
   if (denied) return denied;
   const p = new URL(request.url).searchParams;
-  const period = resolvePeriod(p.get("period") ?? "30d", { from: p.get("from"), to: p.get("to"), fallback: "30d" });
+  const period = paymentPeriod(Object.fromEntries(p));
   const view = PAYMENT_VIEWS.some((v) => v.key === p.get("view")) ? p.get("view") : "all";
   const [payments, bookings] = await Promise.all([listRecords(PAYMENTS), listBookingsFor(user)]);
   const { rows } = buildPaymentRegister({ payments, bookings, period, view, query: p.get("q") ?? "" });

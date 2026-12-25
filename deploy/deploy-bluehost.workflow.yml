@@ -46,7 +46,7 @@ on:
           - inspect    # read-only look at the server
           - bootstrap  # first time only: Docker + nginx-proxy + HTTPS
           - cutover    # route yaadigo.com to the app (go live)
-          - rollback   # unroute it again
+          - rollback   # put the version before the last deploy back, no build
           - backup     # dump the database and photos on the server
           - schedule   # install the nightly backup, weekly check and hourly follow-ups
           - follow-ups # run the CRM follow-up job once

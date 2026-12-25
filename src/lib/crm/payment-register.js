@@ -1,4 +1,4 @@
-import { inPeriod } from "@/lib/crm/periods";
+import { inPeriod, resolvePeriod } from "@/lib/crm/periods";
 
 /**
  * Every rupee that moved, and every try that didn't, in one list: payments
@@ -12,6 +12,16 @@ export const PAYMENT_VIEWS = [
   { key: "failed", label: "Failed" },
   { key: "link", label: "Links and QRs" },
 ];
+
+/**
+ * The dates asked for. A search with no dates looks at every payment ever:
+ * somebody looking for a customer's payment should not have to know its month.
+ */
+export function paymentPeriod({ period, from, to, q } = {}) {
+  const key = period || (String(q ?? "").trim() ? "any" : "30d");
+  if (key === "any") return { key, label: "Any time", since: new Date(0), until: new Date(8.64e15) };
+  return resolvePeriod(key, { from, to, fallback: "30d" });
+}
 
 /** YaadiGo's own discount is booked as a payment so the booking adds up; no money came in. */
 export const isOffer = (row) => row.method === "YaadiGo offer";

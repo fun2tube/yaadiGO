@@ -61,8 +61,7 @@ export default async function DeparturesPage() {
       <header className="mb-5">
         <h1 className="font-display text-[26px] font-bold tracking-tight text-paper-text">Departures</h1>
         <p className="mt-1 text-[13.5px] leading-relaxed text-paper-text-muted">
-          Every group-tour batch, soonest first. Seats left are worked out from confirmed bookings and
-          active holds — open a batch to hold seats, work its waitlist or print the traveller list.
+          Open a trip date to hold seats, see who is on it or print the traveller list.
         </p>
       </header>
       <DepartureBoard rows={rows} />
