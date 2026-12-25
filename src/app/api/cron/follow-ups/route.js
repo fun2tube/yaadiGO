@@ -7,6 +7,7 @@ import { razorpayConfigured } from "@/lib/crm/razorpay";
 import { databaseConfigured } from "@/db";
 import { runTripReminders } from "@/lib/marketplace/trip-reminders";
 import { runAdConversions } from "@/lib/analytics/conversions";
+import { announceChanges } from "@/lib/seo/indexnow";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -84,8 +85,19 @@ export async function GET(request) {
     return { error: String(error) };
   });
 
+  // Pages staff changed since the last look, told to Bing. Twice an hour, and
+  // nothing goes out when nothing changed.
+  const indexnow =
+    minute < 1 || minute === 15
+      ? await announceChanges().catch((error) => {
+          console.error("[cron] indexnow failed", error);
+          return { error: String(error) };
+        })
+      : { skipped: true };
+
   const result = {
     ads,
+    indexnow,
     quotations: chases.status === "fulfilled" ? chases.value : { error: String(chases.reason) },
     leads: sla.status === "fulfilled" ? sla.value : { error: String(sla.reason) },
     outbox: outbox.status === "fulfilled" ? outbox.value : { error: String(outbox.reason) },

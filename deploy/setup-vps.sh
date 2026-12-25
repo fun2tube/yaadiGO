@@ -148,6 +148,8 @@ inspect() {
   done
   log "Port 5433 (the database's localhost port)"
   ss -ltn | awk 'NR==1 || /:5433 /'
+  live_pages_check || true
+  not_found_report || true
   leads_report
   app_install_check
   trip_save_check
@@ -554,6 +556,8 @@ app() {
   echo "in $DB_PASSWORD_FILE"
 
   log "Environment"
+  # Only the live server tells Bing about changed pages (src/lib/seo/indexnow.js).
+  env_default INDEXNOW on
   write_env
 
   log "Database"
@@ -582,13 +586,15 @@ app() {
   # src/app/api/cron/maintenance. The secret is read inside the container.
   docker exec yaadigo-app node -e '
     fetch("http://127.0.0.1:3000/api/cron/maintenance", { headers: { authorization: "Bearer " + process.env.CRON_SECRET } })
-      .then(async (r) => { const b = await r.json(); console.log(r.status, JSON.stringify({ moved: b.trips?.moved?.length, skipped: b.trips?.skipped?.length, failed: b.trips?.failed ?? b.message, vendorCreated: b.vendor?.created, vendorTopped: b.vendor?.topped?.length, vendorFailed: b.vendor?.failed, customCreated: b.custom?.created, customFailed: b.custom?.failed, reworded: b.wording?.changed?.length, wordingFailed: b.wording?.failed }));  process.exitCode = r.ok ? 0 : 1; })
+      .then(async (r) => { const b = await r.json(); console.log(r.status, JSON.stringify({ moved: b.trips?.moved?.length, skipped: b.trips?.skipped?.length, failed: b.trips?.failed ?? b.message, vendorCreated: b.vendor?.created, vendorTopped: b.vendor?.topped?.length, vendorFailed: b.vendor?.failed, customCreated: b.custom?.created, customFailed: b.custom?.failed, reworded: b.wording?.changed?.length, wordingFailed: b.wording?.failed, indexnow: b.indexnow }));  process.exitCode = r.ok ? 0 : 1; })
       .catch((e) => { console.log("maintenance failed:", e.message); process.exitCode = 1; });
   ' || echo "Maintenance did not complete: check docker logs yaadigo-app"
 
   if [ -s "$APP_DIR/.env.routing" ]; then
     page_cache || echo "page cache: step failed, site still served without it"
     echo "Live: routed to $HOSTS."
+    live_pages_check || true
+    not_found_report || true
   else
     echo "Not routed yet. yaadigo.com still shows $OLD_CONTAINER. Run: bash $0 cutover"
   fi
@@ -890,6 +896,49 @@ site_hosts() {
   { docker exec rentals-caddy-1 sh -c 'cat /etc/caddy/Caddyfile /etc/caddy/sites/*.caddy /data/migrated/*.caddy 2>/dev/null' 2>/dev/null \
       | grep -E '^[^#[:space:]][^{]*\{' | sed 's/{.*//' | tr ', ' '\n\n' ; } \
     | sed 's#^https\?://##; s#:.*##' | grep -E '^[a-z0-9.-]+\.[a-z]{2,}$' | grep -v '^\*' | sort -u
+}
+
+# Every address in the sitemap, asked for the way Google's crawler asks. Prints
+# public paths, status codes and how many other pages link to each. Read only.
+live_pages_check() {
+  log "Every sitemap page, as Googlebot (status  linked from  path)"
+  local dir agent path n code robots links bad=0
+  dir="$(mktemp -d)"
+  agent='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+  get() { curl -s -m 30 -A "$agent" --resolve yaadigo.com:443:127.0.0.1 "$@"; }
+  get https://yaadigo.com/sitemap.xml | grep -oE '<loc>https://yaadigo\.com[^<]*' | sed 's#<loc>https://yaadigo.com##' > "$dir/paths"
+  n=0
+  while read -r path; do
+    n=$((n + 1))
+    code="$(get -D "$dir/$n.head" -o "$dir/$n.html" -w '%{http_code}' "https://yaadigo.com$path" < /dev/null)"
+    robots=""
+    if grep -qi '^x-robots-tag:.*noindex' "$dir/$n.head" || grep -qiE '<meta name="robots"[^>]*noindex' "$dir/$n.html"; then robots="noindex"; fi
+    grep -oE 'href="/[^"#?]*' "$dir/$n.html" | sed 's/href="//' | sort -u | grep -vxF "$path" >> "$dir/links" || true
+    printf '%s\t%s\t%s\n' "$code" "$path" "$robots" >> "$dir/result"
+    sleep 0.1
+  done < "$dir/paths"
+  while IFS="$(printf '\t')" read -r code path robots; do
+    links="$(grep -cxF "$path" "$dir/links" || true)"
+    if [ "$code" != 200 ] || [ -n "$robots" ] || [ "$links" = 0 ]; then bad=$((bad + 1)); robots="$robots  <-- look"; fi
+    printf '%s  %4s  %s %s\n' "$code" "$links" "$path" "$robots"
+  done < "$dir/result"
+  echo "pages: $n, needing a look: $bad"
+  rm -rf "$dir"
+}
+
+# Public trip and guide addresses that answered 404, from the web server's own
+# log. Only these three kinds of path, no visitor details.
+not_found_report() {
+  log "Trip and guide pages answered with 404 (path, last day, times)"
+  timeout 90 docker logs nginx-proxy 2>/dev/null | grep -aE '^(www\.)?yaadigo\.com ' \
+    | grep -aoE '\[[0-9]{2}/[A-Za-z]{3}/[0-9]{4}[^]]*\] "(GET|HEAD) /(group-tours|customized-tours|blog)/[a-z0-9-]+[ ?][^"]*" 404' \
+    | sed -E 's/^\[([^:]*):.*"(GET|HEAD) ([^ ?]+).*/\3 \1/' \
+    | awk '{n[$1]++; d[$1]=$2} END {for (p in n) print p, d[p], n[p]}' | sort | head -60
+  echo "/customized-tours/mauritius-beaches in the log, by day and status:"
+  timeout 90 docker logs nginx-proxy 2>/dev/null | grep -aE '^(www\.)?yaadigo\.com ' | grep -a ' /customized-tours/mauritius-beaches[ ?]' \
+    | sed -E 's/.*\[([^:]*):.*" ([0-9]{3}) .*/\1 \2/' | sort | uniq -c | tail -40
+  echo "oldest line kept: $(timeout 60 docker logs nginx-proxy 2>/dev/null | grep -aoE -m1 '\[[0-9]{2}/[A-Za-z]{3}/[0-9]{4}' | tr -d '[')"
+  db_sql -At -c "select slug, status, created_at::date, published_at::date, updated_at::date from trips where slug = 'mauritius-beaches'" || true
 }
 
 site_status() {

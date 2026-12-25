@@ -1,6 +1,7 @@
 import { importCodeTrips, importCustomisedVendorTrips, importPaymentTestTrip, importVendorTrips } from "@/lib/cms/trip-import";
 import { refreshTripWording } from "@/lib/cms/trip-wording";
 import { USE_PARTNER_TEXT } from "@/lib/wording";
+import { announceChanges } from "@/lib/seo/indexnow";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -16,6 +17,7 @@ export const maxDuration = 120;
  *   test    the hidden ₹1 trip for checking real payments
  *   wording YaadiGo's own text on the trips that arrived with a partner's
  *           (?wording=back puts the earlier text back and does nothing else)
+ *   indexnow tell Bing which public pages changed; never fails the run
  *
  * Gated by CRON_SECRET like /api/cron/follow-ups: closed, not open, when the
  * secret is missing.
@@ -44,8 +46,10 @@ export async function GET(request) {
     console.info("[maintenance] payment test trip", JSON.stringify(test));
     const wording = await refreshTripWording({ back: USE_PARTNER_TEXT });
     console.info("[maintenance] wording", JSON.stringify({ changed: wording.changed.length, failed: wording.failed }));
+    const indexnow = await announceChanges().catch((error) => ({ error: String(error?.message ?? error) }));
+    console.info("[maintenance] indexnow", JSON.stringify(indexnow));
     const ok = trips.failed.length === 0 && vendor.failed.length === 0 && custom.failed.length === 0 && wording.failed.length === 0;
-    return Response.json({ ok, trips, vendor, custom, wording }, { status: ok ? 200 : 500 });
+    return Response.json({ ok, trips, vendor, custom, wording, indexnow }, { status: ok ? 200 : 500 });
   } catch (error) {
     console.error("[maintenance] failed", error);
     return Response.json({ ok: false, message: String(error?.message ?? error) }, { status: 500 });
