@@ -13,7 +13,13 @@ import EditableImg from "@/components/cms/editable-img";
 import { getImage } from "@/lib/media";
 import { packages } from "@/lib/packages";
 import { redirectFor } from "@/lib/cms/trips";
-import { getDestination, getDestinations } from "@/lib/cms/catalogue";
+import { getDestination, getDestinations, getTrips } from "@/lib/cms/catalogue";
+import { publishedPosts } from "@/lib/blog";
+import { guidesFor, similarTrips } from "@/lib/site/related";
+import { customisedAnswer, customisedFacts, plainDuration, searchDescription } from "@/lib/site/in-short";
+import InShort from "@/components/site/in-short";
+import GuideLinks from "@/components/site/guide-links";
+import TripList, { tripRow } from "@/components/site/trip-list";
 import { SITE_URL, SITE_NAME } from "@/lib/site";
 import {
   CheckIcon,
@@ -23,6 +29,9 @@ import {
   MapIcon,
   UsersIcon,
 } from "@/components/icons";
+
+/** Partner lists arrive with their own bullet marks and a stray heading line. */
+const cleanLines = (lines) => (lines ?? []).map((l) => l.replace(/^[•▪]\s*/, "")).filter((l) => l && !/^what.s (in|ex)cluded\.?$/i.test(l));
 
 export function generateStaticParams() {
   return packages.map((p) => ({ slug: p.slug }));
@@ -35,13 +44,12 @@ export async function generateMetadata({ params }) {
   const pkg = await getDestination(slug);
   if (!pkg) return {};
 
-  const description = `${pkg.heroNote} ${pkg.duration}, from ₹${pkg.fromPrice.toLocaleString(
-    "en-IN"
-  )} per person. Customised to your dates — free itinerary, no payment until you approve it.`;
+  const facts = `${plainDuration(pkg.duration)}${pkg.fromPrice ? ` from ₹${pkg.fromPrice.toLocaleString("en-IN")} per person` : ""}, on your dates.`;
+  const description = searchDescription(facts, pkg.heroNote);
 
   return {
-    title: `${pkg.title} — Customised ${pkg.destination} Trip`,
-    description: description.slice(0, 158),
+    title: `${pkg.title} | ${pkg.destination} Private Trip`,
+    description,
     alternates: { canonical: `/customized-tours/${pkg.slug}` },
     // No `images` key here on purpose. Defining `openGraph` replaces the
     // parent's images entirely, which is why this page used to point at the
@@ -67,9 +75,12 @@ export default async function PackagePage({ params }) {
     notFound();
   }
 
-  const related = (await getDestinations())
-    .filter((p) => p.slug !== pkg.slug && (p.region === pkg.region || p.theme === pkg.theme))
-    .slice(0, 3);
+  // Trips and guides about the same places. The first version matched on the
+  // region alone, so every Indian trip suggested the same three.
+  const [allCustomised, allGroup, posts] = await Promise.all([getDestinations(), getTrips(), publishedPosts()]);
+  const related = similarTrips(pkg, allCustomised);
+  const onDates = similarTrips(pkg, allGroup, { min: 10 }).map(tripRow);
+  const guides = guidesFor(pkg, posts);
 
   // A customised package is as much a TouristTrip as a fixed departure is.
   // These pages were emitting only a breadcrumb and an FAQ, so thirteen trips
@@ -124,7 +135,7 @@ export default async function PackagePage({ params }) {
     ],
   };
 
-  const faqSchema = {
+  const faqSchema = pkg.faq.length > 0 && {
     "@context": "https://schema.org",
     "@type": "FAQPage",
     mainEntity: pkg.faq.map((item) => ({
@@ -138,7 +149,7 @@ export default async function PackagePage({ params }) {
     <>
       <JsonLd data={tripSchema} />
       <JsonLd data={breadcrumb} />
-      <JsonLd data={faqSchema} />
+      {faqSchema && <JsonLd data={faqSchema} />}
       <ScrollProgress />
       <Reveal />
       <SiteNav />
@@ -191,7 +202,7 @@ export default async function PackagePage({ params }) {
                   label: "Indicative, per person",
                   value: `from ₹${pkg.fromPrice.toLocaleString("en-IN")}`,
                 },
-              ].map((item) => (
+              ].filter((item) => item.value).map((item) => (
                 <div key={item.label}>
                   <dt className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-text-faint">
                     {item.Icon && <item.Icon size={11} />} {item.label}
@@ -207,6 +218,8 @@ export default async function PackagePage({ params }) {
 
         <div className="mx-auto flex max-w-6xl flex-col gap-10 px-6 py-12 sm:px-10 lg:flex-row lg:gap-12">
           <div className="min-w-0 flex-1">
+            <InShort answer={customisedAnswer(pkg)} facts={customisedFacts(pkg)} className="mb-10" />
+
             {/* Highlights */}
             <section data-reveal>
               <h2 className="font-display text-[24px] font-bold text-paper-text">
@@ -281,7 +294,7 @@ export default async function PackagePage({ params }) {
               <div>
                 <h3 className="eyebrow text-good">Typically included</h3>
                 <ul className="mt-3 flex flex-col gap-2">
-                  {pkg.inclusions.map((item) => (
+                  {cleanLines(pkg.inclusions).map((item) => (
                     <li key={item} className="flex gap-2.5 text-[13.5px] leading-relaxed text-paper-text-muted">
                       <span className="mt-0.5 shrink-0 text-good">
                         <CheckIcon size={13} />
@@ -294,7 +307,7 @@ export default async function PackagePage({ params }) {
               <div>
                 <h3 className="eyebrow text-paper-text-faint">Not included</h3>
                 <ul className="mt-3 flex flex-col gap-2">
-                  {pkg.exclusions.map((item) => (
+                  {cleanLines(pkg.exclusions).map((item) => (
                     <li key={item} className="flex gap-2.5 text-[13.5px] leading-relaxed text-paper-text-muted">
                       <span className="mt-[3px] h-1 w-1 shrink-0 rounded-full bg-paper-text-faint" />
                       {item}
@@ -344,6 +357,20 @@ export default async function PackagePage({ params }) {
                 ))}
               </div>
             </section>
+
+            <GuideLinks guides={guides} className="mt-10 border-t border-paper-line pt-8" />
+
+            {onDates.length > 0 && (
+              <section className="mt-10 border-t border-paper-line pt-8">
+                <h2 className="font-display text-[20px] font-bold text-[#00390a]">Prefer to join a group?</h2>
+                <p className="mt-1 text-[13.5px] leading-relaxed text-paper-text-muted">
+                  Group trips to the same places, on fixed dates you can book now.
+                </p>
+                <div className="mt-4">
+                  <TripList trips={onDates} />
+                </div>
+              </section>
+            )}
           </div>
 
           {/* Enquiry rail — no booking, no seats, no advance. */}
@@ -356,7 +383,7 @@ export default async function PackagePage({ params }) {
           <section className="border-t border-paper-line bg-paper-dim">
             <div className="mx-auto max-w-6xl px-6 py-12 sm:px-10">
               <h2 className="font-display text-[22px] font-bold text-paper-text">
-                Others people compare this with
+                Trips to compare
               </h2>
               <div className="mt-6 grid gap-5 sm:grid-cols-3">
                 {related.map((p, i) => (

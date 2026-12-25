@@ -1,4 +1,6 @@
 import { importCodeTrips, importCustomisedVendorTrips, importPaymentTestTrip, importVendorTrips } from "@/lib/cms/trip-import";
+import { refreshTripWording } from "@/lib/cms/trip-wording";
+import { USE_PARTNER_TEXT } from "@/lib/wording";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -12,6 +14,8 @@ export const maxDuration = 120;
  *   vendor  publish partner trips (Kisse Kahani) and keep their Friday batches
  *   custom  add Holidays Planners' customised trips that are not on the site yet
  *   test    the hidden ₹1 trip for checking real payments
+ *   wording YaadiGo's own text on the trips that arrived with a partner's
+ *           (?wording=back puts the earlier text back and does nothing else)
  *
  * Gated by CRON_SECRET like /api/cron/follow-ups: closed, not open, when the
  * secret is missing.
@@ -25,6 +29,11 @@ export async function GET(request) {
   if (provided !== secret) return Response.json({ message: "Not authorised." }, { status: 401 });
 
   try {
+    if (new URL(request.url).searchParams.get("wording") === "back") {
+      const wording = await refreshTripWording({ back: true });
+      console.info("[maintenance] wording put back", JSON.stringify({ changed: wording.changed.length, failed: wording.failed }));
+      return Response.json({ ok: wording.failed.length === 0, wording }, { status: wording.failed.length ? 500 : 200 });
+    }
     const trips = await importCodeTrips();
     console.info("[maintenance] trips", JSON.stringify({ moved: trips.moved.length, skipped: trips.skipped.length, failed: trips.failed }));
     const vendor = await importVendorTrips();
@@ -33,8 +42,10 @@ export async function GET(request) {
     console.info("[maintenance] custom", JSON.stringify(custom));
     const test = await importPaymentTestTrip();
     console.info("[maintenance] payment test trip", JSON.stringify(test));
-    const ok = trips.failed.length === 0 && vendor.failed.length === 0 && custom.failed.length === 0;
-    return Response.json({ ok, trips, vendor, custom }, { status: ok ? 200 : 500 });
+    const wording = await refreshTripWording({ back: USE_PARTNER_TEXT });
+    console.info("[maintenance] wording", JSON.stringify({ changed: wording.changed.length, failed: wording.failed }));
+    const ok = trips.failed.length === 0 && vendor.failed.length === 0 && custom.failed.length === 0 && wording.failed.length === 0;
+    return Response.json({ ok, trips, vendor, custom, wording }, { status: ok ? 200 : 500 });
   } catch (error) {
     console.error("[maintenance] failed", error);
     return Response.json({ ok: false, message: String(error?.message ?? error) }, { status: 500 });

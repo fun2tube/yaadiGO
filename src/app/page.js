@@ -12,6 +12,7 @@ import SocialVideo from "@/components/social-video";
 import { getPublishedLayout } from "@/lib/cms/pages";
 import { getTrips, getDestinations } from "@/lib/cms/catalogue";
 import { siteProof } from "@/lib/proof";
+import { WHO_WE_ARE } from "@/lib/site";
 import { vibesFor } from "@/lib/site/trip-picks";
 import { slimTrip, slimDestination } from "@/lib/site/slim-trips";
 import { PromoStrip } from "@/components/site/offers-strip";
@@ -210,6 +211,16 @@ export default async function Home() {
               ))}
             </ol>
           </div>
+        </section>
+
+        {/* Who runs it, in one line a person or an assistant can quote. */}
+        <section className="px-4 sm:px-6">
+          <p className="mx-auto max-w-6xl text-[15.5px] leading-relaxed text-[#4d5a51]">
+            {WHO_WE_ARE}{" "}
+            <Link href="/about" className="font-semibold text-[#0b6b25] hover:underline">
+              More about us
+            </Link>
+          </p>
         </section>
 
         {/* 5 — Nothing fits? The chat plans one. */}

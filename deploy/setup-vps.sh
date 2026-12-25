@@ -582,7 +582,7 @@ app() {
   # src/app/api/cron/maintenance. The secret is read inside the container.
   docker exec yaadigo-app node -e '
     fetch("http://127.0.0.1:3000/api/cron/maintenance", { headers: { authorization: "Bearer " + process.env.CRON_SECRET } })
-      .then(async (r) => { const b = await r.json(); console.log(r.status, JSON.stringify({ moved: b.trips?.moved?.length, skipped: b.trips?.skipped?.length, failed: b.trips?.failed ?? b.message, vendorCreated: b.vendor?.created, vendorTopped: b.vendor?.topped?.length, vendorFailed: b.vendor?.failed, customCreated: b.custom?.created, customFailed: b.custom?.failed }));  process.exitCode = r.ok ? 0 : 1; })
+      .then(async (r) => { const b = await r.json(); console.log(r.status, JSON.stringify({ moved: b.trips?.moved?.length, skipped: b.trips?.skipped?.length, failed: b.trips?.failed ?? b.message, vendorCreated: b.vendor?.created, vendorTopped: b.vendor?.topped?.length, vendorFailed: b.vendor?.failed, customCreated: b.custom?.created, customFailed: b.custom?.failed, reworded: b.wording?.changed?.length, wordingFailed: b.wording?.failed }));  process.exitCode = r.ok ? 0 : 1; })
       .catch((e) => { console.log("maintenance failed:", e.message); process.exitCode = 1; });
   ' || echo "Maintenance did not complete: check docker logs yaadigo-app"
 

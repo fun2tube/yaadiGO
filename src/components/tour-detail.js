@@ -14,6 +14,9 @@ import Img from "./img";
 import { getImage } from "@/lib/media";
 import { quickEnquiryHref, whatsappLink } from "@/lib/site";
 import Link from "next/link";
+import InShort from "./site/in-short";
+import GuideLinks from "./site/guide-links";
+import TripList from "./site/trip-list";
 import { CalendarIcon, UsersIcon, CheckIcon, AlertIcon, ChevronIcon, WhatsAppIcon } from "./icons";
 
 // The first day starts open. By position, not by `day.day === 1`: trips edited
@@ -27,6 +30,7 @@ function ItineraryDay({ day, first = false }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
         className="flex w-full items-center justify-between gap-4 text-left"
       >
         <span className="flex items-center gap-3">
@@ -37,8 +41,10 @@ function ItineraryDay({ day, first = false }) {
         </span>
         <ChevronIcon size={16} dir={open ? "down" : "right"} className="text-paper-text-faint" />
       </button>
-      {open && (
-        <p className="mt-2.5 pl-10 text-[13.5px] leading-relaxed text-paper-text-muted">
+      {/* Always in the page, only hidden when closed: search engines and
+          assistants read the page without tapping. */}
+      {day.detail && (
+        <p className={`mt-2.5 pl-10 text-[13.5px] leading-relaxed text-paper-text-muted ${open ? "" : "hidden"}`}>
           {day.detail}
         </p>
       )}
@@ -46,7 +52,7 @@ function ItineraryDay({ day, first = false }) {
   );
 }
 
-export default function TourDetail({ tour, related, seatsNote = null }) {
+export default function TourDetail({ tour, related, similar = [], guides = [], inShort = null, seatsNote = null }) {
   useEffect(() => {
     track("trip_viewed", { trip: tour.slug, price: tour.price });
   }, [tour.slug, tour.price]);
@@ -101,6 +107,21 @@ export default function TourDetail({ tour, related, seatsNote = null }) {
 
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 pb-32 pt-6 sm:px-6 lg:flex-row lg:items-start lg:gap-12 lg:pb-16">
         <div className="min-w-0 flex-1">
+          {inShort && <InShort {...inShort} className="mb-8" />}
+          {tour.heroNote && <p className="mb-8 text-[15.5px] leading-relaxed text-paper-text-muted">{tour.heroNote}</p>}
+          {tour.highlights?.length > 0 && (
+            <section className="mb-8">
+              <h2 className="font-display text-[24px] font-extrabold text-[#00390a]">Why this trip</h2>
+              <ul className="mt-3 flex flex-col gap-2">
+                {tour.highlights.map((item) => (
+                  <li key={item} className="flex gap-2 text-[14px] leading-relaxed text-paper-text-muted">
+                    <CheckIcon size={14} color="var(--color-good)" className="mt-1 flex-shrink-0" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {(() => {
             const next = tour.departures?.find((d) => d.seatsLeft > 0) ?? tour.departures?.[0];
             const captain = captainFor(tour, next);
@@ -149,9 +170,21 @@ export default function TourDetail({ tour, related, seatsNote = null }) {
             </div>
           </section>
 
+          {tour.knowBefore?.length > 0 && (
+            <section className="mt-10">
+              <h2 className="font-display text-[20px] font-extrabold text-[#00390a]">Good to know</h2>
+              <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-[13.5px] leading-relaxed text-paper-text-muted">
+                {tour.knowBefore.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {tour.faq?.length > 0 && (
           <section className="mt-10">
             <h2 className="font-display text-[20px] font-extrabold text-[#00390a]">
-              Questions people ask before booking
+              Questions before you book
             </h2>
             <div className="mt-3 flex flex-col divide-y divide-paper-line">
               {tour.faq.map((item) => (
@@ -165,11 +198,26 @@ export default function TourDetail({ tour, related, seatsNote = null }) {
               ))}
             </div>
           </section>
+          )}
+
+          <GuideLinks guides={guides} className="mt-12 border-t border-paper-line pt-8" />
+
+          {similar.length > 0 && (
+            <section className="mt-12 border-t border-paper-line pt-8">
+              <h2 className="font-display text-[20px] font-extrabold text-[#00390a]">Prefer your own dates?</h2>
+              <p className="mt-1 text-[13.5px] leading-relaxed text-paper-text-muted">
+                Private trips to the same places, planned around you.
+              </p>
+              <div className="mt-4">
+                <TripList trips={similar} />
+              </div>
+            </section>
+          )}
 
           {related.length > 0 && (
             <section className="mt-12 border-t border-paper-line pt-8">
               <h2 className="font-display text-[20px] font-extrabold text-[#00390a]">
-                More trips like this
+                Group trips to compare
               </h2>
               <div className="mt-4 flex flex-col gap-3">
                 {related.map((r) => {

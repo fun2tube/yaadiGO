@@ -3,6 +3,11 @@ import { publishedPosts } from "@/lib/blog";
 import { getDestinations } from "@/lib/cms/catalogue";
 import { SITE_URL } from "@/lib/site";
 
+// The day the fixed pages last changed. A date that moves on every visit
+// tells a search engine nothing, so it stops trusting any of them.
+const PAGES_CHANGED = new Date("2026-12-25");
+const changedOn = (item) => new Date(item.updatedAt ?? PAGES_CHANGED);
+
 // Rendered per request: an unpublished trip must disappear from the sitemap the
 // moment staff hide it, and a build-time sitemap cannot know about CMS edits.
 export const dynamic = "force-dynamic";
@@ -11,8 +16,6 @@ export default async function sitemap() {
   // Unpublished trips and destinations must not be advertised to crawlers.
   const groupTours = await getTrips();
   const packages = await getDestinations();
-
-  const now = new Date();
 
   const staticRoutes = [
     { url: `${SITE_URL}/`, changeFrequency: "weekly", priority: 1 },
@@ -30,18 +33,18 @@ export default async function sitemap() {
     { url: `${SITE_URL}/refunds`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${SITE_URL}/cookies`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${SITE_URL}/credits`, changeFrequency: "monthly", priority: 0.2 },
-  ].map((entry) => ({ ...entry, lastModified: now }));
+  ].map((entry) => ({ ...entry, lastModified: PAGES_CHANGED }));
 
   const tourRoutes = groupTours.map((tour) => ({
     url: `${SITE_URL}/group-tours/${tour.slug}`,
-    lastModified: now,
+    lastModified: changedOn(tour),
     changeFrequency: "weekly",
     priority: 0.8,
   }));
 
   const packageRoutes = packages.map((pkg) => ({
     url: `${SITE_URL}/customized-tours/${pkg.slug}`,
-    lastModified: now,
+    lastModified: changedOn(pkg),
     changeFrequency: "monthly",
     priority: 0.8,
   }));

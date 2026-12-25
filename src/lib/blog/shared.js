@@ -1,11 +1,12 @@
 // Blog posts written in admin. Safe for the browser: no database here.
 //
 // A post body is a list of blocks: a string (paragraph), { h } (heading),
-// { list } (bullets) or { note } (the honest caveat). In admin it is edited
+// { list } (bullets), { note } (the honest caveat) or { trips } (trip slugs). In admin it is edited
 // as plain text and turned into blocks on save:
 //   ## Heading
 //   - bullet
 //   > note
+//   ::trips slug, slug      a live list of trips with today's prices
 //   anything else, split by blank lines, is a paragraph.
 
 export const CATEGORIES = [
@@ -62,6 +63,10 @@ export function textToBody(text) {
     } else if (/^[-*•]\s+/.test(line)) {
       flushPara();
       (list ??= []).push(line.replace(/^[-*•]\s+/, ""));
+    } else if (line.startsWith("::trips ")) {
+      flushPara();
+      flushList();
+      blocks.push({ trips: line.slice(8).split(",").map((s) => s.trim()).filter(Boolean) });
     } else if (line.startsWith("> ")) {
       flushPara();
       flushList();
@@ -83,6 +88,7 @@ export function bodyToText(body = []) {
       if (b.h) return `## ${b.h}`;
       if (b.list) return b.list.map((item) => `- ${item}`).join("\n");
       if (b.note) return `> ${b.note}`;
+      if (b.trips) return `::trips ${b.trips.join(", ")}`;
       return "";
     })
     .filter(Boolean)
@@ -147,6 +153,17 @@ export function cleanPost(input = {}) {
     },
   };
 }
+
+/** The amount a "{{price:slug}}" in a post stands for, from the live catalogue. */
+export function fillPrices(text, priceOf) {
+  return String(text ?? "").replace(/\{\{price:([a-z0-9-]+)\}\}/g, (_, slug) => {
+    const price = priceOf(slug);
+    return price ? `₹${Math.round(price).toLocaleString("en-IN")}` : "the price on its trip page";
+  });
+}
+
+/** Text for a search engine: no [1] marks. */
+export const withoutMarks = (text) => String(text ?? "").replace(/\s*\[\d+\]/g, "");
 
 /** Minutes to read at about 200 words a minute. */
 export function readingMinutes(post) {

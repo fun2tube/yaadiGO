@@ -63,6 +63,14 @@ export function officeLines(o) {
   return [o.street, o.locality, [o.region, o.postalCode].filter(Boolean).join(" ")].filter(Boolean);
 }
 
+// Who started YaadiGo and when (Pankaj, Dec 25, 2026). Shown on Home and About,
+// in llms.txt and in the Organization schema. Keep the opening date on the
+// Google Business Profile the same.
+export const FOUNDER = { name: "Pradeep Sharma", role: "Founder" };
+export const FOUNDED = { iso: "2018-12", label: "December 2018" };
+/** One plain sentence that says who runs YaadiGo, since when and from where. */
+export const WHO_WE_ARE = `${SITE_NAME} is a travel company started by ${FOUNDER.name} in ${FOUNDED.label}. It works from Nehru Place, New Delhi.`;
+
 export const REGISTRATION = {
   // TODO: fill in before launch — these belong on About and in the footer for
   // an Indian Pvt Ltd, and a corporate client's finance team will look for them.

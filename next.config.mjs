@@ -1,5 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { OLD_PAGES } from "./src/lib/site/old-pages.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -26,6 +27,11 @@ const nextConfig = {
     qualities: [75, 78],
     // Holidays Planners' trip photos live on the travel backend's uploads.
     remotePatterns: [{ protocol: "https", hostname: "be.yaadigo.com", pathname: "/uploads/**" }],
+  },
+  // Addresses of the earlier Wix site that Google and old links still use.
+  // Its trip pages (/tour-package/…) are matched in app/tour-package/[slug].
+  async redirects() {
+    return Object.entries(OLD_PAGES).map(([source, destination]) => ({ source, destination, permanent: true }));
   },
   // Static files cache in the visitor's browser. Font names carry a version
   // (-v5), so they never change in place. Photos and brand marks can be

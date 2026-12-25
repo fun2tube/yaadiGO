@@ -2,7 +2,10 @@ import { notFound, permanentRedirect } from "next/navigation";
 import Link from "next/link";
 import { formatPostDate } from "@/lib/posts";
 import { getPublishedPost, postRedirect, publishedPosts } from "@/lib/blog";
-import { categoryLabel, readingMinutes } from "@/lib/blog/shared";
+import { categoryLabel, fillPrices, readingMinutes, withoutMarks } from "@/lib/blog/shared";
+import { getDestinations, getTrips } from "@/lib/cms/catalogue";
+import { relatedPosts, tripsForPost } from "@/lib/site/related";
+import TripList, { tripRow } from "@/components/site/trip-list";
 import SiteNav from "@/components/site-nav";
 import Reveal from "@/components/reveal";
 import ScrollProgress from "@/components/scroll-progress";
@@ -24,10 +27,33 @@ export const dynamic = "force-dynamic";
  * Plain strings still render as paragraphs, so the existing posts are
  * untouched.
  */
-function Block({ block }) {
+/** Text with its [1] marks turned into links to the source list. */
+function Cited({ text }) {
+  return String(text)
+    .split(/(\s*\[\d+\])/)
+    .map((part, i) => {
+      const n = /\[(\d+)\]/.exec(part)?.[1];
+      if (!n) return part;
+      return (
+        <sup key={i} className="ml-0.5 text-[11px]">
+          <a href={`#source-${n}`} className="font-semibold text-[#0b6b25] hover:underline" aria-label={`Source ${n}`}>
+            [{n}]
+          </a>
+        </sup>
+      );
+    });
+}
+
+function Block({ block, rows }) {
   if (typeof block === "string") {
-    return <p className="text-[15px] leading-relaxed text-paper-text-muted">{block}</p>;
+    return (
+      <p className="text-[15px] leading-relaxed text-paper-text-muted">
+        <Cited text={block} />
+      </p>
+    );
   }
+
+  if (block.trips) return <TripList trips={block.trips.map((slug) => rows.get(slug)).filter(Boolean)} />;
 
   if (block.h) {
     return (
@@ -43,7 +69,9 @@ function Block({ block }) {
         {block.list.map((item) => (
           <li key={item} className="flex gap-2.5 text-[15px] leading-relaxed text-paper-text-muted">
             <span aria-hidden="true" className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-accent-deep" />
-            <span>{item}</span>
+            <span>
+              <Cited text={item} />
+            </span>
           </li>
         ))}
       </ul>
@@ -55,8 +83,8 @@ function Block({ block }) {
   if (block.note) {
     return (
       <p className="rounded-2xl border border-paper-line bg-paper-dim px-5 py-4 text-[14.5px] leading-relaxed text-paper-text-muted">
-        <strong className="font-bold text-paper-text">Worth knowing — </strong>
-        {block.note}
+        <strong className="font-bold text-paper-text">Worth knowing: </strong>
+        <Cited text={block.note} />
       </p>
     );
   }
@@ -90,13 +118,24 @@ export default async function BlogPostPage({ params }) {
     if (moved) permanentRedirect(`/blog/${moved}`);
     notFound();
   }
-  const more = (await publishedPosts()).filter((p) => p.slug !== post.slug && p.category === post.category).slice(0, 2);
+  const [all, group, customised] = await Promise.all([publishedPosts(), getTrips(), getDestinations()]);
+  const trips = [...group, ...customised];
+  const rows = new Map(trips.map((t) => [t.slug, tripRow(t)]));
+  const fill = (text) => fillPrices(text, (s) => rows.get(s)?.price);
+  const body = post.body.map((b) =>
+    typeof b === "string" ? fill(b) : b.list ? { ...b, list: b.list.map(fill) } : b.note ? { ...b, note: fill(b.note) } : b
+  );
+  // The trips this guide leads to, unless the guide already lists them itself.
+  const listed = new Set(post.body.flatMap((b) => b?.trips ?? []));
+  const matching = tripsForPost(post, trips, 4).filter((t) => !listed.has(t.slug)).map(tripRow);
+  const same = relatedPosts(post, all);
+  const more = same.length ? same : all.filter((p) => p.slug !== post.slug && p.category === post.category).slice(0, 3);
 
   const articleSchema = {
     "@context": "https://schema.org",
     "@type": "Article",
     headline: post.title,
-    description: post.excerpt,
+    description: post.seoDescription || post.excerpt,
     datePublished: post.date,
     dateModified: post.updatedAt ? String(post.updatedAt).slice(0, 10) : post.date,
     // Google's Article result needs an image; fall back to the post's share card.
@@ -106,6 +145,7 @@ export default async function BlogPostPage({ params }) {
     author: post.author ? { "@type": "Person", name: post.author } : { "@type": "Organization", name: SITE_NAME },
     publisher: { "@id": `${SITE_URL}/#organization` },
     mainEntityOfPage: `${SITE_URL}/blog/${post.slug}`,
+    ...(post.sources?.length ? { citation: post.sources.map((s) => ({ "@type": "WebPage", name: s.label, url: s.url })) } : {}),
   };
 
   /**
@@ -117,7 +157,7 @@ export default async function BlogPostPage({ params }) {
    * post actually carries questions, because an empty FAQPage is a structured
    * -data error rather than a neutral no-op.
    */
-  const faqs = post.faqs ?? [];
+  const faqs = (post.faqs ?? []).map((f) => ({ q: f.q, a: withoutMarks(fill(f.a)) }));
   const faqSchema = faqs.length
     ? {
         "@context": "https://schema.org",
@@ -161,22 +201,22 @@ export default async function BlogPostPage({ params }) {
           <p className="mt-3 text-[13px] text-paper-text-faint">
             <span className="font-semibold text-[#b3160b]">{categoryLabel(post.category)}</span> ·{" "}
             <time dateTime={post.date}>{formatPostDate(post.date)}</time> · {readingMinutes(post)} min read
-            {post.author ? ` · ${post.author}` : ""}
+ · {post.author || SITE_NAME}
           </p>
           {post.cover && (
             // eslint-disable-next-line @next/next/no-img-element -- covers come from the media library or a URL set in admin
             <img src={post.cover} alt={post.coverAlt ?? ""} className="mt-6 aspect-[16/9] w-full rounded-[24px] object-cover" />
           )}
           <div className="mt-8 flex flex-col gap-4">
-            {post.body.map((block, i) => (
-              <Block key={i} block={block} />
+            {body.map((block, i) => (
+              <Block key={i} block={block} rows={rows} />
             ))}
           </div>
 
           {faqs.length > 0 && (
             <section className="mt-12 border-t border-paper-line pt-8">
               <h2 className="font-display text-[20px] font-bold text-paper-text">
-                Questions people actually ask
+                Common questions
               </h2>
               <dl className="mt-5 flex flex-col gap-5">
                 {faqs.map((item) => (
@@ -191,9 +231,35 @@ export default async function BlogPostPage({ params }) {
             </section>
           )}
 
+          {matching.length > 0 && (
+            <section className="mt-12 border-t border-paper-line pt-8">
+              <h2 className="font-display text-[20px] font-bold text-paper-text">Trips that match this guide</h2>
+              <div className="mt-4">
+                <TripList trips={matching} />
+              </div>
+            </section>
+          )}
+
+          {post.sources?.length > 0 && (
+            <section className="mt-12 border-t border-paper-line pt-8">
+              <h2 className="font-display text-[18px] font-bold text-paper-text">Sources</h2>
+              <ol className="mt-3 flex list-decimal flex-col gap-1.5 pl-5 text-[13.5px] leading-relaxed text-paper-text-muted">
+                {post.sources.map((s, i) => (
+                  <li key={s.url} id={`source-${i + 1}`} className="scroll-mt-28">
+                    <a href={s.url} target="_blank" rel="noopener noreferrer" className="font-medium text-[#0b6b25] hover:underline">
+                      {s.label}
+                    </a>
+                    {s.read ? `, read ${s.read}` : ""}
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-3 text-[13px] text-paper-text-faint">Roads, fees and rules change. Check the official page before you travel.</p>
+            </section>
+          )}
+
           {more.length > 0 && (
             <section className="mt-12 border-t border-paper-line pt-8">
-              <h2 className="font-display text-[18px] font-bold text-paper-text">More {categoryLabel(post.category).toLowerCase()}</h2>
+              <h2 className="font-display text-[18px] font-bold text-paper-text">More to read</h2>
               <ul className="mt-4 flex flex-col gap-3">
                 {more.map((p) => (
                   <li key={p.slug}>
