@@ -1,5 +1,6 @@
 import { importCodeTrips, importCustomisedVendorTrips, importPaymentTestTrip, importVendorTrips } from "@/lib/cms/trip-import";
 import { refreshTripWording } from "@/lib/cms/trip-wording";
+import { USE_PARTNER_TEXT } from "@/lib/wording";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -41,7 +42,7 @@ export async function GET(request) {
     console.info("[maintenance] custom", JSON.stringify(custom));
     const test = await importPaymentTestTrip();
     console.info("[maintenance] payment test trip", JSON.stringify(test));
-    const wording = await refreshTripWording();
+    const wording = await refreshTripWording({ back: USE_PARTNER_TEXT });
     console.info("[maintenance] wording", JSON.stringify({ changed: wording.changed.length, failed: wording.failed }));
     const ok = trips.failed.length === 0 && vendor.failed.length === 0 && custom.failed.length === 0 && wording.failed.length === 0;
     return Response.json({ ok, trips, vendor, custom, wording }, { status: ok ? 200 : 500 });

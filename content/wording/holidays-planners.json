@@ -771,7 +771,7 @@
    }
   ],
   "title": "Spiti Valley from Delhi, 5 Days",
-  "summary": "The quickest way to see Spiti from Delhi. You rest a day at Rampur or Narkanda, reach Kaza on day two and get one full day for Key, Kibber, Hikkim, Komic and Langza.",
+  "summary": "The quickest way to see Spiti from Delhi. You spend the first night at Rampur or Narkanda, reach Kaza on day two and get one full day for Key, Kibber, Hikkim, Komic and Langza.",
   "bestTime": "May to October; Chandratal June to September",
   "places": [
    "Narkanda",
@@ -1862,28 +1862,6 @@
   ]
  },
  "perfect-family-break-dalhousie-delight-a-4-day-himalayan-escape": {
-  "days": [
-   {
-    "day": "1",
-    "title": "Arrive in Dalhousie",
-    "detail": "You are picked up at the bus stand and taken to your hotel. The rest of the day is easy."
-   },
-   {
-    "day": "2",
-    "title": "Khajjiar and Kalatop",
-    "detail": "The meadow at Khajjiar, with its small lake and tall cedars, and a walk in the Kalatop forest. The order can change with the weather."
-   },
-   {
-    "day": "3",
-    "title": "Chamba",
-    "detail": "Drive down to the old town on the Ravi river for its temples and market, and return to Dalhousie for the night."
-   },
-   {
-    "day": "4",
-    "title": "Departure",
-    "detail": "Breakfast and a drop at the bus stand."
-   }
-  ],
   "faq": [
    {
     "q": "Is this trip fine for grandparents?",
@@ -2294,48 +2272,6 @@
   ]
  },
  "kashmir-honeymoon-escape": {
-  "days": [
-   {
-    "day": "1",
-    "title": "Srinagar",
-    "detail": "Check in by the lake and do very little."
-   },
-   {
-    "day": "2",
-    "title": "The old gardens",
-    "detail": "Terraced gardens, fountains and the lakeshore, with a shikara in the evening if you like."
-   },
-   {
-    "day": "3",
-    "title": "Gulmarg",
-    "detail": "Meadows in summer and deep snow in winter. The gondola goes up from here."
-   },
-   {
-    "day": "4",
-    "title": "Gulmarg to Srinagar",
-    "detail": "A late start and a short drive down. The evening is free."
-   },
-   {
-    "day": "5",
-    "title": "Pahalgam",
-    "detail": "The road follows the Lidder river up to Pahalgam. Look around before dinner."
-   },
-   {
-    "day": "6",
-    "title": "A whole day in Pahalgam",
-    "detail": "Visit the side valleys, walk by the river or stay in with a book."
-   },
-   {
-    "day": "7",
-    "title": "Last night in Srinagar",
-    "detail": "Drive back for a final evening by the lake. A candlelight dinner can be booked."
-   },
-   {
-    "day": "8",
-    "title": "Departure",
-    "detail": "You are taken to Srinagar airport."
-   }
-  ],
   "faq": [
    {
     "q": "Is eight days too much for Kashmir?",
@@ -4019,33 +3955,6 @@
   ]
  },
  "kerala-backpacking-adventure": {
-  "days": [
-   {
-    "day": "1",
-    "title": "Kochi to Munnar",
-    "detail": "You are met at the airport or station and driven up into the tea hills."
-   },
-   {
-    "day": "2",
-    "title": "Munnar",
-    "detail": "A day for tea estates, waterfalls and viewpoints."
-   },
-   {
-    "day": "3",
-    "title": "Munnar to Thekkady",
-    "detail": "Cross the hills to Thekkady, on the edge of the Periyar forest, and visit a spice plantation."
-   },
-   {
-    "day": "4",
-    "title": "Thekkady to Alleppey",
-    "detail": "Drive down to the backwaters and board the houseboat. Lunch and dinner are cooked on board."
-   },
-   {
-    "day": "5",
-    "title": "Alleppey to Kochi",
-    "detail": "Breakfast on the water and the drive to the airport or station."
-   }
-  ],
   "faq": [
    {
     "q": "Is the houseboat private?",
@@ -4321,33 +4230,6 @@
   ]
  },
  "goa-family-delight-deluxe-tour": {
-  "days": [
-   {
-    "day": "1",
-    "title": "Arrive in Goa",
-    "detail": "You are met at the airport or station and taken to the hotel. Beach time if you land early."
-   },
-   {
-    "day": "2",
-    "title": "North Goa",
-    "detail": "A day on the busy side: the well-known beaches and their markets."
-   },
-   {
-    "day": "3",
-    "title": "South Goa",
-    "detail": "Old churches, temples and quieter sand."
-   },
-   {
-    "day": "4",
-    "title": "Dudhsagar",
-    "detail": "An outing to the four-tier waterfall. The order of these three days can change."
-   },
-   {
-    "day": "5",
-    "title": "Departure",
-    "detail": "Breakfast and a drop at the airport or station."
-   }
-  ],
   "faq": [
    {
     "q": "Are jeep charges at Dudhsagar included?",
@@ -4363,7 +4245,7 @@
    }
   ],
   "title": "Goa Family Holiday, 5 Days",
-  "summary": "A deluxe hotel, a day each for North and South Goa and an outing to Dudhsagar waterfall. Transfers are sorted, so you only have to argue about which beach is better.",
+  "summary": "A deluxe hotel for four nights, sightseeing in North and South Goa and an outing to Dudhsagar waterfall. Transfers are sorted, so you only have to argue about which beach is better.",
   "bestTime": "October to February",
   "places": [
    "North Goa",

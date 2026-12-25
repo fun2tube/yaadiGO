@@ -14,6 +14,14 @@ const trips = [
   ...RAW_TRIPS.map((r) => ({ slug: siteSlug(r), kind: "group", content: tripContent(r) })),
   ...OWN_TRIPS.map((r) => ({ slug: ownSlug(r), kind: "group", content: ownContent(r) })),
 ];
+// Their partner days came blank or one short. The new plan waits until Holidays
+// Planners confirms it (Pankaj, Dec 25), so the day list stays as imported.
+const DAYS_WAITING = new Set([
+  "kerala-backpacking-adventure",
+  "goa-family-delight-deluxe-tour",
+  "perfect-family-break-dalhousie-delight-a-4-day-himalayan-escape",
+  "kashmir-honeymoon-escape",
+]);
 const daysIn = (c) => Number(/(\d+)\s*D$/.exec(c.duration)[1]);
 
 // Seven words in a row that also stand in the partner's text.
@@ -39,7 +47,8 @@ describe("YaadiGo's own wording", () => {
     expect(next.exclusions.length).toBe(t.content.exclusions.length);
     expect(next.knowBefore.length).toBe(t.content.knowBefore.length);
     // One entry per day of the trip, plus the travel nights some brochures count as day 0 and the last morning.
-    if (t.kind === "customized") expect(next.days.length).toBe(daysIn(t.content));
+    if (DAYS_WAITING.has(t.slug)) expect(next.days).toEqual(t.content.days);
+    else if (t.kind === "customized") expect(next.days.length).toBe(daysIn(t.content));
     else expect(next.days.map((d) => d.day)).toEqual(t.content.days.map((d) => d.day));
     expect(next.faq.length).toBeGreaterThan(0);
   });
@@ -47,7 +56,8 @@ describe("YaadiGo's own wording", () => {
   it("shares almost no seven-word run with the partner's text", () => {
     for (const t of trips.filter((x) => x.kind === "customized")) {
       const old = new Set(prose(t.content).flatMap((p) => [...runs(p)]));
-      const mine = prose(reworded(t.slug, t.content)).flatMap((p) => [...runs(p)]);
+      const next = reworded(t.slug, t.content);
+      const mine = prose(DAYS_WAITING.has(t.slug) ? { ...next, days: [] } : next).flatMap((p) => [...runs(p)]);
       const same = mine.filter((r) => old.has(r));
       expect(same.length / Math.max(1, mine.length), `${t.slug}: ${same.slice(0, 3)}`).toBeLessThan(0.03);
     }

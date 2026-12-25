@@ -18,6 +18,12 @@ import partnerWording from "../../content/wording/holidays-planners.json";
 import groupWording from "../../content/wording/group-trips.json";
 import fixes from "../../content/wording/fixes.json";
 
+/**
+ * The way back. Set this to true, merge and deploy, and the maintenance step
+ * puts the partner's text back on every trip nobody has edited since.
+ */
+export const USE_PARTNER_TEXT = false;
+
 /** The only fields a rewrite may touch. */
 export const WORDING_FIELDS = ["title", "summary", "bestTime", "places", "highlights", "days", "faq"];
 

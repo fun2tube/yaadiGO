@@ -12,8 +12,8 @@ const BY = "YaadiGo wording";
  * nothing once done.
  *
  * Every trip it changes keeps both texts in `tripVersions`: the page as it was
- * and the page as it is now. To go back, call the maintenance endpoint with
- * ?wording=back before returning to the older release.
+ * and the page as it is now. To go back, set USE_PARTNER_TEXT in
+ * lib/wording.js and deploy, or call the maintenance endpoint with ?wording=back.
  */
 export async function refreshTripWording({ back = false } = {}) {
   const changed = [];
