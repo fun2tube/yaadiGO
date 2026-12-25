@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertIcon, CheckIcon } from "@/components/icons";
 import PdfDownloadButton from "@/components/pdf-download-button";
 import { quotationMessage, whatsappLink } from "@/lib/crm/whatsapp-link";
+import { keepQuoteEdits } from "@/lib/crm/quote-edits";
 
 /**
  * What the desk can do with a quotation that already exists.
@@ -13,7 +15,17 @@ import { quotationMessage, whatsappLink } from "@/lib/crm/whatsapp-link";
  * because a salesperson on the phone wants to paste it into WhatsApp there and
  * then — which is how most of these actually reach people.
  */
-export default function QuoteActions({ quotation, canWrite, customer = {} }) {
+export default function QuoteActions({
+  quotation,
+  canWrite,
+  customer = {},
+  // The other versions, as the page worked them out (lib/crm/quote-versions).
+  current = null,
+  draft = null,
+  nextVersion = quotation.version + 1,
+  // The live booking behind an approved quotation, and whether its trip is over.
+  booking = null,
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -22,14 +34,19 @@ export default function QuoteActions({ quotation, canWrite, customer = {} }) {
   const link =
     typeof window !== "undefined" ? `${window.location.origin}/q/${quotation.token}` : "";
 
-  const message = quotationMessage({
-    name: customer.name,
-    title: quotation.title,
-    total: quotation.total,
-    travellers: quotation.travellers,
-    link,
-  });
+  const messageFor = (q) =>
+    quotationMessage({
+      name: customer.name,
+      title: q.title,
+      total: q.total,
+      travellers: q.travellers,
+      version: q.version,
+      link,
+    });
+  const message = messageFor(quotation);
   const whatsapp = whatsappLink(customer.phone, message);
+  const replaced = quotation.status === "superseded";
+  const newer = current && current.id !== quotation.id && current.version > quotation.version ? current : null;
 
   // Sharing the PDF file itself needs the phone's share sheet, and the share
   // has to start straight from a tap. Rendering takes a few seconds, so it is
@@ -84,6 +101,10 @@ export default function QuoteActions({ quotation, canWrite, customer = {} }) {
     setBusy(true);
     setError(null);
     try {
+      if (!(await keepQuoteEdits())) {
+        setError("Not sent. Your changes below did not save; the reason is next to the total.");
+        return;
+      }
       const response = await fetch("/api/admin/quotations", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -94,7 +115,7 @@ export default function QuoteActions({ quotation, canWrite, customer = {} }) {
         setError(data.message ?? "Couldn't mark it sent.");
         return;
       }
-      window.location.href = whatsapp;
+      window.location.href = whatsappLink(customer.phone, messageFor(data.quotation));
       router.refresh();
     } catch {
       setError("Couldn't reach the server.");
@@ -107,12 +128,21 @@ export default function QuoteActions({ quotation, canWrite, customer = {} }) {
     setBusy(true);
     setError(null);
     try {
+      if (action === "send" && !(await keepQuoteEdits())) {
+        setError("Not sent. Your changes below did not save; the reason is next to the total.");
+        return;
+      }
       const response = await fetch("/api/admin/quotations", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: quotation.id, action }),
       });
       const data = await response.json();
+      // Somebody started the next version already: that is the one to edit.
+      if (action === "revise" && data.draftId) {
+        router.push(`/admin/quotations/${data.draftId}`);
+        return;
+      }
       if (!response.ok) {
         setError(data.message);
         return;
@@ -136,31 +166,57 @@ export default function QuoteActions({ quotation, canWrite, customer = {} }) {
       {quotation.status === "draft" ? (
         <>
           <p className="text-[13px] font-semibold text-paper-text">
-            Not sent yet — the customer cannot see this.
+            {current
+              ? `Not sent yet. ${customer.name || "The customer"} still has v${current.version}; sending this replaces it.`
+              : "Not sent yet, so the customer cannot see this."}
           </p>
           {canWrite && (
             <button
               type="button"
               disabled={busy}
-              onClick={() => act("send")}
-              className="mt-2.5 w-full rounded-xl bg-accent px-4 py-3 text-[14px] font-bold text-white disabled:opacity-40"
+              onClick={sendOnWhatsApp}
+              className="mt-2.5 w-full rounded-xl bg-[#25D366] px-4 py-3 text-[14px] font-bold text-white disabled:opacity-40"
             >
-              {busy ? "Sending…" : "Send to customer"}
+              {busy ? "Sending…" : `Send on WhatsApp${customer.phone ? "" : " (pick the chat)"}`}
             </button>
           )}
           {canWrite && (
             <button
               type="button"
               disabled={busy}
-              onClick={sendOnWhatsApp}
-              className="mt-2 w-full rounded-xl bg-[#25D366] px-4 py-3 text-[14px] font-bold text-white disabled:opacity-40"
+              onClick={() => act("send")}
+              className="mt-2 w-full rounded-xl border border-paper-line-strong px-4 py-2.5 text-[13px] font-bold text-paper-text disabled:opacity-40"
             >
-              {busy ? "Opening WhatsApp…" : `Send on WhatsApp${customer.phone ? "" : " (pick the chat)"}`}
+              {customer.email ? "Send by email only" : "Mark as sent without WhatsApp"}
             </button>
+          )}
+          {canWrite && (
+            <p className="mt-2 text-[12.5px] leading-relaxed text-paper-text-muted">
+              {customer.email
+                ? `Either way the link is also emailed to ${customer.email}.`
+                : "No email saved for them, so WhatsApp is how they get it."}
+            </p>
           )}
         </>
       ) : (
         <>
+          {replaced && (
+            <p className="mb-3 rounded-xl bg-paper-dim px-3.5 py-2.5 text-[13px] leading-relaxed text-paper-text">
+              {quotation.sentAt ? "An older version. " : "This draft was discarded and never sent. "}
+              {newer && (
+                <Link href={`/admin/quotations/${newer.id}`} className="font-bold text-accent-deep underline">
+                  The customer now has v{newer.version}
+                </Link>
+              )}
+            </p>
+          )}
+          {quotation.status === "rejected" && quotation.decisionNote && (
+            <div className="mb-3 rounded-xl border border-warn/40 bg-warn/10 px-3.5 py-2.5">
+              <p className="text-[12px] font-semibold text-paper-text-muted">They asked for</p>
+              <p className="mt-0.5 text-[14px] leading-relaxed text-paper-text">“{quotation.decisionNote}”</p>
+            </div>
+          )}
+          {!replaced && (<>
           <p className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-paper-text-faint">
             Customer link
           </p>
@@ -191,6 +247,7 @@ export default function QuoteActions({ quotation, canWrite, customer = {} }) {
           >
             {customer.phone ? "Send on WhatsApp" : "Send on WhatsApp (pick the chat)"}
           </a>
+          </>)}
 
           {quotation.status === "sent" && canWrite && (
             <div className="mt-3 flex gap-2">
@@ -215,22 +272,37 @@ export default function QuoteActions({ quotation, canWrite, customer = {} }) {
 
           {quotation.status === "approved" && (
             <p className="mt-2.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-good">
-              <CheckIcon size={13} /> Approved — a booking was created from this.
+              <CheckIcon size={13} /> Approved. The booking follows this version.
             </p>
           )}
 
-          {/* Reworking a price is the most common thing that happens after a
-              quotation is sent, and until now the error message told people to
-              do something the system could not do. */}
-          {canWrite && ["sent", "rejected", "expired"].includes(quotation.status) && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => act("revise")}
-              className="mt-3 w-full rounded-xl border border-accent px-4 py-2.5 text-[13px] font-bold text-accent-deep disabled:opacity-40"
+          {/* Customers ask for changes again and again. Any version that went
+              out can be the start of the next one, an accepted one included:
+              the booking keeps its price until they approve the new version. */}
+          {canWrite && draft && (
+            <Link
+              href={`/admin/quotations/${draft.id}`}
+              className="mt-3 flex w-full items-center justify-center rounded-xl bg-accent px-4 py-3 text-[14px] font-bold text-white"
             >
-              {busy ? "Creating…" : `Create v${quotation.version + 1}`}
-            </button>
+              Finish v{draft.version}, not sent yet
+            </Link>
+          )}
+          {canWrite && !draft && quotation.sentAt && !booking?.over && (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => act("revise")}
+                className="mt-3 w-full rounded-xl border border-accent px-4 py-3 text-[14px] font-bold text-accent-deep disabled:opacity-40"
+              >
+                {busy ? "Opening…" : replaced ? `Start v${nextVersion} from this one` : "Change it and send again"}
+              </button>
+              <p className="mt-1.5 text-[12.5px] leading-relaxed text-paper-text-muted">
+                {booking
+                  ? `Opens a copy as v${nextVersion}. Booking ${booking.reference} stays at ₹${Number(booking.total ?? 0).toLocaleString("en-IN")}, with what they have paid, until they approve it.`
+                  : `Opens a copy as v${nextVersion} to edit. This one is kept.`}
+              </p>
+            </>
           )}
         </>
       )}
@@ -241,12 +313,20 @@ export default function QuoteActions({ quotation, canWrite, customer = {} }) {
       <div className="mt-3">
         <PdfDownloadButton
           href={`/api/admin/quotations/${quotation.id}/pdf`}
+          before={
+            quotation.status === "draft"
+              ? async () => {
+                  if (!(await keepQuoteEdits())) throw new Error("Your changes below did not save, so the PDF was not made.");
+                  return `/api/admin/quotations/${quotation.id}/pdf`;
+                }
+              : null
+          }
           label={quotation.status === "draft" ? "Download draft PDF" : "Download PDF"}
           filename={`YaadiGo-Quotation-v${quotation.version}.pdf`}
           fullWidth
           className="w-full rounded-xl border border-paper-line-strong px-4 py-2.5 text-[13px] font-bold text-paper-text transition-colors hover:border-accent"
         />
-        {canShareFiles && quotation.status !== "draft" && (
+        {canShareFiles && quotation.status !== "draft" && !replaced && (
           <button
             type="button"
             disabled={pdfBusy}

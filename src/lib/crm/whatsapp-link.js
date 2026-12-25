@@ -21,12 +21,12 @@ export function whatsappLink(phone, text) {
   return number ? `https://wa.me/${number}?${query}` : `https://wa.me/?${query}`;
 }
 
-export function quotationMessage({ name, title, total, travellers, link }) {
+export function quotationMessage({ name, title, total, travellers, link, version = 1 }) {
   const first = String(name ?? "").trim().split(/\s+/)[0];
   const amount = Number(total || 0).toLocaleString("en-IN");
   return [
     first ? `Hi ${first},` : "Hi,",
-    `your YaadiGo quotation for ${title} is ready: ₹${amount}${travellers ? ` for ${travellers} travellers` : ""}.`,
+    `your ${version > 1 ? "updated YaadiGo quotation" : "YaadiGo quotation"} for ${title} is ready: ₹${amount}${travellers ? ` for ${travellers} travellers` : ""}.`,
     `See the day-by-day plan, photos and what's included here: ${link}`,
   ].join("\n");
 }

@@ -28,7 +28,7 @@ export default async function BookingsPage({ searchParams }) {
           Every booking, cancellation and payment, in one place.
         </p>
       </header>
-      <BookingBoard key={active} bookings={bookings} initialTab={active} />
+      <BookingBoard key={active} bookings={bookings} initialTab={active} canWrite={userCan(user, "bookings.write")} />
     </>
   );
 }

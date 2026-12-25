@@ -2,7 +2,7 @@ import { z } from "zod";
 import "@/lib/crm";
 import { decide, getByToken } from "@/lib/crm/quotations";
 import { setStage } from "@/lib/crm/leads";
-import { convertQuotationToBooking } from "@/lib/crm/convert";
+import { convertQuotationToBooking, openBookingForLead } from "@/lib/crm/convert";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +33,14 @@ export async function POST(request, { params }) {
 
   if (quotation.status !== "sent") {
     return Response.json(
-      { message: "This quotation has already been answered." },
+      {
+        message:
+          quotation.status === "superseded"
+            ? "We have sent you a newer version since. Reload this page to open it."
+            : quotation.status === "expired"
+              ? "This price has expired. Message us and we'll send you a fresh one."
+              : "This quotation has already been answered.",
+      },
       { status: 409 }
     );
   }
@@ -64,7 +71,10 @@ export async function POST(request, { params }) {
 
   // Declined is not dead: it goes back to the desk to rework, which is what
   // "negotiating" means.
-  await setStage(quotation.leadId, "negotiating", {}).catch(() => {});
+  // A booked customer turning down a change is still booked.
+  if (!(await openBookingForLead(quotation.leadId))) {
+    await setStage(quotation.leadId, "negotiating", {}).catch(() => {});
+  }
 
   return Response.json({ ok: true, status: result.quotation.status });
 }

@@ -110,7 +110,7 @@ function StatusPill({ status }) {
   );
 }
 
-function BookingCard({ booking, onPatch, busy, error }) {
+function BookingCard({ booking, onPatch, busy, error, canWrite }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -226,7 +226,7 @@ function BookingCard({ booking, onPatch, busy, error }) {
           </dl>
 
           {/* What confirming will do, said before it is done. */}
-          {booking.status === "requested" && (
+          {canWrite && booking.status === "requested" && (
             <div className="mt-3.5 rounded-xl border border-warn/40 bg-warn/8 p-3">
               {confirming ? (
                 <>
@@ -285,8 +285,9 @@ function BookingCard({ booking, onPatch, busy, error }) {
             </div>
           )}
 
-          {/* The rest of the lifecycle, one tap each. */}
-          <div className="mt-3 flex flex-wrap gap-1.5">
+          {/* The rest of the lifecycle, one tap each. Not for operations and
+              accounts: every one of these answered them "no access". */}
+          {canWrite && <div className="mt-3 flex flex-wrap gap-1.5">
             {STATUSES.filter(
               (s) =>
                 (s.manual || s.value === booking.status) &&
@@ -309,7 +310,7 @@ function BookingCard({ booking, onPatch, busy, error }) {
                   {option.label}
                 </button>
               ))}
-          </div>
+          </div>}
 
           {error && (
             <p className="mt-2.5 flex items-start gap-1.5 text-[12.5px] font-semibold text-danger">
@@ -333,7 +334,7 @@ function BookingCard({ booking, onPatch, busy, error }) {
             </ul>
           )}
 
-          <form
+          {canWrite && <form
             onSubmit={(event) => {
               event.preventDefault();
               if (!note.trim()) return;
@@ -355,12 +356,12 @@ function BookingCard({ booking, onPatch, busy, error }) {
             >
               Save
             </button>
-          </form>
+          </form>}
 
           {/* The payment link, the QR and the ledger live on the booking's
               own page. This card had no way there, so on a phone the
               option to send a link could not be found (2026-12-18). */}
-          {booking.status !== "cancelled" && (
+          {canWrite && booking.status !== "cancelled" && (
             <Link
               href={`/admin/bookings/${booking.id}#collect`}
               className="mt-3 flex items-center justify-center rounded-xl bg-accent px-4 py-3 text-[13px] font-bold text-white"
@@ -374,7 +375,7 @@ function BookingCard({ booking, onPatch, busy, error }) {
             </Link>
           )}
           <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
-            {!["cancelled", "completed"].includes(booking.status) && (
+            {canWrite && !["cancelled", "completed"].includes(booking.status) && (
               <Link href={`/admin/bookings/${booking.id}#cancel`} className="inline-flex items-center gap-1 text-[12px] font-semibold text-danger">
                 Cancel and refund <ChevronIcon size={11} />
               </Link>
@@ -400,7 +401,7 @@ function BookingCard({ booking, onPatch, busy, error }) {
   );
 }
 
-export default function BookingBoard({ bookings: initial, initialTab = "open" }) {
+export default function BookingBoard({ bookings: initial, initialTab = "open", canWrite = true }) {
   const [bookings, setBookings] = useState(initial);
   const [filter, setFilter] = useState(initialTab);
   const [busyId, setBusyId] = useState(null);
@@ -505,6 +506,7 @@ export default function BookingBoard({ bookings: initial, initialTab = "open" })
               onPatch={patch}
               busy={busyId === booking.id}
               error={errors[booking.id]}
+              canWrite={canWrite}
             />
           ))}
         </div>

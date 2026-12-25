@@ -12,12 +12,13 @@ import {
   seesSaleMoney,
   money,
   LEAD_STAGES,
-  QUOTE_STATUSES,
   BOOKING_STAGES,
   TONE_CLASSES,
 } from "@/lib/crm/schema";
 import AssistantButton from "@/components/cms/assistant-button";
 import LeadActions from "@/components/cms/lead-actions";
+import QuoteVersions from "@/components/cms/quote-versions";
+import { openDraft } from "@/lib/crm/quote-versions";
 import TripBrief from "@/components/cms/trip-brief";
 import SellLead from "@/components/partner/admin/sell-lead";
 import { databaseConfigured } from "@/db";
@@ -72,6 +73,7 @@ export default async function LeadPage({ params }) {
     redirect("/admin/leads");
   }
 
+  const unsent = openDraft(quotations);
   const staff = await listUsers();
   const byId = new Map(staff.map((u) => [u.id, u]));
 
@@ -265,25 +267,30 @@ export default async function LeadPage({ params }) {
           <h2 className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-paper-text-faint">
             Quotations
           </h2>
-          {userCan(user, "quotations.write") && (
+          {userCan(user, "quotations.write") && !unsent && (
             <div className="flex items-center gap-3">
               {/* One tap: straight into a drafting quotation, built from the
                   brief above and from the itinerary the customer saw. The
-                  empty form is still one click away for anyone who would
-                  rather start from nothing. */}
+                  empty form is one click away for anyone who would rather
+                  write it themselves. */}
+              <Link
+                href={`/admin/quotations/new?lead=${lead.id}`}
+                className="px-1 py-2 text-[12.5px] font-bold text-accent-deep"
+              >
+                Write it myself
+              </Link>
               <Link
                 href={`/admin/quotations/new?lead=${lead.id}&draft=1`}
-                className="flex items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-[12.5px] font-bold text-white"
+                className="flex min-h-9 items-center gap-1 rounded-full bg-accent px-3.5 text-[12.5px] font-bold text-white"
               >
                 <SparkleIcon size={12} /> Draft quotation
               </Link>
-              <Link
-                href={`/admin/quotations/new?lead=${lead.id}`}
-                className="text-[12.5px] font-bold text-accent-deep"
-              >
-                Blank
-              </Link>
             </div>
+          )}
+          {userCan(user, "quotations.write") && unsent && (
+            <Link href={`/admin/quotations/${unsent.id}`} className="flex min-h-9 items-center rounded-full bg-accent px-3.5 text-[12.5px] font-bold text-white">
+              Finish v{unsent.version}
+            </Link>
           )}
         </div>
         {quotations.length === 0 ? (
@@ -291,34 +298,8 @@ export default async function LeadPage({ params }) {
             Nothing quoted yet.
           </p>
         ) : (
-          <div className="mt-2 flex flex-col gap-2">
-            {quotations.map((q) => {
-              const meta = QUOTE_STATUSES.find((s) => s.value === q.status) ?? QUOTE_STATUSES[0];
-              return (
-                <Link
-                  key={q.id}
-                  href={`/admin/quotations/${q.id}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-paper-line bg-card px-3.5 py-2.5"
-                >
-                  <span className="min-w-0">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="text-[13.5px] font-semibold text-paper-text">
-                        v{q.version}
-                      </span>
-                      <span
-                        className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] font-bold ${TONE_CLASSES[meta.tone]}`}
-                      >
-                        {meta.label}
-                      </span>
-                    </span>
-                    <span className="mt-0.5 block truncate text-[12px] text-paper-text-muted">
-                      {q.title}
-                    </span>
-                  </span>
-                  <span className="shrink-0 font-semibold text-paper-text">{money(q.total)}</span>
-                </Link>
-              );
-            })}
+          <div className="mt-2">
+            <QuoteVersions quotations={quotations} />
           </div>
         )}
       </section>}

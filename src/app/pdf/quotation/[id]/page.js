@@ -39,6 +39,12 @@ export default async function QuotationPdfPage({ params, searchParams }) {
         </p>
       )}
 
+      {quotation.status === "superseded" && (
+        <p className="mb-5 rounded-xl border border-warn/40 bg-warn-soft px-4 py-2.5 text-[12.5px] font-semibold text-paper-text">
+          Version {quotation.version}. A newer version has replaced this one.
+        </p>
+      )}
+
       <QuotationDocument quotation={shown.quotation} content={content}>
         {quotation.status === "sent" && quotation.token && (
           <div className="print-block mt-7 rounded-2xl border border-paper-line bg-paper-dim p-5">

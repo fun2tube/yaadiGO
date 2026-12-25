@@ -89,6 +89,11 @@ export default async function CustomerPage({ params }) {
             Email
           </a>
         ) : null}
+        {userCan(user, "quotations.write") ? (
+          <Link href={`/admin/quotations/new?customer=${c.id}`} className="rounded-lg bg-accent px-3.5 py-2 text-[12.5px] font-bold text-white">
+            + New quotation
+          </Link>
+        ) : null}
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">

@@ -3,7 +3,7 @@ import "server-only";
 
 import { createRecord, getRecord, listRecords, updateRecord } from "@/lib/cms/records";
 import { BOOKINGS } from "@/lib/cms/bookings";
-import { getQuotation } from "@/lib/crm/quotations";
+import { QUOTATIONS, getQuotation } from "@/lib/crm/quotations";
 import { getLead, markConverted } from "@/lib/crm/leads";
 import { emit } from "@/lib/crm/events";
 import { advanceFromSchedule } from "@/lib/crm/quote-content";
@@ -89,7 +89,11 @@ export async function openBookingForLead(leadId) {
  */
 export function quotationTerms(quotation, booking = null) {
   const advance = advanceForQuotation(quotation);
-  const departureStart = booking?.departureStart ?? quotation.startDate ?? null;
+  // A group date is the batch's own. A custom trip goes when the newest
+  // approved quotation says it goes.
+  const departureStart = booking?.departureId
+    ? booking.departureStart ?? null
+    : quotation.startDate ?? booking?.departureStart ?? null;
   return {
     quotationId: quotation.id,
     tripTitle: quotation.title,
@@ -134,12 +138,13 @@ export async function convertQuotationToBooking(quotationId, { actor } = {}) {
   const live = await openBookingForLead(quotation.leadId);
   if (live) {
     const terms = quotationTerms(quotation, live);
+    const before = { quotationId: live.quotationId ?? null, total: Number(live.total) || 0 };
     const notes = [
       ...(live.notes ?? []),
       {
         body: `Quotation v${quotation.version ?? 1} approved — total now ₹${Number(
           quotation.total ?? 0
-        ).toLocaleString("en-IN")} (was ₹${Number(live.total ?? 0).toLocaleString("en-IN")}).`,
+        ).toLocaleString("en-IN")} (was ₹${before.total.toLocaleString("en-IN")}).`,
         at: new Date().toISOString(),
       },
     ];
@@ -158,7 +163,42 @@ export async function convertQuotationToBooking(quotationId, { actor } = {}) {
       terms.travellers = live.travellers;
     }
 
-    const booking = await updateRecord(BOOKINGS, live.id, { ...terms, notes });
+    // The stage follows the money (lib/crm/payments.js). A new total changes
+    // what "paid in full" means, so it is worked out again here: a paid
+    // booking whose price went up owes money again, and the reverse.
+    const collected = Number(live.collected) || 0;
+    const total = Number(quotation.total) || 0;
+    const status =
+      collected > 0 && ["confirmed", "part-paid", "paid"].includes(live.status)
+        ? collected >= total ? "paid" : "part-paid"
+        : live.status;
+    if (collected > total) {
+      notes.push({
+        body: `₹${collected.toLocaleString("en-IN")} is already paid, which is ₹${(collected - total).toLocaleString(
+          "en-IN"
+        )} more than the new total. Return the difference or keep it for a later trip, whichever you agree with them.`,
+        at: new Date(Date.now() + 2).toISOString(),
+      });
+    }
+    const invoice = (await listRecords("invoices")).find((i) => i.bookingId === live.id) ?? null;
+    const billedOld = invoice && Number(invoice.total) !== total;
+    if (billedOld) {
+      notes.push({
+        body: `Invoice ${invoice.number} was raised at ₹${Number(invoice.total ?? 0).toLocaleString("en-IN")}, before this change. Accounts needs to correct it.`,
+        at: new Date(Date.now() + 3).toISOString(),
+      });
+    }
+
+    const booking = await updateRecord(BOOKINGS, live.id, { ...terms, status, notes });
+
+    // One trip has one agreed price: the version this one replaces stops
+    // counting as approved, or reports add both.
+    if (before.quotationId && before.quotationId !== quotation.id) {
+      const replaced = await getQuotation(before.quotationId);
+      if (replaced?.status === "approved" && replaced.leadId === quotation.leadId) {
+        await updateRecord(QUOTATIONS, replaced.id, { status: "superseded" });
+      }
+    }
 
     await markConverted(quotation.leadId, { value: quotation.total, actor, bookingId: booking.id });
 
@@ -181,6 +221,17 @@ export async function convertQuotationToBooking(quotationId, { actor } = {}) {
         amount: booking.total,
       }
     );
+
+    // Operations may already be booking hotels for the old plan, and accounts
+    // may have billed it. Both hear at once, not when somebody remembers.
+    const about = {
+      customerName: booking.name,
+      reference: booking.reference,
+      summary: `${booking.tripTitle} · quotation v${quotation.version ?? 1} approved · ₹${total.toLocaleString("en-IN")}, was ₹${before.total.toLocaleString("en-IN")}`,
+    };
+    const where = { leadId: booking.leadId, quotationId: quotation.id, bookingId: booking.id, actorId: actor?.id ?? null, actorName: actor?.name ?? null };
+    if (booking.handedToOpsAt) await emit("booking.plan_changed", about, where);
+    if (billedOld) await emit("booking.changed_after_invoice", about, where);
 
     return { booking, linkedExisting: true };
   }

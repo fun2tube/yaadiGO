@@ -19,6 +19,8 @@ import { AlertIcon, CheckIcon, SparkleIcon, ChevronIcon } from "@/components/ico
 import { takeQuoteAsk } from "@/lib/assistant/quote-ask";
 import PdfDownloadButton from "@/components/pdf-download-button";
 import HotelLinePicker from "@/components/cms/hotel-line-picker";
+import { quotationMessage, whatsappLink } from "@/lib/crm/whatsapp-link";
+import { onKeepQuoteEdits } from "@/lib/crm/quote-edits";
 
 /**
  * The quotation builder.
@@ -332,6 +334,8 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
     summary: existing?.summary ?? "",
     destination: existing?.destination ?? lead.destination ?? "",
     durationDays: existing?.durationDays ?? null,
+    // Goes with the approved quotation to the booking and to operations.
+    startDate: existing?.startDate?.slice(0, 10) ?? lead.departureDate ?? "",
     // The brief's head count beats `groupSize`: it is what the salesperson
     // confirmed on the call, and it knows the difference between an adult
     // and a four-year-old. Infants are excluded — they are not a priced head.
@@ -437,7 +441,7 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoDraft, existing]);
 
-  async function save(action = "save") {
+  async function save(action = "save", id = quotationId) {
     setBusy(true);
     setError(null);
     setSaved(null);
@@ -449,15 +453,16 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
       discount: Number(form.discount) || 0,
       taxPercent: Number(form.taxPercent) || 0,
       terms: form.terms || null,
+      startDate: form.startDate || null,
       ...(plan ? { itinerary: plan } : {}),
     };
 
     try {
-      const response = quotationId
+      const response = id
         ? await fetch("/api/admin/quotations", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: quotationId, action, draft }),
+            body: JSON.stringify({ id, action, draft }),
           })
         : await fetch("/api/admin/quotations", {
             method: "POST",
@@ -475,14 +480,14 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
       // the first save, so a reload or a shared link opened a blank builder
       // (F14). replaceState, not router.replace: remounting would throw away
       // the AI's assumptions and question, which are not stored.
-      if (!quotationId && typeof window !== "undefined") {
+      if (!id && typeof window !== "undefined") {
         window.history.replaceState(null, "", `/admin/quotations/${data.quotation.id}`);
       }
       setQuotationId(data.quotation.id);
       setStatus(data.quotation.status);
       setSaved(
         action === "send"
-          ? "Sent. The customer has the link."
+          ? lead.phone ? "Sent. WhatsApp is opening with the message ready." : "Sent by email."
           : `Saved as version ${data.quotation.version}.`
       );
       // The buttons and total above the form are the server's; keep them in step.
@@ -496,13 +501,35 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
     }
   }
 
+  // One tap: save what is on screen, mark it sent, open their WhatsApp with
+  // the message and link ready. It used to need a save first, and then said
+  // "the customer has the link" to someone with no email to receive it.
   async function send() {
-    if (!quotationId) {
-      await save("save");
-      return;
-    }
-    await save("send");
+    const draft = quotationId ? { id: quotationId } : await save("save");
+    if (!draft) return;
+    const done = await save("send", draft.id);
+    if (!done || !lead.phone) return;
+    window.location.href = whatsappLink(
+      lead.phone,
+      quotationMessage({
+        name: lead.name,
+        title: done.title,
+        total: done.total,
+        travellers: done.travellers,
+        version: done.version,
+        link: `${window.location.origin}/q/${done.token}`,
+      })
+    );
   }
+
+  // The Send buttons at the top of the page save this form first.
+  const latest = useRef(null);
+  useEffect(() => {
+    latest.current = () => save("save");
+  });
+  useEffect(() => (existing ? onKeepQuoteEdits(() => latest.current()) : undefined), [existing]);
+
+  const sendLabel = lead.phone ? "Send on WhatsApp" : "Send by email";
 
   const sent = status && status !== "draft";
 
@@ -579,8 +606,8 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
             This quotation is with the customer
           </p>
           <p className="mt-1 text-[12.5px] leading-relaxed text-paper-text-muted">
-            Sent quotations are frozen so the price they approve is the price they saw. Create a
-            revision to change anything.
+            A sent quotation stays as they saw it. Open it below to change anything: that makes the
+            next version and keeps this one.
           </p>
         </div>
       )}
@@ -602,7 +629,16 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
           />
         </label>
 
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <label className="col-span-2 flex min-w-0 flex-col gap-1 sm:col-span-1">
+            <span className={label}>Travel date</span>
+            <input
+              type="date"
+              value={form.startDate}
+              onChange={(e) => set({ startDate: e.target.value })}
+              className={field}
+            />
+          </label>
           <label className="flex flex-col gap-1">
             <span className={label}>Travellers</span>
             <input
@@ -783,10 +819,10 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
           <button
             type="button"
             onClick={send}
-            disabled={busy || sent || !quotationId}
+            disabled={busy || sent}
             className="flex-1 rounded-xl bg-accent px-4 py-3 text-[13.5px] font-bold text-white disabled:opacity-40"
           >
-            Send to customer
+            {sendLabel}
           </button>
         </div>
         )}
@@ -814,7 +850,7 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
               sent ? "mt-3 rounded-xl border border-accent/40 px-4 py-3" : "mt-2"
             }`}
           >
-            {sent ? "Open this quotation — revise it or follow up" : "Add photos, preview or send on WhatsApp"}{" "}
+            {sent ? "Open this quotation: change it or follow up" : "Add photos or see it as the customer will"}{" "}
             <ChevronIcon size={11} />
           </Link>
         )}
@@ -875,8 +911,8 @@ export default function QuoteBuilder({ lead, existing, autoDraft = false }) {
               <button
                 type="button"
                 onClick={send}
-                disabled={busy || !quotationId}
-                title={quotationId ? undefined : "Save the draft first"}
+                disabled={busy}
+                title={sendLabel}
                 className="shrink-0 rounded-xl bg-accent px-3 py-2 text-[12.5px] font-bold text-white disabled:opacity-40"
               >
                 Send

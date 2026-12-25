@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
-import { getByToken } from "@/lib/crm/quotations";
+import Link from "next/link";
+import { getByToken, newerVersionOf } from "@/lib/crm/quotations";
+import { CONTACT } from "@/lib/site";
 import { customerContent, withTripDetails } from "@/lib/crm/quote-view";
 import QuotationDocument from "@/components/quote/templates";
 import QuoteDecision from "@/components/cms/quote-decision";
@@ -25,6 +27,9 @@ export default async function CustomerQuotationPage({ params }) {
   const shown = await withTripDetails(q, await customerContent(q));
   const content = shown.content;
   const decided = q.status === "approved" || q.status === "rejected";
+  // Customers keep the first message and open that link weeks later. An old
+  // one says so and leads to the version that counts.
+  const newer = await newerVersionOf(q);
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-8 sm:px-8 sm:py-12 print:max-w-none print:px-0 print:py-0">
@@ -38,8 +43,29 @@ export default async function CustomerQuotationPage({ params }) {
         />
       </div>
 
+      {q.status === "superseded" && (
+        <div className="no-print mb-5 rounded-2xl border border-accent/40 bg-accent/5 p-5">
+          <p className="text-[15px] font-bold text-paper-text">This is an older version of your quotation.</p>
+          {newer ? (
+            <Link href={`/q/${newer.token}`} className="mt-3 flex items-center justify-center rounded-xl bg-accent px-5 py-3.5 text-[15px] font-bold text-white sm:inline-flex">
+              Open the latest version
+            </Link>
+          ) : (
+            <p className="mt-1 text-[13px] leading-relaxed text-paper-text-muted">We are preparing a new one and will send it to you.</p>
+          )}
+        </div>
+      )}
+      {q.status === "expired" && (
+        <div className="no-print mb-5 rounded-2xl border border-warn/40 bg-warn/10 p-5">
+          <p className="text-[15px] font-bold text-paper-text">This price has expired.</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-paper-text-muted">
+            Call or message us{CONTACT.phone ? ` on ${CONTACT.phone}` : ""} and we&apos;ll send you a fresh one.
+          </p>
+        </div>
+      )}
+
       <QuotationDocument quotation={shown.quotation} content={content}>
-        {!decided && <QuoteDecision token={token} total={q.total} />}
+        {q.status === "sent" && <QuoteDecision token={token} total={q.total} />}
 
         {decided && (
           <div

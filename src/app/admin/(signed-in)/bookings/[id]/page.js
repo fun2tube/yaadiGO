@@ -10,6 +10,8 @@ import { timelineFor } from "@/lib/crm/events";
 import { listUsers } from "@/lib/cms/users";
 import { userCan, money, BOOKING_STAGES, TONE_CLASSES, bookingHoldsSeats } from "@/lib/crm/schema";
 import ServiceList from "@/components/cms/service-list";
+import TripDesk from "@/components/cms/trip-desk";
+import { eventLabel } from "@/components/cms/event-timeline";
 import HandoverButton from "@/components/cms/handover-button";
 import PaymentLinkButton from "@/components/cms/payment-link-button";
 import ConfirmBookingButton from "@/components/cms/confirm-booking-button";
@@ -208,7 +210,12 @@ export default async function BookingPage({ params }) {
           {needsConfirmation ? (
             <ConfirmBookingButton bookingId={booking.id} seats={booking.travellers} />
           ) : (
-            <PaymentLinkButton booking={booking} outstanding={outstanding} me={user} />
+            <div className="flex flex-col gap-4">
+              {/* An approved quotation. Only the bookings list could confirm
+                  it, while this page said "confirm it before handing over". */}
+              {booking.status === "requested" && <ConfirmBookingButton bookingId={booking.id} advance={booking.advance} custom />}
+              <PaymentLinkButton booking={booking} outstanding={outstanding} me={user} />
+            </div>
           )}
         </div>
       )}
@@ -233,8 +240,10 @@ export default async function BookingPage({ params }) {
         </div>
       )}
 
+      <TripDesk booking={{ id: booking.id, status: booking.status, departureId: booking.departureId ?? null, departureStart: booking.departureStart ?? null, departureLabel: booking.departureLabel ?? null, notes: booking.notes ?? [] }} canEdit={canSell || canOperate} />
+
       <div className="mt-6">
-        <ServiceList bookingId={id} initialServices={services} canEdit={canOperate} />
+        <ServiceList bookingId={id} initialServices={services} canEdit={canOperate} quoted={Boolean(booking.quotationId)} />
       </div>
 
       {!asked && cancelForm}
@@ -255,7 +264,7 @@ export default async function BookingPage({ params }) {
                   })}
                 </span>
                 <span className="min-w-0 text-paper-text-muted">
-                  <strong className="font-semibold text-paper-text">{event.type}</strong>
+                  <strong className="font-semibold text-paper-text">{eventLabel(event.type)}</strong>
                   {event.payload?.summary ? ` — ${event.payload.summary}` : ""}
                   {event.actorName ? ` (${event.actorName})` : ""}
                 </span>

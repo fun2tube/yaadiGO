@@ -2,7 +2,7 @@ import { getBookingFor } from "@/lib/cms/bookings";
 import { z } from "zod";
 import { authorise } from "@/lib/cms/auth";
 import "@/lib/crm";
-import { addService, removeService, servicesFor, updateService } from "@/lib/crm/operations";
+import { addQuotedServices, addService, removeService, servicesFor, updateService } from "@/lib/crm/operations";
 import { handToOperations } from "@/lib/crm/convert";
 import { SERVICE_KIND_VALUES, SERVICE_STATUS_VALUES } from "@/lib/crm/schema";
 
@@ -51,7 +51,14 @@ export async function POST(request) {
   const { user, denied } = await authorise("services.write");
   if (denied) return denied;
 
-  const parsed = AddSchema.safeParse(await request.json().catch(() => ({})));
+  const body = await request.json().catch(() => ({}));
+  if (body?.fromQuotation === true && typeof body.bookingId === "string") {
+    const result = await addQuotedServices(body.bookingId, { actor: user });
+    if (result.error) return Response.json({ message: result.error }, { status: 409 });
+    return Response.json({ services: result.services });
+  }
+
+  const parsed = AddSchema.safeParse(body);
   if (!parsed.success) {
     const first = parsed.error.issues[0];
     return Response.json(

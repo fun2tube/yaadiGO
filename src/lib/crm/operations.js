@@ -76,6 +76,37 @@ export async function addService(bookingId, input, { actor } = {}) {
   return { service };
 }
 
+// What each line of a quotation is to operations. Service charges are ours, so
+// there is nothing to arrange for them.
+const FROM_QUOTE = { hotel: "hotel", flight: "flight", transport: "cab", activity: "activity", guide: "guide", permit: "permit", meal: "other", insurance: "other", other: "other" };
+
+/**
+ * List what was sold as what has to be arranged.
+ *
+ * Operations typed every hotel and cab again from the quotation. The names
+ * come across; what we pay is left for them to fill in, because a quotation's
+ * cost is an estimate and theirs is the supplier's.
+ */
+export async function addQuotedServices(bookingId, { actor } = {}) {
+  const booking = await getRecord(BOOKINGS, bookingId);
+  if (!booking) return { error: "No such booking." };
+  const quotation = booking.quotationId ? await getRecord("quotations", booking.quotationId) : null;
+  const have = new Set((await servicesFor(bookingId)).map((s) => String(s.title).trim().toLowerCase()));
+
+  const added = [];
+  for (const line of quotation?.lines ?? []) {
+    const kind = FROM_QUOTE[line.kind ?? "other"];
+    const title = String(line.label ?? "").trim().slice(0, 200);
+    if (!kind || !title || have.has(title.toLowerCase())) continue;
+    have.add(title.toLowerCase());
+    const { service, error } = await addService(bookingId, { kind, title, note: line.detail || undefined }, { actor });
+    if (error) return { error };
+    added.push(service);
+  }
+  if (!added.length) return { error: "Nothing on the quotation is missing from this list." };
+  return { services: added };
+}
+
 export async function updateService(id, patch, { actor } = {}) {
   const service = await getRecord(SERVICES, id);
   if (!service) return { error: "No such service." };

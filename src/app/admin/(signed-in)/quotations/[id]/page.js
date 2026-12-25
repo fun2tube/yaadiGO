@@ -1,16 +1,18 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/cms/auth";
-import { getQuotation } from "@/lib/crm/quotations";
-import { bookingForQuotation } from "@/lib/crm/convert";
+import { getQuotation, listQuotations } from "@/lib/crm/quotations";
+import { currentVersion, openDraft } from "@/lib/crm/quote-versions";
+import { bookingForQuotation, openBookingForLead } from "@/lib/crm/convert";
 import { getLead } from "@/lib/crm/leads";
 import { userCan, BOOKING_STAGES, QUOTE_STATUSES, TONE_CLASSES, money } from "@/lib/crm/schema";
 import QuoteBuilder from "@/components/cms/quote-builder";
 import QuoteActions from "@/components/cms/quote-actions";
+import QuoteVersions from "@/components/cms/quote-versions";
 import QuoteToTrip from "@/components/cms/quote-to-trip";
 import QuotePresentation from "@/components/cms/quote-presentation";
 import { canProposeTrip } from "@/lib/cms/trip-from-quotation";
-import { canSeeQuotation } from "@/lib/crm/scope";
+import { canSeeQuotation, quotationFor } from "@/lib/crm/scope";
 import { defaultContent } from "@/lib/crm/quote-content";
 
 export const metadata = { title: "Quotation" };
@@ -24,7 +26,13 @@ export default async function QuotationPage({ params }) {
   const quotation = await getQuotation(id);
   if (!canSeeQuotation(user, quotation)) notFound();
 
-  const lead = await getLead(quotation.leadId);
+  const [lead, siblings, live] = await Promise.all([
+    getLead(quotation.leadId),
+    listQuotations({ leadId: quotation.leadId }),
+    openBookingForLead(quotation.leadId),
+  ]);
+  const current = currentVersion(siblings);
+  const draft = openDraft(siblings);
   const booking = userCan(user, "bookings.read") ? await bookingForQuotation(id) : null;
   const stage = booking ? BOOKING_STAGES.find((x) => x.value === booking.status) ?? BOOKING_STAGES[0] : null;
   const meta = QUOTE_STATUSES.find((s) => s.value === quotation.status) ?? QUOTE_STATUSES[0];
@@ -57,7 +65,12 @@ export default async function QuotationPage({ params }) {
           </span>
         </div>
         <p className="mt-0.5 font-mono text-[11.5px] text-paper-text-faint">
-          {lead?.name ?? "—"} · {quotation.travellers} travellers · {money(quotation.total)}
+          {lead && userCan(user, "leads.read") ? (
+            <Link href={`/admin/leads/${lead.id}`} className="font-bold text-accent-deep underline">{lead.name}</Link>
+          ) : (
+            lead?.name ?? "—"
+          )}{" "}
+          · {quotation.travellers} travellers · {money(quotation.total)}
         </p>
         {booking && (
           <Link href={`/admin/bookings/${booking.id}`} className={`mt-2 inline-flex min-h-9 items-center rounded-lg px-3 text-[13px] font-bold ${TONE_CLASSES[stage.tone]}`}>
@@ -67,10 +80,29 @@ export default async function QuotationPage({ params }) {
       </header>
 
       <QuoteActions
-        quotation={quotation}
+        quotation={quotationFor(user, quotation)}
         canWrite={userCan(user, "quotations.write")}
-        customer={{ name: lead?.name ?? "", phone: lead?.phone ?? "" }}
+        customer={{ name: lead?.name ?? "", phone: lead?.phone ?? "", email: lead?.email ?? "" }}
+        current={current ? { id: current.id, version: current.version } : null}
+        draft={draft && draft.id !== quotation.id ? { id: draft.id, version: draft.version } : null}
+        nextVersion={Math.max(...siblings.map((q) => q.version), quotation.version) + 1}
+        booking={
+          live
+            ? { reference: live.reference, total: live.total }
+            : quotation.status === "approved" && booking?.status === "completed"
+              ? { reference: booking.reference, total: booking.total, over: true }
+              : null
+        }
       />
+
+      {siblings.length > 1 && (
+        <section className="mt-4">
+          <h2 className="text-[13px] font-semibold text-paper-text-muted">All versions for {lead?.name ?? "this customer"}</h2>
+          <div className="mt-2">
+            <QuoteVersions quotations={siblings} currentId={quotation.id} />
+          </div>
+        </section>
+      )}
 
       {userCan(user, "quotations.write") && (
         <details className="group mt-4">

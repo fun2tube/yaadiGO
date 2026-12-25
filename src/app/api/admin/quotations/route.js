@@ -15,7 +15,7 @@ import {
   setPresentation,
 } from "@/lib/crm/quotations";
 import { setStage } from "@/lib/crm/leads";
-import { convertQuotationToBooking } from "@/lib/crm/convert";
+import { convertQuotationToBooking, openBookingForLead } from "@/lib/crm/convert";
 import { QUOTE_LINE_KIND_VALUES } from "@/lib/crm/schema";
 
 export const dynamic = "force-dynamic";
@@ -78,6 +78,21 @@ const DraftSchema = z.object({
     .optional(),
 });
 
+/**
+ * Move the lead along with its quotation, unless it is already a booking. A
+ * booked customer asking for a change is still booked: sending them v3 used
+ * to drop the lead from Won back to Quoted.
+ */
+async function moveLead(leadId, stage, actor) {
+  try {
+    const lead = await getLead(leadId);
+    if (!lead || (lead.status === "won" && (await openBookingForLead(leadId)))) return;
+    await setStage(leadId, stage, { actor });
+  } catch (error) {
+    console.error(`[quotations] lead ${leadId} not moved to ${stage}:`, error?.message ?? error);
+  }
+}
+
 export async function GET(request) {
   const { user, denied } = await authorise("quotations.read");
   if (denied) return denied;
@@ -119,6 +134,9 @@ export async function POST(request) {
   if (!canSeeLead(user, await getLead(parsed.data.leadId))) return Response.json({ message: "No such lead." }, { status: 404 });
   const result = await createQuotation({ ...parsed.data, actor: user });
   if (result.error) return Response.json({ message: result.error }, { status: 400 });
+  // Being quoted means somebody has spoken to them. Left at New, the lead was
+  // reported as "not called yet" while its quotation was being written.
+  if (((await getLead(parsed.data.leadId))?.status ?? "new") === "new") await moveLead(parsed.data.leadId, "contacted", user);
   return Response.json({ quotation: result.quotation });
 }
 
@@ -138,7 +156,11 @@ export async function PATCH(request) {
     .safeParse(body);
 
   if (!parsed.success) {
-    return Response.json({ message: "That update didn't look right." }, { status: 400 });
+    const first = parsed.error.issues[0];
+    return Response.json(
+      { message: first?.path.length ? `${first.path.join(".")}: ${first.message}` : "That update didn't look right." },
+      { status: 400 }
+    );
   }
 
   const { id, action, draft, note, content } = parsed.data;
@@ -168,18 +190,28 @@ export async function PATCH(request) {
   }
 
   if (action === "revise") {
-    const result = await reviseQuotation(id, { actor: user });
-    if (result.error) return Response.json({ message: result.error }, { status: 409 });
+    const from = await getQuotation(id);
+    const booking = await openBookingForLead(from?.leadId);
+    // On a custom trip the desk may have settled the date on the booking since.
+    const startDate = booking && !booking.departureId ? booking.departureStart ?? undefined : undefined;
+    const result = await reviseQuotation(id, { actor: user, startDate });
+    if (result.error) return Response.json({ message: result.error, draftId: result.draftId ?? null }, { status: 409 });
     return Response.json({ quotation: result.quotation });
   }
 
   if (action === "send") {
+    // What is on the screen is what goes. The edits were posted with the send
+    // and dropped here, so the customer got the last saved price.
+    if (draft) {
+      const kept = await updateDraft(id, draft, { actor: user });
+      if (kept.error) return Response.json({ message: kept.error }, { status: 409 });
+    }
     const result = await sendQuotation(id, { actor: user });
     if (result.error) return Response.json({ message: result.error }, { status: 409 });
 
     // Sending a quotation IS the lead moving to "quoted". Leaving the desk to
     // remember that separately is how a pipeline stops reflecting reality.
-    await setStage(result.quotation.leadId, "quoted", { actor: user }).catch(() => {});
+    await moveLead(result.quotation.leadId, "quoted", user);
 
     return Response.json({ quotation: result.quotation });
   }
@@ -203,6 +235,6 @@ export async function PATCH(request) {
     return Response.json({ quotation: result.quotation, booking: converted.booking });
   }
 
-  await setStage(result.quotation.leadId, "negotiating", { actor: user }).catch(() => {});
+  await moveLead(result.quotation.leadId, "negotiating", user);
   return Response.json({ quotation: result.quotation });
 }

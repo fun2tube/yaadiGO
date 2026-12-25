@@ -601,6 +601,9 @@ export const NOTIFICATION_EVENTS = {
   // A quotation approved on a lead that already had a booking: the booking's
   // money changed, no new booking was made (convert.js, one booking per lead).
   "booking.updated": { audience: ["owner"], title: "Booking updated from an approved quotation" },
+  // Only sent for a trip operations already has, or one already billed.
+  "booking.plan_changed": { audience: ["ops"], title: "The plan changed on a trip you are arranging" },
+  "booking.changed_after_invoice": { audience: ["accounts"], title: "The price changed after the invoice" },
   "booking.confirmed": {
     audience: ["admin", "ops", "customer", "agent"],
     title: "New booking",

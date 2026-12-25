@@ -17,18 +17,27 @@ export default function AddLead({ sources }) {
   const [form, setForm] = useState(blank);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [heldBy, setHeldBy] = useState(null);
+  const [passedOn, setPassedOn] = useState(null);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
-  async function save(event) {
+  async function save(event, tellOwner = false) {
     event.preventDefault();
     setBusy(true);
     setError(null);
+    setHeldBy(null);
     try {
-      const res = await fetch("/api/admin/leads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(form) });
+      const res = await fetch("/api/admin/leads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...form, tellOwner }) });
       const data = await res.json().catch(() => ({}));
+      if (data.heldBy) setHeldBy(data.heldBy);
       if (!res.ok) throw new Error(data.message ?? "That didn't save. Try again.");
       setForm(blank);
       setOpen(false);
+      // A colleague's customer: they have the note, and it isn't ours to open.
+      if (data.passedOn) {
+        setPassedOn(true);
+        return;
+      }
       router.push(`/admin/leads/${data.lead.id}`);
     } catch (e) {
       setError(e.message);
@@ -39,9 +48,12 @@ export default function AddLead({ sources }) {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="tap mt-3 inline-flex h-9 items-center rounded-full bg-accent px-4 text-[12.5px] font-semibold text-white">
-        + Add a lead
-      </button>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button type="button" onClick={() => { setPassedOn(null); setOpen(true); }} className="tap inline-flex h-9 items-center rounded-full bg-accent px-4 text-[12.5px] font-semibold text-white">
+          + Add a lead
+        </button>
+        {passedOn && <span className="text-[12.5px] font-semibold text-good">Passed on. Your colleague has an alert.</span>}
+      </div>
     );
   }
 
@@ -69,6 +81,11 @@ export default function AddLead({ sources }) {
           Cancel
         </button>
         {error && <span className="text-[12px] text-danger">{error}</span>}
+        {heldBy && (
+          <button type="button" disabled={busy} onClick={(e) => save(e, true)} className="h-9 rounded-full border border-accent px-3.5 text-[12.5px] font-semibold text-accent-deep">
+            Pass it to {heldBy}
+          </button>
+        )}
       </div>
     </form>
   );
